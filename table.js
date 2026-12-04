@@ -22,7 +22,7 @@ const TABLE_COLS = [
 
 const tbl = {
   sort: { col: 'date', dir: 1 },
-  filter: { cat: '', status: '', range: 'upcoming' }, // range: upcoming | all
+  filter: { cat: '', status: '', range: 'upcoming', from: '', to: '' }, // range: upcoming | all | week | month | nextmonth | year | nextyear | custom
   selected: new Set(),   // eventIds
   anchor: null,          // letzte angeklickte Zeile für Shift+Klick
   focus: null,           // { id, col } – Zelle mit Tastaturfokus
@@ -65,6 +65,33 @@ function tableSortValue(ev, col) {
   }
 }
 
+/** Gewählter Zeitraum als [von, bis] (ISO) oder null (ab heute / alle). */
+function tableRangeSpan() {
+  const f = tbl.filter;
+  const t = todayIso();
+  const y = +t.slice(0, 4);
+  const monthEnd = iso => { const d = toDate(iso); return toIso(new Date(d.getFullYear(), d.getMonth() + 1, 0)); };
+  switch (f.range) {
+    case 'week': { const s = weekStart(t); return [s, addDays(s, 6)]; }
+    case 'month': return [t.slice(0, 8) + '01', monthEnd(t)];
+    case 'nextmonth': { const d = toDate(t); const s = toIso(new Date(d.getFullYear(), d.getMonth() + 1, 1)); return [s, monthEnd(s)]; }
+    case 'year': return [`${y}-01-01`, `${y}-12-31`];
+    case 'nextyear': return [`${y + 1}-01-01`, `${y + 1}-12-31`];
+    case 'custom': return f.from || f.to ? [f.from || '0000-01-01', f.to || '9999-12-31'] : null;
+    default: return null;
+  }
+}
+
+function tableRangeLabel() {
+  const f = tbl.filter;
+  const span = tableRangeSpan();
+  const d = iso => fmt(iso, { day: '2-digit', month: '2-digit', year: 'numeric' });
+  if (f.range === 'all') return 'alle Zeiträume';
+  if (!span) return 'ab heute';
+  if (f.range === 'custom') return `${f.from ? `ab ${d(f.from)}` : ''}${f.from && f.to ? ' ' : ''}${f.to ? `bis ${d(f.to)}` : ''}`;
+  return `${d(span[0])} – ${d(span[1])}`;
+}
+
 /** Sichtbare Zeilen: Suche (wie in der Liste), Filter, Sortierung. */
 function tableRows() {
   const q = state.q.trim().toLowerCase();
@@ -75,6 +102,12 @@ function tableRows() {
     if (!matches(ev, q)) return false;
     // Serien laufen weiter, auch wenn sie früher begonnen haben → bei „Ab heute“ immer zeigen
     if (f.range === 'upcoming' && !q && !ev.recurring && (ev.endDate || ev.date) < today) return false;
+    const span = tableRangeSpan();
+    if (span) {
+      // Überschneidung mit dem Zeitraum; Serien zählen ab ihrem Beginn (laufen ggf. weiter)
+      if (ev.date > span[1]) return false;
+      if (!ev.recurring && (ev.endDate || ev.date) < span[0]) return false;
+    }
     if (f.cat === '-') { if (ev.category) return false; } else if (f.cat && (ev.category || '').toLowerCase() !== f.cat.toLowerCase()) return false;
     if (f.status === 'DRAFT') { if (!ev.draft) return false; } else if (f.status && ev.status !== f.status) return false;
     return true;
@@ -134,7 +167,12 @@ function renderTable() {
   listEl.innerHTML = `
     <div class="tbl-filters" role="group" aria-label="Filter">
       <label class="tbl-filter">Zeitraum
-        <select id="tfRange"><option value="upcoming" ${sel('upcoming', tbl.filter.range)}>Ab heute</option><option value="all" ${sel('all', tbl.filter.range)}>Alle</option></select></label>
+        <select id="tfRange">${(() => { const y = +todayIso().slice(0, 4); return [
+          ['upcoming', 'Ab heute'], ['week', 'Diese Woche'], ['month', 'Dieser Monat'], ['nextmonth', 'Nächster Monat'],
+          ['year', `Jahr ${y}`], ['nextyear', `Jahr ${y + 1}`], ['all', 'Alle'], ['custom', 'Eigener Zeitraum …'],
+        ].map(([v, l]) => `<option value="${v}" ${sel(v, tbl.filter.range)}>${l}</option>`).join(''); })()}</select></label>
+      ${tbl.filter.range === 'custom' ? `<label class="tbl-filter">von<input type="date" id="tfFrom" value="${esc(tbl.filter.from)}"></label>
+        <label class="tbl-filter">bis<input type="date" id="tfTo" value="${esc(tbl.filter.to)}"></label>` : ''}
       <label class="tbl-filter">Kategorie
         <select id="tfCat"><option value="">Alle</option>${catOpts}<option value="-" ${sel('-', tbl.filter.cat)}>Ohne Kategorie</option></select></label>
       <label class="tbl-filter">Status
@@ -642,7 +680,7 @@ function tableInit() {
     }
     if (e.target.closest('#tblExport')) {
       const f = tbl.filter;
-      const parts = [f.range === 'all' ? 'alle Zeiträume' : 'ab heute'];
+      const parts = [tableRangeLabel()];
       if (f.cat) parts.push(f.cat === '-' ? 'ohne Kategorie' : `Kategorie ${f.cat}`);
       if (f.status) parts.push({ AKTIV: 'nur aktive', ABGESAGT: 'nur abgesagte', VERSCHOBEN: 'nur verschobene' }[f.status]);
       if (state.q.trim()) parts.push(`Suche „${state.q.trim()}“`);
@@ -671,6 +709,8 @@ function tableInit() {
   listEl.addEventListener('change', e => {
     if (state.view !== 'table') return;
     if (e.target.id === 'tfRange') tbl.filter.range = e.target.value;
+    else if (e.target.id === 'tfFrom') tbl.filter.from = e.target.value;
+    else if (e.target.id === 'tfTo') tbl.filter.to = e.target.value;
     else if (e.target.id === 'tfCat') tbl.filter.cat = e.target.value;
     else if (e.target.id === 'tfStatus') tbl.filter.status = e.target.value;
     else return;

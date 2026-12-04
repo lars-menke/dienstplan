@@ -357,10 +357,41 @@ function impCollectCats(items) {
   return cats;
 }
 
+/**
+ * Kategorie-Vorschläge für Zeilen ohne Kategorie: aus vorhandenen Terminen mit gleichem Titel
+ * (z. B. „ELW Gruppe“ war bisher „Übung / Dienst“), sonst mit gleichem Titel-Anfang
+ * (vorhandener Titel steht vorne, z. B. „Übungsdienst“ → „Übungsdienst: Atemschutz“).
+ * Gezählt wird die häufigste Kategorie. Gibt die Anzahl der Vorschläge zurück.
+ */
+function impSuggestCats(items, events) {
+  const norm = t => String(t || '').toLowerCase().replace(/^(❌ abgesagt|↪️? verschoben[^:]*):\s*/i, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const votes = {};
+  for (const ev of events) {
+    if (!ev.category) continue;
+    const k = norm(ev.subject);
+    if (!k) continue;
+    (votes[k] = votes[k] || {})[ev.category] = (votes[k][ev.category] || 0) + 1;
+  }
+  const best = v => Object.entries(v).sort((a, b) => b[1] - a[1])[0][0];
+  const keys = Object.keys(votes).filter(k => k.length >= 3).sort((a, b) => b.length - a.length);
+  let n = 0;
+  for (const it of items) {
+    if (it.category || it.mark === 'error') continue;
+    const k = norm(it.subject);
+    let hit = votes[k] ? k : keys.find(x => k.startsWith(x + ' '));
+    if (!hit) continue;
+    it.category = best(votes[hit]);
+    it.catAuto = true;
+    n++;
+  }
+  return n;
+}
+
 /** Aus den Zeilen die Vorschau bauen. */
 function impPrepare(rawList, fromIcs) {
   imp.items = impMarkDuplicates(rawList.map(r => impBuildItem(r, fromIcs)), state.events || []);
   imp.cats = impCollectCats(imp.items);
+  imp.autoCats = impSuggestCats(imp.items, state.events || []);
   imp.step = 3;
 }
 
@@ -467,6 +498,23 @@ function impStep3Html() {
           `<option value="${id}" ${id === c.colorId ? 'selected' : ''}>${COLOR_NAMES[id]}</option>`).join('')}</select></span>` : ''}
       </div>`).join('')}
     </fieldset>` : '';
+  const allCats = [...(state.categoryList || []).map(c => c.name), ...cats.filter(([, c]) => c.mode === 'new').map(([, c]) => c.name)];
+  const noCat = imp.items.filter(it => it.selected && !it.category).length;
+  const bulkHtml = `
+    <div class="imp-catbulk">
+      <span class="grow"><b>Kategorie</b><small>${imp.autoCats ? `${imp.autoCats} aus gleichnamigen Terminen vorgeschlagen · ` : ''}${noCat ? `${noCat} ausgewählte ohne Kategorie` : 'alle ausgewählten haben eine Kategorie'}</small></span>
+      <select id="impCatAll" aria-label="Kategorie für mehrere Termine">
+        <option value="">Kategorie setzen für …</option>
+        ${allCats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
+      </select>
+      <select id="impCatScope" aria-label="Für welche Termine">
+        <option value="empty">ausgewählte ohne Kategorie</option>
+        <option value="sel">alle ausgewählten</option>
+      </select>
+    </div>`;
+  const catSelect = (it, i) => `<select class="imp-catsel" data-impcat="${i}" aria-label="${esc(`Kategorie für ${it.subject}`)}">
+      <option value="">–</option>${allCats.map(c => `<option value="${esc(c)}" ${(it.category || '').toLowerCase() === c.toLowerCase() ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+    </select>${it.catAuto ? '<span class="tbl-sub">Vorschlag</span>' : ''}`;
   const markHtml = it => it.mark === 'new' ? `<span class="badge ok">✓ neu</span>`
     : it.mark === 'dup' ? `<span class="badge warn">⚠ doppelt?</span>` : `<span class="badge off">✗ Fehler</span>`;
   const rows = imp.items.map((it, i) => {
@@ -481,13 +529,14 @@ function impStep3Html() {
       <td class="nowrap">${it.allDay ? '<span class="tbl-muted">Ganztägig</span>' : it.start ? esc(`${it.start}–${it.end}`) : ''}</td>
       <td><b>${esc(it.subject)}</b>${it.recurrence ? `<span class="tbl-sub">${icon('series', 12, 2.5)} ${esc(repeatText({ recurrence: it.recurrence, date: it.date, recurring: true }))}</span>` : ''}</td>
       <td>${esc(it.location)}</td>
-      <td>${catName ? `<span class="tbl-cat">${color ? `<span class="dot" style="background:${color}"></span>` : ''}${esc(catName)}</span>` : '<span class="tbl-muted">–</span>'}</td>
+      <td class="imp-catcell">${it.mark === 'error' ? (catName ? esc(catName) : '<span class="tbl-muted">–</span>') : `${color ? `<span class="dot" style="background:${color}"></span>` : ''}${catSelect(it, i)}`}</td>
       <td class="imp-reason">${esc(it.reason)}</td>
     </tr>`;
   }).join('');
   return `
     <p class="sub">„${esc(imp.fileName)}“ · <b>${n.new}</b> neu · <b>${n.dup}</b> möglicherweise doppelt · <b>${n.error}</b> fehlerhaft${imp.autoNote ? ` · ${esc(imp.autoNote)}` : ''}</p>
     ${catHtml}
+    ${bulkHtml}
     <div class="imp-tools">
       <button class="btn small" type="button" data-impsel="new">Nur neue</button>
       <button class="btn small" type="button" data-impsel="all">Alle wählbaren</button>
@@ -536,6 +585,17 @@ function impStep4Html() {
    ABLAUF
    ========================= */
 
+/** Neu zeichnen, ohne dass die Vorschau-Tabelle nach oben springt. */
+function impKeepScroll(fn) {
+  const box = pageEl.querySelector('.imp-scroll');
+  const top = box ? box.scrollTop : 0;
+  const pageTop = pageEl.scrollTop;
+  fn();
+  const nb = pageEl.querySelector('.imp-scroll');
+  if (nb) nb.scrollTop = top;
+  pageEl.scrollTop = pageTop;
+}
+
 function impBind() {
   const back = $('#pageBack');
   if (back) back.onclick = closePage; // Seite wird hier selbst neu gezeichnet
@@ -580,6 +640,26 @@ function impBind() {
     });
     renderImportPage();
   }));
+  pageEl.querySelectorAll('[data-impcat]').forEach(s => (s.onchange = () => {
+    const it = imp.items[+s.dataset.impcat];
+    it.category = s.value;
+    it.catAuto = false;
+    impKeepScroll(renderImportPage);
+  }));
+  const catAll = $('#impCatAll');
+  if (catAll) catAll.onchange = () => {
+    if (!catAll.value) return;
+    const scope = $('#impCatScope').value;
+    let n = 0;
+    imp.items.forEach(it => {
+      if (!it.selected || it.mark === 'error' || (scope === 'empty' && it.category)) return;
+      it.category = catAll.value;
+      it.catAuto = false;
+      n++;
+    });
+    impKeepScroll(renderImportPage);
+    toast(`Kategorie „${catAll.value}“ bei ${n} ${n === 1 ? 'Termin' : 'Terminen'} gesetzt.`);
+  };
   pageEl.querySelectorAll('[data-catmode]').forEach(s => (s.onchange = () => { imp.cats[s.dataset.catmode].mode = s.value; renderImportPage(); }));
   pageEl.querySelectorAll('[data-catcolor]').forEach(s => (s.onchange = () => { imp.cats[s.dataset.catcolor].colorId = +s.value; renderImportPage(); }));
   const back2 = $('#impBack2');

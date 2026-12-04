@@ -1093,3 +1093,25 @@ html:has(.login:not([hidden])), body:has(.login:not([hidden])) { background: #b7
 }
 .new-bar .grow { flex: 1; min-width: 0; }
 .new-bar .btn { flex: none; }
+
+/* Tabelle: eigener Zeitraum */
+.tbl-filter input[type="date"] {
+  height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--text); font-size: 15px; font-family: inherit;
+}
+.tbl-filter input[type="date"]:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* Import: Kategorien zuweisen */
+.imp-catbulk {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+}
+.imp-catbulk .grow { flex: 1 1 220px; display: flex; flex-direction: column; gap: 2px; }
+.imp-catbulk small { font-size: 12px; color: var(--muted); }
+.imp-catbulk select, .imp-catsel {
+  height: 36px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--text); font-size: 14px; font-family: inherit; max-width: 100%;
+}
+.imp-catcell { white-space: nowrap; }
+.imp-catcell .dot { display: inline-block; margin-right: 6px; vertical-align: middle; }
+.imp-catcell .tbl-sub { display: block; }

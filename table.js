@@ -15,6 +15,7 @@ const TABLE_COLS = [
   { key: 'subject', label: 'Titel', sort: true, edit: 'text' },
   { key: 'repeat', label: 'Serie', sort: true, edit: 'form' }, // öffnet das Formular bei „Wiederholung“
   { key: 'location', label: 'Ort', sort: true, edit: 'text' },
+  { key: 'description', label: 'Beschreibung', sort: true, edit: 'textarea' },
   { key: 'category', label: 'Kategorie', sort: true, edit: 'select' },
   { key: 'status', label: 'Status', sort: true },
   { key: 'changed', label: 'Letzte Änderung', sort: true },
@@ -188,7 +189,7 @@ function renderTable() {
         <tbody>${body || `<tr><td colspan="${TABLE_COLS.length}" class="tbl-empty">${state.q ? 'Keine Treffer.' : 'Keine Termine für diese Filter.'}</td></tr>`}</tbody>
       </table>
     </div>
-    <p class="tbl-hint">Klick in eine Zelle zum Bearbeiten · Enter speichert, Esc bricht ab · Pfeiltasten wechseln die Zelle · Shift+Klick wählt mehrere</p>
+    <p class="tbl-hint">Klick in eine Zelle zum Bearbeiten · Enter speichert (Beschreibung: Shift+Enter = neue Zeile), Esc bricht ab · Pfeiltasten wechseln die Zelle · Shift+Klick wählt mehrere</p>
     ${tableBarHtml()}`;
 
   const all = $('#tblAll');
@@ -269,6 +270,8 @@ function tableCellHtml(ev, col, isSel, saving) {
       return `<span class="tbl-title">${esc(ev.subject)}</span>`;
     case 'location':
       return esc(ev.location || '');
+    case 'description':
+      return ev.description ? `<span class="tbl-desc" title="${esc(ev.description)}">${esc(ev.description)}</span>` : '<span class="tbl-muted">–</span>';
     case 'repeat': {
       const t = repeatText(ev);
       if (!t) return '<span class="tbl-muted">–</span>';
@@ -306,6 +309,9 @@ function tableEditorHtml(ev, c) {
     return `<select class="cell-input" aria-label="${esc(label)}"><option value="">Keine</option>${opts}</select>`;
   }
   const value = c.key === 'subject' ? ev.subject : c.key === 'location' ? ev.location : ev[c.key];
+  if (c.edit === 'textarea') {
+    return `<textarea class="cell-input cell-area" rows="3" aria-label="${esc(label)}" placeholder="Enter speichert · Shift+Enter neue Zeile">${esc(value || '')}</textarea>`;
+  }
   return `<input class="cell-input" type="${c.edit}" value="${esc(value || '')}" aria-label="${esc(label)}" autocomplete="off">`;
 }
 
@@ -362,7 +368,9 @@ function tableStartEdit(id, col) {
     if (save) tableCommit(ev, col, input.value);
     else renderTable();
   };
+  if (c.edit === 'textarea') { input.setSelectionRange(input.value.length, input.value.length); }
   input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.shiftKey && c.edit === 'textarea') return; // neue Zeile
     if (e.key === 'Enter') { e.preventDefault(); finish(true); tableFocusCell(id, col); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); tableFocusCell(id, col); }
   });
@@ -396,6 +404,9 @@ function tableCommit(ev, col, raw) {
       break;
     case 'location':
       data.location = value;
+      break;
+    case 'description':
+      data.description = value;
       break;
     case 'category':
       data.category = value;

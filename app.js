@@ -2373,6 +2373,13 @@ function openMore() {
       <span class="small-note">Gilt nur auf diesem Gerät.</span>
     </fieldset>
 
+    <div class="stack">
+      <span class="label">Ausgeben</span>
+      <div class="group-box">
+        <button class="opt" type="button" id="xPdf">${icon('note', 20)}<span class="grow">Dienstplan als PDF<small>zum Ausdrucken oder Weiterschicken</small></span>${icon('chevronRight', 18)}</button>
+      </div>
+    </div>
+
     ${admin ? `
     <div class="stack">
       <span class="label">Verwaltung</span>
@@ -2395,6 +2402,7 @@ function openMore() {
     closeSheet();
     openPage({ Kategorien: 'categories', Zugangscodes: 'codes', Import: 'import' }[b.dataset.admin]);
   }));
+  $('#xPdf').onclick = () => openPdfSheet();
   $('#xLogout').onclick = () => confirmAct({
     title: 'Abmelden?',
     text: 'Auf diesem Gerät musst du danach den Zugangscode neu eingeben – auch in der normalen App.',

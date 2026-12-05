@@ -1115,3 +1115,23 @@ html:has(.login:not([hidden])), body:has(.login:not([hidden])) { background: #b7
 .imp-catcell { white-space: nowrap; }
 .imp-catcell .dot { display: inline-block; margin-right: 6px; vertical-align: middle; }
 .imp-catcell .tbl-sub { display: block; }
+
+/* Tabelle: Beschreibung */
+.tbl th.c-description, .tbl td.c-description { min-width: 220px; max-width: 320px; }
+.tbl-desc {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: 14px; color: var(--text-2); white-space: pre-line; overflow-wrap: anywhere;
+}
+.tbl .cell-input.cell-area { height: auto; min-height: 84px; padding: 6px 8px; resize: vertical; font: inherit; font-size: 14px; line-height: 1.4; }
+
+/* Tabelle eine Stufe kleiner (viele Spalten) */
+.tbl { font-size: 13px; }
+.th-btn { font-size: 11px; height: 38px; }
+.tbl td { height: 40px; padding: 3px 9px; }
+.tbl-repeat, .tbl-muted, .tbl-desc { font-size: 12px; }
+.tbl-sub { font-size: 11px; }
+.tbl .cell-input { height: 34px; font-size: 13px; }
+.tbl .cell-input.cell-area { font-size: 13px; min-height: 76px; }
+.tbl .badge { height: 22px; font-size: 11px; padding: 0 8px; }
+.c-date { width: 136px; }
+.c-start, .c-end { width: 72px; }

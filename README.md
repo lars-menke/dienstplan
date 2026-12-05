@@ -28,6 +28,7 @@ App (GitHub Pages)  →  Apps Script (Schnittstelle)  →  Google Kalender (Dien
 **Für alle**
 - „Neu“/„Geändert“ seit dem letzten Besuch: Zähler an den Reitern, Markierung an den Karten,
   Zahl am App-Symbol (wo unterstützt)
+- Dienstplan als PDF (Logo, nach Monaten, Zeitraum/Kategorie wählbar) – zum Drucken oder Weiterschicken an alle ohne App
 - Hell/Dunkel, öffnet auch offline (letzter Stand)
 
 ## Rollen und Zugang
@@ -52,11 +53,11 @@ Entwurfs- und des Fahrzeugkalenders liegen nur in den Script-Eigenschaften.
 | Datei | Zweck |
 |---|---|
 | `index.html`, `app.css`, `app.js`, `icons.js` | die App (Dienstplan, Fahrzeuge, Verwaltung) |
-| `table.js`, `import.js` | Tabellenansicht; Import/Export |
+| `table.js`, `import.js`, `pdf.js` | Tabellenansicht; Import/Export; PDF-Export |
 | `config.js` | Link zur Schnittstelle (`…/exec`) und Vorlagen für neue Termine |
 | `sw.js` | Service Worker: holt immer die neueste Fassung, öffnet ohne Netz aus dem Speicher |
 | `manifest.webmanifest`, `*.png`, `fonts/` | Startbildschirm-Icon, Schriften (mit Lizenzen) |
-| `vendor/` | SheetJS für den Excel-Import (feste Version, Lizenz dabei; wird erst beim Import geladen) |
+| `vendor/` | SheetJS (Excel-Import) und jsPDF/AutoTable (PDF-Export) – feste Versionen, Lizenzen dabei; erst bei Bedarf geladen |
 | `beta/` | nur noch Weiterleitung der früheren Testversion |
 | `apps-script/WebApp.gs` | Schnittstelle, Rollen, Zugangscodes |
 | `apps-script/Kalender.gs` | Dienstplan im Google Kalender, Entwürfe, Backup ins Sheet |

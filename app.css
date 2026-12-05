@@ -1115,3 +1115,11 @@ html:has(.login:not([hidden])), body:has(.login:not([hidden])) { background: #b7
 .imp-catcell { white-space: nowrap; }
 .imp-catcell .dot { display: inline-block; margin-right: 6px; vertical-align: middle; }
 .imp-catcell .tbl-sub { display: block; }
+
+/* Tabelle: Beschreibung */
+.tbl th.c-description, .tbl td.c-description { min-width: 220px; max-width: 320px; }
+.tbl-desc {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: 14px; color: var(--text-2); white-space: pre-line; overflow-wrap: anywhere;
+}
+.tbl .cell-input.cell-area { height: auto; min-height: 84px; padding: 6px 8px; resize: vertical; font: inherit; font-size: 14px; line-height: 1.4; }

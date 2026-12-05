@@ -1,7 +1,7 @@
 // Service Worker: hält die App-Dateien vor, damit sie schnell startet
 // und auch ohne Netz öffnet. Termine kommen immer frisch vom Server.
 // Bei jeder Änderung an den App-Dateien die Versionsnummer erhöhen.
-const CACHE = 'dienstplan-v25';
+const CACHE = 'dienstplan-v26';
 const FILES = [
   './',
   'index.html',
@@ -9,7 +9,8 @@ const FILES = [
   'app.js',
   'table.js',
   'import.js',
-  // vendor/xlsx.full.min.js (Excel-Leser, ~950 KB) bewusst NICHT vorab – wird erst beim Import geladen
+  'pdf.js',
+  // vendor/ (Excel-Leser ~950 KB, PDF-Baustein ~450 KB) bewusst NICHT vorab – wird erst bei Bedarf geladen
   'icons.js',
   'config.js',
   'manifest.webmanifest',

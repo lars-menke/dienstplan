@@ -6,7 +6,6 @@
 
 const PDF_LIBS = ['vendor/jspdf.umd.min.js', 'vendor/jspdf.plugin.autotable.min.js'];
 const PDF_LOGO = 'icon-512.png';
-const PDF_APP_URL = 'lars-menke.github.io/dienstplan';
 const PDF_RED = [198, 40, 40];
 
 function pdfLoadScript(src) {
@@ -205,21 +204,20 @@ async function pdfBuild(events, o) {
   doc.setProperties({ title: `Dienstplan – ${o.label}`, subject: 'Dienstplan AchtzehnZwo', creator: 'Dienstplan-App' });
 
   // Kopf (nur Seite 1)
-  const hH = 22;
+  const hH = 16.5; // Kopfbild-Höhe in mm
   doc.addImage(head.data, 'PNG', M, 10, hH * head.ratio, hH);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
   doc.setTextColor(27, 27, 27);
-  doc.text(`Termine ${o.label}`, W - M, 20, { align: 'right' });
+  doc.text(`Termine ${o.label}`, W - M, 17.5, { align: 'right' });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(95, 95, 95);
   const sub = [o.cat ? `Kategorie: ${o.cat}` : 'Alle Kategorien', `${events.length} ${events.length === 1 ? 'Termin' : 'Termine'}`].join(' · ');
-  doc.text(sub, W - M, 26, { align: 'right' });
-  doc.text(stand, W - M, 30.5, { align: 'right' });
+  doc.text(sub, W - M, 23, { align: 'right' });
   doc.setDrawColor(...PDF_RED);
   doc.setLineWidth(0.8);
-  doc.line(M, 36, W - M, 36);
+  doc.line(M, 30, W - M, 30);
 
   // Zeilen: Monatsband + Termine
   const body = [];
@@ -249,7 +247,7 @@ async function pdfBuild(events, o) {
   if (!body.length) body.push([{ content: 'Keine Termine in diesem Zeitraum.', colSpan: 5 }]);
 
   doc.autoTable({
-    startY: 41,
+    startY: 35,
     margin: { left: M, right: M, top: 16, bottom: 18 },
     head: [['Datum', 'Zeit', 'Termin', 'Ort', 'Kategorie']],
     body,
@@ -298,7 +296,7 @@ async function pdfBuild(events, o) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(95, 95, 95);
-    doc.text(`Dienstplan AchtzehnZwo · ${stand} · immer aktuell in der App: ${PDF_APP_URL}`, M, H - 7.5);
+    doc.text(`Dienstplan AchtzehnZwo · ${stand}`, M, H - 7.5);
     doc.text(`Seite ${p} von ${pages}`, W - M, H - 7.5, { align: 'right' });
   }
 

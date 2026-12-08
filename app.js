@@ -2918,7 +2918,27 @@ listEl.addEventListener('click', e => {
 });
 $('#q').addEventListener('input', e => { state.q = e.target.value; $('#searchBox').classList.toggle('has-q', !!state.q); render(); });
 // Großer Titel schrumpft beim Scrollen (iOS); Suche blendet sich dann aus, solange sie leer ist
-window.addEventListener('scroll', () => $('#top').classList.toggle('scrolled', window.scrollY > 24), { passive: true });
+// Der Kopf liegt fest über dem Inhalt (position: fixed); der Platz darunter wird nur im ausgeklappten
+// Zustand gemessen – so ändert das Einklappen den Seitenfluss nicht und nichts springt oder flackert.
+const topEl = $('#top');
+function measureTop() {
+  if (topEl.classList.contains('scrolled') || appEl.hidden) return;
+  document.documentElement.style.setProperty('--top-h', `${Math.ceil(topEl.getBoundingClientRect().height)}px`);
+}
+let scrollTick = false;
+window.addEventListener('scroll', () => {
+  if (scrollTick) return;
+  scrollTick = true;
+  requestAnimationFrame(() => {
+    scrollTick = false;
+    const y = window.scrollY;
+    const on = topEl.classList.contains('scrolled');
+    if (!on && y > 32) topEl.classList.add('scrolled');
+    else if (on && y < 6) { topEl.classList.remove('scrolled'); measureTop(); }
+  });
+}, { passive: true });
+window.addEventListener('resize', () => requestAnimationFrame(measureTop));
+new ResizeObserver(() => measureTop()).observe(topEl);
 $('#btnNew').onclick = () => (state.view === 'fz' ? openFzForm(null) : openForm(null));
 $('#btnReload').onclick = () => (state.view === 'fz' ? loadFz(true) : load(true));
 document.querySelectorAll('#tabbar [data-tab]').forEach(b => (b.onclick = () => {

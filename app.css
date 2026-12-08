@@ -1246,3 +1246,9 @@ html { font-size: 100%; }
 .brand-mark .title-script { font-size: 17px; line-height: 1.1; color: var(--accent-text); }
 .top.scrolled .brand-mark { display: none; }
 body[data-section="more"] .brand-mark { display: none; }
+/* Kopf liegt über dem Inhalt; der Inhalt beginnt unter dem ausgeklappten Kopf (--top-h, gemessen) */
+.top { position: fixed; top: 0; left: 0; right: 0; background: color-mix(in srgb, var(--bg) 92%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+@media (prefers-reduced-transparency: reduce) { .top { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+.app { padding-top: var(--top-h, 190px); }
+.large-title { transition: font-size .18s ease; }
+@media (prefers-reduced-motion: reduce) { .large-title { transition: none; } }

@@ -59,20 +59,27 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch (e) { /* egal */ } },
 };
 
-/* ---------- Darstellung: Hell / Dunkel / System (V2, Kapitel 6) ---------- */
+/* ---------- Darstellung: Automatisch / Hell / Dunkel / Blau ----------
+ * Automatisch folgt dem Gerät (Hell bzw. Dunkel). Dunkel = Hell invertiert (Graphit, Rot).
+ * Blau = Nachtblau mit Neongelb. Beide dunklen Varianten setzen data-theme="dark";
+ * Dunkel zusätzlich data-palette="ink". Gleiche Logik im Inline-Script in index.html.
+ */
 
 const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+const THEME_COLORS = { light: '#f4f3f0', dark: '#121212', blue: '#0b1530' };
 
 function themePref() {
   const p = store.get(KEY_THEME);
-  return p === 'light' || p === 'dark' ? p : 'system';
+  return p === 'light' || p === 'dark' || p === 'blue' ? p : 'system';
 }
 
 function applyTheme() {
   const pref = themePref();
-  const dark = pref === 'dark' || (pref === 'system' && darkQuery && darkQuery.matches);
-  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-  document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#0b1530' : '#f4f3f0');
+  const t = pref === 'system' ? (darkQuery && darkQuery.matches ? 'dark' : 'light') : pref;
+  const root = document.documentElement;
+  root.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+  if (t === 'dark') root.setAttribute('data-palette', 'ink'); else root.removeAttribute('data-palette');
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', THEME_COLORS[t]);
 }
 
 function setThemePref(pref) {
@@ -2401,12 +2408,22 @@ function renderMore() {
       </div>
     </div>` : ''}
 
+    <div class="stack">
+      <span class="label">Darstellung</span>
+      <div class="seg theme-seg" role="group" aria-label="Darstellung">
+        ${[['system', 'Auto'], ['light', 'Hell'], ['dark', 'Dunkel'], ['blue', 'Blau']].map(([k, l]) =>
+          `<button type="button" data-theme-pref="${k}" aria-pressed="${themePref() === k}">${l}</button>`).join('')}
+      </div>
+      <p class="small-note">Auto folgt dem Gerät: Hell oder Dunkel.</p>
+    </div>
+
     <div class="group-box">
       <button class="opt danger-row" type="button" id="xLogout">${icon('logout', 20)}<span class="grow">Abmelden</span></button>
     </div>
-    <p class="small-note center">Hell oder Dunkel folgt der Einstellung deines Geräts.</p>`;
+`;
 
   $('#xPdf').onclick = () => openPdfSheet();
+  listEl.querySelectorAll('[data-theme-pref]').forEach(b => (b.onclick = () => setThemePref(b.dataset.themePref)));
   listEl.querySelectorAll('[data-admin]').forEach(b => (b.onclick = () =>
     openPage({ Kategorien: 'categories', Zugangscodes: 'codes', Import: 'import' }[b.dataset.admin])));
   $('#xLogout').onclick = () => confirmAct({
@@ -3131,7 +3148,6 @@ function detectBigText() {
   applyTheme();
   const savedView = store.get(KEY_VIEW);
   state.view = savedView === 'week' || savedView === 'table' || savedView === 'fz' ? savedView : 'list';
-  store.del(KEY_THEME); // keine eigene Hell/Dunkel-Auswahl mehr – die App folgt dem Gerät (HIG Dark Mode)
   state.fzMode = store.get(KEY_FZ_MODE) === 'plan' ? 'plan' : 'list';
   hydrateIcons(document);
   tableInit();

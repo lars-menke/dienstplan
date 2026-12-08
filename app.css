@@ -116,14 +116,36 @@
   --shadow-seg: none;
 }
 
-/* ohne JavaScript: Systemeinstellung */
+/* Dunkel = das helle Design invertiert: Graphit statt Warmgrau, Rot bleibt die Akzentfarbe.
+ * Baut auf data-theme="dark" auf (alle Dunkel-Regeln gelten), überschreibt nur die Palette.
+ * „Blau“ (Nachtblau mit Neongelb) ist data-theme="dark" ohne data-palette. */
+:root[data-theme="dark"][data-palette="ink"] {
+  --bg: #121212; --surface: #1e1e1e; --surface-2: #252525; --chip: #2a2a2a; --chip-ink: #d9d9d9;
+  --segment: #232323; --text: #f2f2f2; --text-2: #c8c8c8; --muted: #a3a3a3;
+  --line: #2e2e2e; --line-strong: #3c3c3c;
+  --accent: #e53935; --accent-ink: #ffffff; --accent-soft: #3a1716; --accent-soft-line: #6b2622;
+  --accent-text: #ff6b63; --today-line: #ff6b63; --focus: #ff6b63;
+  --warn-solid-ink: #121212;
+  --off: #9e9e9e; --off-bg: #262626; --off-title: #8c8c8c;
+  --toast: #f2f2f2; --toast-ink: #121212; --toast-err-ink: #121212; --toast-btn-bg: rgba(0, 0, 0, .08);
+  --offline-bg: #2e2a10;
+  --role-admin-bg: #f2f2f2; --role-admin-ink: #121212; --role-write-bg: #1b2c45; --role-write-ink: #9cc4ff;
+  --dashed: #3c3c3c; --swipe-cancel: #4a4a4a; --undo-ink: #ffcdd2; --switch-off: #3c3c3c;
+  --backdrop: rgba(0, 0, 0, .62);
+  --shadow-fab: 0 8px 24px rgba(229, 57, 53, .3);
+  --draft: #c5b8ff; --draft-bg: #29243f; --draft-line: #9d8cf0;
+}
+:root[data-theme="dark"][data-palette="ink"] .btn.publish { color: #121212; }
+:root[data-theme="dark"][data-palette="ink"] .switch input:checked ~ .knob { background: #ffffff; }
+
+/* ohne JavaScript: Systemeinstellung → Dunkel (invertiertes Hell) */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --bg: #0b1530; --surface: #141f40; --surface-2: #1a2650; --chip: #1d2a55; --chip-ink: #d4dae9;
-    --segment: #18234a; --text: #eef1f8; --text-2: #c3cbe0; --muted: #a7b2cf; --line: #263463;
-    --line-strong: #33447a; --accent: #e8ff2b; --accent-ink: #0b1530; --accent-soft: #2c3414;
-    --accent-soft-line: #5a661d; --accent-text: #e8ff2b; --today-line: #e8ff2b; --focus: #e8ff2b;
+    --bg: #121212; --surface: #1e1e1e; --surface-2: #252525; --chip: #2a2a2a; --chip-ink: #d9d9d9;
+    --segment: #232323; --text: #f2f2f2; --text-2: #c8c8c8; --muted: #a3a3a3; --line: #2e2e2e;
+    --line-strong: #3c3c3c; --accent: #e53935; --accent-ink: #ffffff; --accent-soft: #3a1716;
+    --accent-soft-line: #6b2622; --accent-text: #ff6b63; --today-line: #ff6b63; --focus: #ff6b63;
   }
 }
 

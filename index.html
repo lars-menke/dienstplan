@@ -83,6 +83,13 @@
 
     <!-- Stand + Suche: Anfang des Inhalts -->
     <section class="hero wrap" id="hero">
+      <!-- VORSCHAU: Varianten des Kopfs zum Vergleichen (wird nach der Entscheidung entfernt) -->
+      <div class="nav-variant" id="navVariant" role="group" aria-label="Variante des Kopfs">
+        <span>Variante</span>
+        <button type="button" data-nav="ac">A+C</button>
+        <button type="button" data-nav="b">B</button>
+        <button type="button" data-nav="d">D</button>
+      </div>
       <p class="sync" id="syncState" aria-live="polite"></p>
       <label class="search" id="searchBox">
         <span data-icon="search" data-size="18"></span>
@@ -94,6 +101,7 @@
 
     <div class="fade" aria-hidden="true"></div>
     <!-- Tab-Leiste (iOS): Bereiche der App; am Laptop oben mittig -->
+    <div class="seg-dock" id="segDock"></div>
     <nav class="tabbar" id="tabbar" aria-label="Bereiche">
       <button type="button" id="tabDp" data-tab="dp" aria-current="page"><span data-icon="calendar" data-size="22"></span><span class="tab-label">Dienstplan</span></button>
       <button type="button" id="btnFz" data-tab="fz"><span data-icon="truck" data-size="22"></span><span class="tab-label">Fahrzeuge</span></button>

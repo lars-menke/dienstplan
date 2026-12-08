@@ -2921,23 +2921,31 @@ $('#q').addEventListener('input', e => { state.q = e.target.value; $('#searchBox
 // Der Kopf liegt fest über dem Inhalt (position: fixed); der Platz darunter wird nur im ausgeklappten
 // Zustand gemessen – so ändert das Einklappen den Seitenfluss nicht und nichts springt oder flackert.
 const topEl = $('#top');
+const COLLAPSE = 70; // so viele Pixel Scrollweg braucht der große Titel, um ganz klein zu werden
+let topP = 0;
 function measureTop() {
-  if (topEl.classList.contains('scrolled') || appEl.hidden) return;
+  if (topP > 0 || appEl.hidden) return;
   document.documentElement.style.setProperty('--top-h', `${Math.ceil(topEl.getBoundingClientRect().height)}px`);
+}
+/** Großer Titel folgt dem Scrollen stufenlos (0 = ausgeklappt, 1 = eingeklappt). Bei kurzen Seiten bleibt er stehen. */
+function updateTop() {
+  const se = document.scrollingElement || document.documentElement;
+  const room = se.scrollHeight - window.innerHeight;
+  const p = room < COLLAPSE ? 0 : Math.min(1, Math.max(0, window.scrollY / COLLAPSE));
+  if (Math.abs(p - topP) < 0.004 && !(p === 0 && topP !== 0)) return;
+  topP = p;
+  topEl.style.setProperty('--p', p.toFixed(3));
+  topEl.classList.toggle('scrolled', p >= 1);
+  topEl.classList.toggle('collapsing', p > 0);
+  if (p === 0) measureTop();
 }
 let scrollTick = false;
 window.addEventListener('scroll', () => {
   if (scrollTick) return;
   scrollTick = true;
-  requestAnimationFrame(() => {
-    scrollTick = false;
-    const y = window.scrollY;
-    const on = topEl.classList.contains('scrolled');
-    if (!on && y > 32) topEl.classList.add('scrolled');
-    else if (on && y < 6) { topEl.classList.remove('scrolled'); measureTop(); }
-  });
+  requestAnimationFrame(() => { scrollTick = false; updateTop(); });
 }, { passive: true });
-window.addEventListener('resize', () => requestAnimationFrame(measureTop));
+window.addEventListener('resize', () => requestAnimationFrame(() => { measureTop(); updateTop(); }));
 new ResizeObserver(() => measureTop()).observe(topEl);
 $('#btnNew').onclick = () => (state.view === 'fz' ? openFzForm(null) : openForm(null));
 $('#btnReload').onclick = () => (state.view === 'fz' ? loadFz(true) : load(true));

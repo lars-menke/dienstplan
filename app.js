@@ -2357,7 +2357,7 @@ function openMore() {
     <div class="me">
       <span class="avatar" aria-hidden="true">${esc((state.user || '?').trim().charAt(0).toUpperCase())}</span>
       <div>
-        <span class="small-note" style="font-size:13px">Angemeldet als</span>
+        <span class="small-note" style="font-size:0.8125rem">Angemeldet als</span>
         <h2 id="sheetTitle" class="who">${esc(state.user || 'Unbekannt')}${admin ? '<span class="role-badge">ADMIN</span>' : ''}</h2>
       </div>
       ${closeBtn()}
@@ -3088,7 +3088,16 @@ function cleanupBeta() {
   } catch (e) { /* egal */ }
 }
 
+/** Große Systemschrift erkennen (iOS übernimmt sie über font: -apple-system-body), damit das Layout umbrechen kann. */
+function detectBigText() {
+  const px = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  document.documentElement.classList.toggle('big-text', px > 19);
+}
+
 (function start() {
+  detectBigText();
+  window.addEventListener('resize', detectBigText);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') detectBigText(); });
   applyTheme();
   const savedView = store.get(KEY_VIEW);
   state.view = savedView === 'week' || savedView === 'table' || savedView === 'fz' ? savedView : 'list';

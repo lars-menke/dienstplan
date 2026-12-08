@@ -1243,33 +1243,24 @@ html { font-size: 100%; }
 .brand-mark .title-script { font-size: 17px; line-height: 1.1; color: var(--accent-text); }
 body[data-section="more"] .brand-mark { display: none; }
 /* ==========================================================================
-   iOS-Muster: feste Navigationsleiste + großer Titel im Inhalt (scrollt nativ mit).
-   Beim Scrollen ändert sich nur die Deckkraft von kleinem Titel und Leistenhintergrund (--p).
+   Fester Kopf (Marke, Titel, Ansicht): bleibt beim Scrollen völlig ruhig, nur der Inhalt bewegt sich.
+   Deckend statt Milchglas – nichts muss pro Frame neu berechnet werden.
    ========================================================================== */
 .navbar {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 6; --p: 0;
-  padding: env(safe-area-inset-top) 16px 0;
+  position: fixed; top: 0; left: 0; right: 0; z-index: 6;
+  padding: calc(6px + env(safe-area-inset-top)) 16px 10px;
+  background: var(--bg); border-bottom: 1px solid transparent; transition: border-color .2s;
 }
-.navbar::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; opacity: var(--p);
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
-  border-bottom: 1px solid var(--line);
-}
-@media (prefers-reduced-transparency: reduce) { .navbar::before { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } }
-.nav-row { display: flex; align-items: center; gap: 8px; min-height: 48px; }
-.nav-title { flex: 1; min-width: 0; font-size: 1.0625rem; font-weight: 700; opacity: var(--p); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 4px; }
-.hero { display: flex; flex-direction: column; gap: 10px; padding: calc(48px + env(safe-area-inset-top)) 16px 4px; }
-.hero .large-title { font-size: 2.125rem; margin-top: -2px; }
-.hero .sync { margin-top: -8px; }
-.week-head { position: sticky; top: calc(48px + env(safe-area-inset-top)); z-index: 5; background: var(--bg); padding: 6px 16px 8px; border-bottom: 1px solid var(--line); }
-.week-head .wrap { display: flex; flex-direction: column; gap: 10px; }
-.app { padding-top: 0; }
-/* Laptop/Tablet: Tab-Leiste oben mittig über der Leiste */
+.navbar.scrolled { border-bottom-color: var(--line); }
+.head { display: flex; flex-direction: column; gap: 8px; }
+.head-row { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.head-row .brand-mark { flex: 1; min-width: 0; margin: 0; }
+.head-row .title-actions { margin-left: auto; }
+.navbar .large-title { font-size: 1.875rem; margin-top: -4px; }
+.app { padding-top: var(--top-h, 180px); }
+.hero { display: flex; flex-direction: column; gap: 10px; padding: 8px 16px 0; }
+.hero .sync:empty { display: none; }
 @media (min-width: 768px) {
-  .navbar { padding-top: calc(60px + env(safe-area-inset-top)); }
-  .navbar::before { top: 0; }
-  .hero { padding-top: calc(112px + env(safe-area-inset-top)); }
-  .week-head { top: calc(108px + env(safe-area-inset-top)); }
+  .navbar { padding-top: calc(70px + env(safe-area-inset-top)); }
 }
-.big-text .nav-row { flex-wrap: wrap; }
+.big-text .head-row { flex-wrap: wrap; }

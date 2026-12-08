@@ -47,48 +47,42 @@
 
   <!-- App -->
   <div class="app" id="app" hidden>
-    <!-- Kopf (fest, ändert sich beim Scrollen nicht): nur der Inhalt darunter bewegt sich -->
+    <!-- Schmale feste Leiste: Logo, Marke, Bereichstitel, Aktionen – beim Scrollen bewegt sich nur der Inhalt -->
     <header class="navbar" id="top">
       <div class="wrap head">
         <div class="head-row">
-          <div class="brand-mark" aria-label="Dienstplan AchtzehnZwo">
-        <span class="brand-logo" data-icon="calendar" data-size="14" aria-hidden="true"></span>
-        <span class="title-script" aria-hidden="true">AchtzehnZwo</span>
-      </div>
+          <div class="brand-mark">
+            <span class="brand-logo" data-icon="calendar" data-size="14" aria-hidden="true"></span>
+            <span class="title-script" aria-hidden="true">AchtzehnZwo</span>
+            <h1 class="large-title" id="pageTitle">Dienstplan</h1>
+          </div>
           <div class="title-actions">
-          <button class="icon-btn desk-only" id="btnReload" type="button" aria-label="Neu laden" data-icon="refresh"></button>
-          <button class="today-btn" id="btnToday" type="button">Heute</button>
-          <button class="icon-btn add-btn" id="btnNew" type="button" aria-label="Termin anlegen" data-icon="plus"></button>
+            <button class="icon-btn desk-only" id="btnReload" type="button" aria-label="Neu laden" data-icon="refresh"></button>
+            <button class="today-btn" id="btnToday" type="button">Heute</button>
+            <button class="icon-btn add-btn" id="btnNew" type="button" aria-label="Termin anlegen" data-icon="plus"></button>
+          </div>
         </div>
-        </div>
-        <h1 class="large-title" id="pageTitle">Dienstplan</h1>
-        <div class="seg view-seg" id="viewSeg" role="group" aria-label="Ansicht">
-        <button type="button" aria-pressed="true" id="btnList" data-view="list">Liste</button>
-        <button type="button" aria-pressed="false" id="btnWeek" data-view="week">Woche</button>
-        <button type="button" aria-pressed="false" id="btnTable" data-view="table" hidden>Tabelle</button>
-      </div>
+        <!-- Wochenansicht: Navigation + Tagesstreifen -->
         <div class="week-head" id="weekHead" hidden>
-        <div class="week-nav">
-          <button class="icon-btn" type="button" id="weekPrev" aria-label="Vorige Woche" data-icon="chevronLeft"></button>
-          <div class="week-title" aria-live="polite"><b id="weekRange"></b><span id="weekSub"></span></div>
-          <button class="icon-btn" type="button" id="weekNext" aria-label="Nächste Woche" data-icon="chevronRight"></button>
+          <div class="week-nav">
+            <button class="icon-btn" type="button" id="weekPrev" aria-label="Vorige Woche" data-icon="chevronLeft"></button>
+            <div class="week-title" aria-live="polite"><b id="weekRange"></b><span id="weekSub"></span></div>
+            <button class="icon-btn" type="button" id="weekNext" aria-label="Nächste Woche" data-icon="chevronRight"></button>
+          </div>
+          <div class="day-strip" id="dayStrip" role="group" aria-label="Tage der Woche – nach links oder rechts wischen wechselt die Woche"></div>
         </div>
-        <div class="day-strip" id="dayStrip" role="group" aria-label="Tage der Woche – nach links oder rechts wischen wechselt die Woche"></div>
-    </div>
         <div class="offline" id="offline" hidden role="status">
-        <span data-icon="wifiOff" data-size="18"></span><span id="offlineText"></span>
-      </div>
+          <span data-icon="wifiOff" data-size="18"></span><span id="offlineText"></span>
+        </div>
       </div>
     </header>
 
-    <!-- Stand + Suche: Anfang des Inhalts -->
+    <!-- Ansicht, Stand, Suche: Anfang des Inhalts (scrollen mit) -->
     <section class="hero wrap" id="hero">
-      <!-- VORSCHAU: Varianten des Kopfs zum Vergleichen (wird nach der Entscheidung entfernt) -->
-      <div class="nav-variant" id="navVariant" role="group" aria-label="Variante des Kopfs">
-        <span>Variante</span>
-        <button type="button" data-nav="ac">A+C</button>
-        <button type="button" data-nav="b">B</button>
-        <button type="button" data-nav="d">D</button>
+      <div class="seg view-seg" id="viewSeg" role="group" aria-label="Ansicht">
+        <button type="button" aria-pressed="true" id="btnList" data-view="list">Liste</button>
+        <button type="button" aria-pressed="false" id="btnWeek" data-view="week">Woche</button>
+        <button type="button" aria-pressed="false" id="btnTable" data-view="table" hidden>Tabelle</button>
       </div>
       <p class="sync" id="syncState" aria-live="polite"></p>
       <label class="search" id="searchBox">
@@ -101,7 +95,6 @@
 
     <div class="fade" aria-hidden="true"></div>
     <!-- Tab-Leiste (iOS): Bereiche der App; am Laptop oben mittig -->
-    <div class="seg-dock" id="segDock"></div>
     <nav class="tabbar" id="tabbar" aria-label="Bereiche">
       <button type="button" id="tabDp" data-tab="dp" aria-current="page"><span data-icon="calendar" data-size="22"></span><span class="tab-label">Dienstplan</span></button>
       <button type="button" id="btnFz" data-tab="fz"><span data-icon="truck" data-size="22"></span><span class="tab-label">Fahrzeuge</span></button>

@@ -2919,50 +2919,22 @@ listEl.addEventListener('click', e => {
 });
 $('#q').addEventListener('input', e => { state.q = e.target.value; $('#searchBox').classList.toggle('has-q', !!state.q); render(); });
 // Großer Titel schrumpft beim Scrollen (iOS); Suche blendet sich dann aus, solange sie leer ist
-// VORSCHAU – drei Varianten des Kopfs zum Vergleichen (?nav=ac|b|d oder Umschalter oben im Inhalt):
-//  ac: schmale feste Leiste (Logo + Titel + Aktionen), Umschalter im Inhalt, Abschnitts-Überschriften kleben oben
-//  b:  voller Kopf, gleitet beim Runterscrollen weg und kommt beim Hochscrollen zurück (nur transform)
-//  d:  schmale feste Leiste, Umschalter Liste/Woche schwebt über der Tab-Leiste
+// Schmale feste Leiste: ändert sich beim Scrollen nicht (nur eine feine Linie erscheint). Der Inhalt beginnt
+// unter der Leiste; ihre Höhe wird gemessen, wenn sie sich selbst ändert (Wochenansicht, Schriftgröße).
+// Die Abschnitts-Überschriften kleben per CSS (sticky) unter der Leiste.
 const topEl = $('#top');
-const KEY_NAVV = 'dp.navVariant';
-const NAV_VARIANTS = ['ac', 'b', 'd'];
-let navVariant = 'ac';
 function measureTop() {
   if (appEl.hidden) return;
   document.documentElement.style.setProperty('--top-h', `${Math.ceil(topEl.getBoundingClientRect().height)}px`);
 }
-function applyNavVariant(v) {
-  navVariant = NAV_VARIANTS.includes(v) ? v : 'ac';
-  store.set(KEY_NAVV, navVariant);
-  document.body.dataset.nav = navVariant;
-  const head = $('.head'), brand = $('.head-row .brand-mark'), title = $('#pageTitle'), seg = $('#viewSeg'), week = $('#weekHead');
-  if (navVariant === 'b') { head.insertBefore(title, week); head.insertBefore(seg, week); }
-  else {
-    brand.appendChild(title);
-    if (navVariant === 'd') $('#segDock').appendChild(seg);
-    else $('#navVariant').after(seg);
-  }
-  document.querySelectorAll('#navVariant [data-nav]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.nav === navVariant)));
-  setTopHidden(false);
-  requestAnimationFrame(measureTop);
-}
-let topHidden = false, lastY = 0;
-function setTopHidden(h) { if (h !== topHidden) { topHidden = h; topEl.classList.toggle('hide', h); } }
+let topScrolled = false;
 function updateTop() {
-  const y = window.scrollY;
-  topEl.classList.toggle('scrolled', y > 2);
-  if (navVariant !== 'b') return;
-  const topH = topEl.offsetHeight;
-  if (y < topH) { setTopHidden(false); lastY = y; return; }
-  const d = y - lastY;
-  if (d > 8) { setTopHidden(true); lastY = y; }
-  else if (d < -8) { setTopHidden(false); lastY = y; }
+  const s = window.scrollY > 2;
+  if (s !== topScrolled) { topScrolled = s; topEl.classList.toggle('scrolled', s); }
 }
 window.addEventListener('scroll', updateTop, { passive: true });
 window.addEventListener('resize', measureTop);
 new ResizeObserver(measureTop).observe(topEl);
-document.querySelectorAll('#navVariant [data-nav]').forEach(b => b.addEventListener('click', () => applyNavVariant(b.dataset.nav)));
-applyNavVariant(new URLSearchParams(location.search).get('nav') || store.get(KEY_NAVV) || 'ac');
 $('#btnNew').onclick = () => (state.view === 'fz' ? openFzForm(null) : openForm(null));
 $('#btnReload').onclick = () => (state.view === 'fz' ? loadFz(true) : load(true));
 document.querySelectorAll('#tabbar [data-tab]').forEach(b => (b.onclick = () => {

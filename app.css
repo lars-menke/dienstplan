@@ -1265,51 +1265,21 @@ body[data-section="more"] .brand-mark { display: none; }
 }
 .big-text .head-row { flex-wrap: wrap; }
 
-/* ==========================================================================
-   VORSCHAU: Varianten des Kopfs (body[data-nav] = ac | b | d) – nach der Entscheidung aufräumen
-   ========================================================================== */
-.nav-variant { display: flex; align-items: center; gap: 6px; font-size: 0.8125rem; color: var(--muted); }
-.nav-variant span { margin-right: 4px; }
-.nav-variant button { min-height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-weight: 600; font-size: 0.8125rem; }
-.nav-variant button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
-
-/* A+C und D: schmale Leiste – Logo links, darüber klein „AchtzehnZwo“, darunter der Bereichstitel */
-body:not([data-nav="b"]) .navbar { padding-bottom: 8px; }
-body:not([data-nav="b"]) .head-row .brand-mark {
-  display: grid !important; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center;
-}
-body:not([data-nav="b"]) .head-row .brand-logo { grid-row: span 2; width: 34px; height: 34px; border-radius: 9px; }
-body:not([data-nav="b"]) .head-row .title-script { font-size: 13px; line-height: 1.1; }
-body:not([data-nav="b"]) .head-row .large-title {
+/* Schmale Leiste: Logo links, darüber klein „AchtzehnZwo“, darunter der Bereichstitel */
+.navbar { padding-bottom: 8px; }
+.head { gap: 6px; }
+.head-row .brand-mark { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; }
+body[data-section="more"] .head-row .brand-mark { display: grid; }
+.head-row .brand-logo { grid-row: span 2; width: 34px; height: 34px; border-radius: 9px; }
+.head-row .title-script { font-size: 13px; line-height: 1.1; }
+.head-row .large-title {
   font-size: 1.25rem; line-height: 1.15; margin: 0; letter-spacing: -.01em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-body:not([data-nav="b"]) .head { gap: 6px; }
 
-/* C: Abschnitts-Überschriften („Diese Woche“, „Januar 2027“ …) kleben unter der Leiste */
-body[data-nav="ac"] .list .group, body[data-nav="ac"] .list .group-today {
+/* Abschnitts-Überschriften („Diese Woche“, „Januar 2027“ …) kleben unter der Leiste (iOS Kalender/Kontakte) */
+.list .group, .list .group-today {
   position: sticky; top: calc(var(--top-h, 70px) - 2px); z-index: 2; background: var(--bg);
   padding-bottom: 8px; margin-bottom: -6px;
 }
-body[data-nav="ac"] .card { scroll-margin-top: calc(var(--top-h, 70px) + 44px); }
-
-/* B: voller Kopf gleitet beim Runterscrollen weg, beim Hochscrollen zurück */
-.navbar { transition: transform .3s cubic-bezier(.2, .8, .2, 1), border-color .2s; will-change: transform; }
-.navbar.hide { transform: translateY(-100%); }
-@media (prefers-reduced-motion: reduce) { .navbar { transition: none; } }
-
-/* D: Umschalter Liste/Woche schwebt über der Tab-Leiste (Daumenbereich) */
-.seg-dock { display: none; }
-body[data-nav="d"][data-section="dp"] .seg-dock {
-  display: block; position: fixed; z-index: 7; left: 50%; transform: translateX(-50%);
-  bottom: calc(82px + env(safe-area-inset-bottom)); width: min(300px, calc(100% - 64px));
-}
-.seg-dock .view-seg {
-  border-radius: 22px; padding: 4px; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-  background: color-mix(in srgb, var(--surface) 72%, transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
-}
-.seg-dock .view-seg button { border-radius: 18px; min-height: 38px; }
-body[data-nav="d"][data-section="dp"] .list { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
-@media (min-width: 768px) { body[data-nav="d"][data-section="dp"] .seg-dock { bottom: calc(20px + env(safe-area-inset-bottom)); } }
+.card { scroll-margin-top: calc(var(--top-h, 70px) + 44px); }

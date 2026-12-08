@@ -47,47 +47,51 @@
 
   <!-- App -->
   <div class="app" id="app" hidden>
-    <header class="top" id="top">
-      <div class="wrap">
-        <!-- Großer Titel (iOS): schrumpft beim Scrollen; rechts die Aktionen der Ansicht -->
-        <div class="title-row">
-          <div class="title-block">
-            <div class="brand-mark" aria-label="Dienstplan AchtzehnZwo">
-              <span class="brand-logo" data-icon="calendar" data-size="14" aria-hidden="true"></span>
-              <span class="title-script" aria-hidden="true">AchtzehnZwo</span>
-            </div>
-            <h1 class="large-title" id="pageTitle">Dienstplan</h1>
-            <p class="sync" id="syncState" aria-live="polite"></p>
-          </div>
-          <div class="title-actions">
-            <button class="icon-btn desk-only" id="btnReload" type="button" aria-label="Neu laden" data-icon="refresh"></button>
-            <button class="today-btn" id="btnToday" type="button">Heute</button>
-            <button class="icon-btn add-btn" id="btnNew" type="button" aria-label="Termin anlegen" data-icon="plus"></button>
-          </div>
-        </div>
-        <div class="seg view-seg" id="viewSeg" role="group" aria-label="Ansicht">
-          <button type="button" aria-pressed="true" id="btnList" data-view="list">Liste</button>
-          <button type="button" aria-pressed="false" id="btnWeek" data-view="week">Woche</button>
-          <button type="button" aria-pressed="false" id="btnTable" data-view="table" hidden>Tabelle</button>
-        </div>
-        <!-- Wochenansicht: Navigation + Tagesstreifen (V2 8.2) -->
-        <div class="week-head" id="weekHead" hidden>
-          <div class="week-nav">
-            <button class="icon-btn" type="button" id="weekPrev" aria-label="Vorige Woche" data-icon="chevronLeft"></button>
-            <div class="week-title" aria-live="polite"><b id="weekRange"></b><span id="weekSub"></span></div>
-            <button class="icon-btn" type="button" id="weekNext" aria-label="Nächste Woche" data-icon="chevronRight"></button>
-          </div>
-          <div class="day-strip" id="dayStrip" role="group" aria-label="Tage der Woche – nach links oder rechts wischen wechselt die Woche"></div>
-        </div>
-        <label class="search" id="searchBox">
-          <span data-icon="search" data-size="18"></span>
-          <input id="q" type="search" placeholder="Termine durchsuchen" aria-label="Termine durchsuchen" autocomplete="off">
-        </label>
-        <div class="offline" id="offline" hidden role="status">
-          <span data-icon="wifiOff" data-size="18"></span><span id="offlineText"></span>
+    <!-- Feste Navigationsleiste (iOS): kleiner Titel blendet ein, sobald der große darunter verschwindet -->
+    <header class="navbar" id="top">
+      <div class="wrap nav-row">
+        <span class="nav-title" id="navTitle" aria-hidden="true">Dienstplan</span>
+        <div class="title-actions">
+          <button class="icon-btn desk-only" id="btnReload" type="button" aria-label="Neu laden" data-icon="refresh"></button>
+          <button class="today-btn" id="btnToday" type="button">Heute</button>
+          <button class="icon-btn add-btn" id="btnNew" type="button" aria-label="Termin anlegen" data-icon="plus"></button>
         </div>
       </div>
     </header>
+
+    <!-- Großer Titel + Ansicht + Suche: scrollen ganz normal mit dem Inhalt -->
+    <section class="hero wrap" id="hero">
+      <div class="brand-mark" aria-label="Dienstplan AchtzehnZwo">
+        <span class="brand-logo" data-icon="calendar" data-size="14" aria-hidden="true"></span>
+        <span class="title-script" aria-hidden="true">AchtzehnZwo</span>
+      </div>
+      <h1 class="large-title" id="pageTitle">Dienstplan</h1>
+      <p class="sync" id="syncState" aria-live="polite"></p>
+      <div class="seg view-seg" id="viewSeg" role="group" aria-label="Ansicht">
+        <button type="button" aria-pressed="true" id="btnList" data-view="list">Liste</button>
+        <button type="button" aria-pressed="false" id="btnWeek" data-view="week">Woche</button>
+        <button type="button" aria-pressed="false" id="btnTable" data-view="table" hidden>Tabelle</button>
+      </div>
+      <label class="search" id="searchBox">
+        <span data-icon="search" data-size="18"></span>
+        <input id="q" type="search" placeholder="Termine durchsuchen" aria-label="Termine durchsuchen" autocomplete="off">
+      </label>
+      <div class="offline" id="offline" hidden role="status">
+        <span data-icon="wifiOff" data-size="18"></span><span id="offlineText"></span>
+      </div>
+    </section>
+
+    <!-- Wochenansicht: Navigation + Tagesstreifen bleiben unter der Leiste stehen (sticky) -->
+    <div class="week-head" id="weekHead" hidden>
+      <div class="wrap">
+        <div class="week-nav">
+          <button class="icon-btn" type="button" id="weekPrev" aria-label="Vorige Woche" data-icon="chevronLeft"></button>
+          <div class="week-title" aria-live="polite"><b id="weekRange"></b><span id="weekSub"></span></div>
+          <button class="icon-btn" type="button" id="weekNext" aria-label="Nächste Woche" data-icon="chevronRight"></button>
+        </div>
+        <div class="day-strip" id="dayStrip" role="group" aria-label="Tage der Woche – nach links oder rechts wischen wechselt die Woche"></div>
+      </div>
+    </div>
 
     <main class="list wrap" id="list" aria-label="Termine"></main>
 

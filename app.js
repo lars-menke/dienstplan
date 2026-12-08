@@ -482,6 +482,8 @@ const SECTION_TITLES = { dp: 'Dienstplan', fz: 'Fahrzeuge', more: 'Mehr' };
 function renderChrome() {
   const sec = secOf(state.view);
   $('#pageTitle').textContent = SECTION_TITLES[sec];
+  $('#navTitle').textContent = SECTION_TITLES[sec];
+  requestAnimationFrame(updateTop);
   document.title = sec === 'dp' ? 'Dienstplan AchtzehnZwo' : `${SECTION_TITLES[sec]} · Dienstplan AchtzehnZwo`;
   $('#viewSeg').hidden = sec !== 'dp';
   $('#btnToday').hidden = sec === 'more';
@@ -2918,26 +2920,20 @@ listEl.addEventListener('click', e => {
 });
 $('#q').addEventListener('input', e => { state.q = e.target.value; $('#searchBox').classList.toggle('has-q', !!state.q); render(); });
 // Großer Titel schrumpft beim Scrollen (iOS); Suche blendet sich dann aus, solange sie leer ist
-// Der Kopf liegt fest über dem Inhalt (position: fixed); der Platz darunter wird nur im ausgeklappten
-// Zustand gemessen – so ändert das Einklappen den Seitenfluss nicht und nichts springt oder flackert.
+// Großer Titel scrollt mit dem Inhalt (flüssig, nativ). In der festen Leiste blenden kleiner Titel und
+// Hintergrund ein, sobald der große Titel darunter verschwindet – nur Deckkraft, keine Größen/Layout-Änderung.
 const topEl = $('#top');
-const COLLAPSE = 70; // so viele Pixel Scrollweg braucht der große Titel, um ganz klein zu werden
-let topP = 0;
-function measureTop() {
-  if (topP > 0 || appEl.hidden) return;
-  document.documentElement.style.setProperty('--top-h', `${Math.ceil(topEl.getBoundingClientRect().height)}px`);
-}
-/** Großer Titel folgt dem Scrollen stufenlos (0 = ausgeklappt, 1 = eingeklappt). Bei kurzen Seiten bleibt er stehen. */
+let topP = -1;
 function updateTop() {
-  const se = document.scrollingElement || document.documentElement;
-  const room = se.scrollHeight - window.innerHeight;
-  const p = room < COLLAPSE ? 0 : Math.min(1, Math.max(0, window.scrollY / COLLAPSE));
-  if (Math.abs(p - topP) < 0.004 && !(p === 0 && topP !== 0)) return;
+  const t = $('#pageTitle').getBoundingClientRect();
+  const navBottom = topEl.getBoundingClientRect().bottom;
+  // 0 solange der große Titel ganz sichtbar ist, 1 sobald er unter der Leiste verschwunden ist
+  const p = Math.min(1, Math.max(0, (navBottom - (t.top + t.height * 0.25)) / (t.height * 0.75)));
+  if (Math.abs(p - topP) < 0.01 && p !== 0 && p !== 1) return;
+  if (p === topP) return;
   topP = p;
-  topEl.style.setProperty('--p', p.toFixed(3));
+  topEl.style.setProperty('--p', p.toFixed(2));
   topEl.classList.toggle('scrolled', p >= 1);
-  topEl.classList.toggle('collapsing', p > 0);
-  if (p === 0) measureTop();
 }
 let scrollTick = false;
 window.addEventListener('scroll', () => {
@@ -2945,8 +2941,7 @@ window.addEventListener('scroll', () => {
   scrollTick = true;
   requestAnimationFrame(() => { scrollTick = false; updateTop(); });
 }, { passive: true });
-window.addEventListener('resize', () => requestAnimationFrame(() => { measureTop(); updateTop(); }));
-new ResizeObserver(() => measureTop()).observe(topEl);
+window.addEventListener('resize', () => requestAnimationFrame(updateTop));
 $('#btnNew').onclick = () => (state.view === 'fz' ? openFzForm(null) : openForm(null));
 $('#btnReload').onclick = () => (state.view === 'fz' ? loadFz(true) : load(true));
 document.querySelectorAll('#tabbar [data-tab]').forEach(b => (b.onclick = () => {

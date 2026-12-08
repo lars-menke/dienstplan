@@ -1242,18 +1242,34 @@ html { font-size: 100%; }
 .brand-logo { width: 22px; height: 22px; border-radius: 6px; flex: none; background: var(--accent); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; }
 .brand-mark .title-script { font-size: 17px; line-height: 1.1; color: var(--accent-text); }
 body[data-section="more"] .brand-mark { display: none; }
-/* Kopf liegt über dem Inhalt; der Inhalt beginnt unter dem ausgeklappten Kopf (--top-h, gemessen) */
-.top { position: fixed; top: 0; left: 0; right: 0; background: color-mix(in srgb, var(--bg) 92%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
-@media (prefers-reduced-transparency: reduce) { .top { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } }
-.app { padding-top: var(--top-h, 190px); }
-
-/* Großer Titel → kleiner Titel stufenlos mit dem Scrollen (--p von 0 bis 1, gesetzt in app.js) */
-.top { --p: 0; }
-.large-title { font-size: calc(2.125rem - .875rem * var(--p)); }
-.brand-mark { max-height: calc(28px * (1 - var(--p))); opacity: calc(1 - var(--p) * 1.8); overflow: hidden; margin-bottom: calc(2px * (1 - var(--p))); }
-.sync { max-height: calc(1.6em * (1 - var(--p))); opacity: calc(1 - var(--p) * 1.8); overflow: hidden; }
-.top .search:not(.has-q):not(:focus-within) {
-  min-height: 0; height: calc(max(44px, 2.75rem) * (1 - var(--p))); opacity: calc(1 - var(--p) * 1.5);
-  overflow: hidden; margin-top: calc(-10px * var(--p)); border-width: calc(1px * (1 - var(--p)));
+/* ==========================================================================
+   iOS-Muster: feste Navigationsleiste + großer Titel im Inhalt (scrollt nativ mit).
+   Beim Scrollen ändert sich nur die Deckkraft von kleinem Titel und Leistenhintergrund (--p).
+   ========================================================================== */
+.navbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 6; --p: 0;
+  padding: env(safe-area-inset-top) 16px 0;
 }
-.top.scrolled .search:not(.has-q):not(:focus-within) { visibility: hidden; }
+.navbar::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; opacity: var(--p);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
+  border-bottom: 1px solid var(--line);
+}
+@media (prefers-reduced-transparency: reduce) { .navbar::before { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+.nav-row { display: flex; align-items: center; gap: 8px; min-height: 48px; }
+.nav-title { flex: 1; min-width: 0; font-size: 1.0625rem; font-weight: 700; opacity: var(--p); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 4px; }
+.hero { display: flex; flex-direction: column; gap: 10px; padding: calc(48px + env(safe-area-inset-top)) 16px 4px; }
+.hero .large-title { font-size: 2.125rem; margin-top: -2px; }
+.hero .sync { margin-top: -8px; }
+.week-head { position: sticky; top: calc(48px + env(safe-area-inset-top)); z-index: 5; background: var(--bg); padding: 6px 16px 8px; border-bottom: 1px solid var(--line); }
+.week-head .wrap { display: flex; flex-direction: column; gap: 10px; }
+.app { padding-top: 0; }
+/* Laptop/Tablet: Tab-Leiste oben mittig über der Leiste */
+@media (min-width: 768px) {
+  .navbar { padding-top: calc(60px + env(safe-area-inset-top)); }
+  .navbar::before { top: 0; }
+  .hero { padding-top: calc(112px + env(safe-area-inset-top)); }
+  .week-head { top: calc(108px + env(safe-area-inset-top)); }
+}
+.big-text .nav-row { flex-wrap: wrap; }

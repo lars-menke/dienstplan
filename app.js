@@ -9,6 +9,7 @@ const KEY_CODE = 'dienstplan.code';
 const KEY_DATA = 'dienstplan.data';
 const KEY_THEME = 'dienstplan.theme';
 const KEY_VIEW = 'dienstplan.view';
+const KEY_DPVIEW = 'dienstplan.dpView'; // zuletzt genutzte Ansicht im Bereich Dienstplan
 const KEY_FZ = 'dienstplan.fz';
 const KEY_FZ_MODE = 'dienstplan.fzMode';
 const KEY_SEEN = 'dienstplan.seen';
@@ -460,14 +461,34 @@ function renderHeader() {
   } else {
     offlineEl.hidden = true;
   }
-  const fab = $('#btnNew');
+  const add = $('#btnNew');
   if (state.view === 'fz') {
-    fab.hidden = !state.canBook;
-    fab.innerHTML = `${icon('plus', 20)}${can('admin') && ROLE_RANK[state.role] ? 'Buchen' : 'Anfragen'}`;
+    add.hidden = !state.canBook;
+    add.setAttribute('aria-label', can('admin') && ROLE_RANK[state.role] ? 'Fahrzeug buchen' : 'Fahrzeug anfragen');
+  } else if (state.view === 'more') {
+    add.hidden = true;
   } else {
-    fab.hidden = !can('write') || (state.view === 'table' && tbl.selected.size > 0);
-    fab.innerHTML = `${icon('plus', 20)}Termin`;
+    add.hidden = !can('write') || (state.view === 'table' && tbl.selected.size > 0);
+    add.setAttribute('aria-label', 'Termin anlegen');
   }
+  add.title = add.getAttribute('aria-label');
+}
+
+/* ---------- Bereiche (Tab-Leiste) ---------- */
+
+const SECTION_TITLES = { dp: 'Dienstplan', fz: 'Fahrzeuge', more: 'Mehr' };
+
+/** Kopf und Tab-Leiste an den Bereich anpassen. */
+function renderChrome() {
+  const sec = secOf(state.view);
+  $('#pageTitle').textContent = SECTION_TITLES[sec];
+  document.title = sec === 'dp' ? 'Dienstplan AchtzehnZwo' : `${SECTION_TITLES[sec]} · Dienstplan AchtzehnZwo`;
+  $('#viewSeg').hidden = sec !== 'dp';
+  $('#btnToday').hidden = sec === 'more';
+  document.querySelectorAll('#tabbar [data-tab]').forEach(b => {
+    if (b.dataset.tab === sec) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  document.body.dataset.section = sec;
 }
 
 /* ---------- Neu / Geändert seit dem letzten Besuch ----------
@@ -477,7 +498,7 @@ function renderHeader() {
  * bleiben während des Besuchs sichtbar und verschwinden beim nächsten Besuch.
  */
 
-const secOf = view => (view === 'fz' ? 'fz' : 'dp');
+const secOf = view => (view === 'fz' ? 'fz' : view === 'more' ? 'more' : 'dp');
 
 function seenStore() {
   if (!state.seen) {
@@ -558,7 +579,7 @@ function seenSync() {
   seenBase(sec);
   // aktueller Bereich: was gerade markiert ist (gegen den eingefrorenen Stand), andere Bereiche: gegen den gespeicherten
   const counts = { dp: sec === 'dp' ? visitCount('dp') : unseenCount('dp'), fz: sec === 'fz' ? visitCount('fz') : unseenCount('fz') };
-  [['dp', '#btnList'], ['fz', '#btnFz']].forEach(([k, sel]) => {
+  [['dp', '#tabDp'], ['fz', '#btnFz']].forEach(([k, sel]) => {
     const btn = $(sel);
     if (!btn) return;
     let el = btn.querySelector('.tab-badge');
@@ -616,8 +637,10 @@ function render() {
   const week = state.view === 'week';
   const table = state.view === 'table';
   const fz = state.view === 'fz';
+  const more = state.view === 'more';
+  renderChrome();
   $('#weekHead').hidden = !week;
-  $('#searchBox').hidden = week;
+  $('#searchBox').hidden = week || more;
   $('#q').placeholder = fz ? 'Buchungen durchsuchen' : 'Termine durchsuchen';
   $('#q').setAttribute('aria-label', $('#q').placeholder);
   listEl.setAttribute('aria-label', fz ? 'Fahrzeugbuchungen' : 'Termine');
@@ -626,6 +649,7 @@ function render() {
   listEl.classList.toggle('table-list', table);
   document.body.classList.toggle('is-table', table);
   seenSync();
+  if (more) return renderMore();
   if (fz) return renderFz();
   if (week && state.loadedAt) return renderWeek();
   if (table && state.loadedAt) return renderTable();
@@ -893,8 +917,9 @@ function renderWeek() {
 }
 
 function setView(view) {
-  state.view = view === 'week' || view === 'fz' || (view === 'table' && tableAllowed()) ? view : 'list';
-  store.set(KEY_VIEW, state.view);
+  state.view = view === 'week' || view === 'fz' || view === 'more' || (view === 'table' && tableAllowed()) ? view : 'list';
+  if (state.view !== 'more') store.set(KEY_VIEW, state.view);
+  if (secOf(state.view) === 'dp') store.set(KEY_DPVIEW, state.view);
   render();
   window.scrollTo(0, 0);
   if (state.view === 'fz' && (!state.fz || Date.now() - state.fz.loadedAt > 60000)) loadFz();
@@ -2342,36 +2367,21 @@ function openForm(ev, opts) {
 
 /* ---------- Weitere Aktionen (V2, Kapitel 8.7) ---------- */
 
-function openMore() {
-  const pref = themePref();
-  const opt = (value, iconName, label, hint) => `
-    <label class="opt ${pref === value ? 'selected' : ''}">
-      ${icon(iconName, 20)}
-      <span class="grow">${label}${hint ? `<small>${hint}</small>` : ''}</span>
-      <input type="radio" name="theme" value="${value}" ${pref === value ? 'checked' : ''}>
-    </label>`;
+/** Bereich „Mehr“ (Tab): Anmeldung, Ausgabe, Verwaltung, Abmelden. */
+function renderMore() {
   const admin = can('admin') && ROLE_RANK[state.role];
-
-  openSheet(`<div class="sheet-scroll">
-    ${grip}
-    <div class="me">
-      <span class="avatar" aria-hidden="true">${esc((state.user || '?').trim().charAt(0).toUpperCase())}</span>
-      <div>
-        <span class="small-note" style="font-size:0.8125rem">Angemeldet als</span>
-        <h2 id="sheetTitle" class="who">${esc(state.user || 'Unbekannt')}${admin ? '<span class="role-badge">ADMIN</span>' : ''}</h2>
-      </div>
-      ${closeBtn()}
+  const roleLabel = { admin: 'Admin', write: 'Schreiben', read: 'Lesen' }[state.role] || '';
+  listEl.innerHTML = `
+    <div class="more-brand" aria-hidden="true">
+      <div class="app-logo">${icon('calendar', 22)}</div>
+      <div><span class="title-kicker">Dienstplan</span><span class="title-script">AchtzehnZwo</span></div>
     </div>
-
-    <fieldset class="group-set">
-      <legend>Darstellung</legend>
-      <div class="group-box">
-        ${opt('light', 'sun', 'Hell')}
-        ${opt('dark', 'moon', 'Dunkel')}
-        ${opt('system', 'phone', 'Systemeinstellung', 'Folgt dem Handy')}
+    <div class="group-box me-box">
+      <div class="opt me-row">
+        <span class="avatar" aria-hidden="true">${esc((state.user || '?').trim().charAt(0).toUpperCase())}</span>
+        <span class="grow"><b>${esc(state.user || 'Unbekannt')}</b><small>Angemeldet${roleLabel ? ` · ${esc(roleLabel)}` : ''}${state.canBook && !admin ? ' · Fahrzeuge buchen' : ''}</small></span>
       </div>
-      <span class="small-note">Gilt nur auf diesem Gerät.</span>
-    </fieldset>
+    </div>
 
     <div class="stack">
       <span class="label">Ausgeben</span>
@@ -2390,27 +2400,25 @@ function openMore() {
       </div>
     </div>` : ''}
 
-    <button class="btn text" type="button" id="xLogout" style="color:var(--danger)">${icon('logout', 18)}Abmelden</button>
-  </div>`);
-  bindClose();
+    <div class="group-box">
+      <button class="opt danger-row" type="button" id="xLogout">${icon('logout', 20)}<span class="grow">Abmelden</span></button>
+    </div>
+    <p class="small-note center">Hell oder Dunkel folgt der Einstellung deines Geräts.</p>`;
 
-  sheetEl.querySelectorAll('input[name="theme"]').forEach(r => (r.onchange = () => {
-    setThemePref(r.value);
-    sheetEl.querySelectorAll('.opt').forEach(o => o.classList.toggle('selected', o.contains(r)));
-  }));
-  sheetEl.querySelectorAll('[data-admin]').forEach(b => (b.onclick = () => {
-    closeSheet();
-    openPage({ Kategorien: 'categories', Zugangscodes: 'codes', Import: 'import' }[b.dataset.admin]);
-  }));
   $('#xPdf').onclick = () => openPdfSheet();
+  listEl.querySelectorAll('[data-admin]').forEach(b => (b.onclick = () =>
+    openPage({ Kategorien: 'categories', Zugangscodes: 'codes', Import: 'import' }[b.dataset.admin])));
   $('#xLogout').onclick = () => confirmAct({
     title: 'Abmelden?',
     text: 'Auf diesem Gerät musst du danach den Zugangscode neu eingeben – auch in der normalen App.',
     label: 'Abmelden', cls: 'primary',
     onYes: () => { closeSheet(); logout(''); },
-    back: openMore,
+    back: () => closeSheet(),
   });
 }
+
+/** Früher ein Sheet – jetzt ein eigener Bereich in der Tab-Leiste. */
+function openMore() { setView('more'); }
 
 /* ---------- Verwaltung: Seiten (V2, Kapitel 8.8 + 8.9) ---------- */
 
@@ -2908,11 +2916,17 @@ listEl.addEventListener('click', e => {
   const card = e.target.closest('.card, .wcard');
   if (card) openDetail(state.events[+card.dataset.i]);
 });
-$('#q').addEventListener('input', e => { state.q = e.target.value; render(); });
+$('#q').addEventListener('input', e => { state.q = e.target.value; $('#searchBox').classList.toggle('has-q', !!state.q); render(); });
+// Großer Titel schrumpft beim Scrollen (iOS); Suche blendet sich dann aus, solange sie leer ist
+window.addEventListener('scroll', () => $('#top').classList.toggle('scrolled', window.scrollY > 24), { passive: true });
 $('#btnNew').onclick = () => (state.view === 'fz' ? openFzForm(null) : openForm(null));
 $('#btnReload').onclick = () => (state.view === 'fz' ? loadFz(true) : load(true));
-$('#btnMore').onclick = openMore;
-document.querySelectorAll('.seg [data-view]').forEach(b => (b.onclick = () => setView(b.dataset.view)));
+document.querySelectorAll('#tabbar [data-tab]').forEach(b => (b.onclick = () => {
+  const tab = b.dataset.tab;
+  if (tab === 'dp') return setView(secOf(state.view) === 'dp' ? state.view : (store.get(KEY_DPVIEW) || 'list'));
+  setView(tab);
+}));
+document.querySelectorAll('#viewSeg [data-view]').forEach(b => (b.onclick = () => setView(b.dataset.view)));
 $('#weekPrev').onclick = () => shiftWeek(-1);
 $('#weekNext').onclick = () => shiftWeek(1);
 $('#dayStrip').addEventListener('click', e => {
@@ -3101,6 +3115,7 @@ function detectBigText() {
   applyTheme();
   const savedView = store.get(KEY_VIEW);
   state.view = savedView === 'week' || savedView === 'table' || savedView === 'fz' ? savedView : 'list';
+  store.del(KEY_THEME); // keine eigene Hell/Dunkel-Auswahl mehr – die App folgt dem Gerät (HIG Dark Mode)
   state.fzMode = store.get(KEY_FZ_MODE) === 'plan' ? 'plan' : 'list';
   hydrateIcons(document);
   tableInit();

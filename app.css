@@ -1161,3 +1161,82 @@ html { font-size: 100%; }
 .big-text .tools .seg button, .big-text .fz-mode button { font-size: min(0.875rem, 18px); }
 /* lange deutsche Wörter sauber trennen statt mitten im Wort umzubrechen */
 .card-title, .sheet h2, .wtitle, .fz-filter, .note span { hyphens: auto; -webkit-hyphens: auto; }
+
+/* ==========================================================================
+   Navigation im iOS-Stil (Design-Review Schritt 2)
+   HIG tab-bars: Bereiche unten in einer schwebenden Tab-Leiste; großer Titel statt
+   Logo-Kopf (branding: „defers to content“); Aktionen der Ansicht rechts in der Titelzeile.
+   ========================================================================== */
+
+.top { padding: calc(10px + env(safe-area-inset-top)) 16px 10px; border-bottom: 1px solid transparent; transition: border-color .2s; }
+.top.scrolled { border-bottom-color: var(--line); }
+.top .wrap { gap: 10px; }
+.title-row { display: flex; align-items: flex-end; gap: 8px; min-height: 44px; }
+.title-block { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.large-title {
+  margin: 0; font-size: 2.125rem; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; color: var(--text);
+  transition: font-size .2s ease; overflow-wrap: anywhere;
+}
+.top.scrolled .large-title { font-size: 1.25rem; letter-spacing: -.01em; }
+.top.scrolled .sync { display: none; }
+.title-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.title-actions .icon-btn { border-color: transparent; background: transparent; color: var(--accent-text); }
+.add-btn .ic { width: 26px; height: 26px; stroke-width: 2.4; }
+.today-btn { height: auto; min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: var(--accent-text); font-size: 1.0625rem; font-weight: 600; border-radius: 10px; }
+.today-btn:active, .title-actions .icon-btn:active { background: var(--chip); }
+/* Neu laden: am Handy reicht Herunterziehen – der Knopf zeigt sich nur während des Ziehens/Ladens */
+.desk-only { display: none; }
+.desk-only.pulling, .desk-only.spinning, .desk-only.ready { display: flex; }
+@media (min-width: 768px) { .desk-only { display: flex; } }
+.view-seg { flex: none; }
+.view-seg button { font-weight: 600; }
+.top.scrolled .search:not(.has-q):not(:focus-within) { display: none; }
+.fab { display: none; }
+
+/* Tab-Leiste: schwebend, Milchglas (nur funktionale Ebene, HIG liquid-glass) */
+.tabbar {
+  position: fixed; z-index: 7; left: 50%; transform: translateX(-50%);
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  width: min(420px, calc(100% - 32px));
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 5px;
+  border-radius: 30px; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .14);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .tabbar { background: var(--surface); } }
+@media (prefers-reduced-transparency: reduce) { .tabbar { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+.tabbar button {
+  position: relative; min-height: 50px; border: 0; border-radius: 24px; background: transparent; color: var(--muted);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 0.6875rem; font-weight: 600; padding: 4px 2px;
+}
+.tabbar button .ic { width: 24px; height: 24px; }
+.tabbar button[aria-current="page"] { color: var(--accent-text); background: color-mix(in srgb, var(--chip) 85%, transparent); }
+.tabbar button[aria-current="page"] .ic { stroke-width: 2.4; }
+.tabbar .tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabbar .tab-badge { top: 2px; right: calc(50% - 26px); box-shadow: 0 0 0 2px var(--surface); }
+.list { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+.fade { height: 110px; }
+
+/* Laptop/Tablet: Tab-Leiste oben mittig (wie iPadOS), Titel darunter – ab Tabletbreite, damit die Tabellen-Aktionsleiste unten frei bleibt */
+@media (min-width: 768px) {
+  .tabbar { top: calc(10px + env(safe-area-inset-top)); bottom: auto; width: 380px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tabbar button { flex-direction: row; gap: 8px; min-height: 40px; font-size: 0.875rem; }
+  .tabbar button .ic { width: 20px; height: 20px; }
+  .tabbar .tab-badge { top: 4px; right: 8px; }
+  .top { padding-top: calc(70px + env(safe-area-inset-top)); }
+  .fade { display: none; }
+}
+
+/* Große Systemschrift: Titelzeile darf umbrechen */
+.big-text .title-row { flex-wrap: wrap; align-items: center; }
+.big-text .tabbar button { font-size: min(0.6875rem, 13px); }
+
+/* Bereich „Mehr“ */
+.more-brand { display: flex; align-items: center; gap: 12px; padding: 4px 2px 6px; }
+.more-brand .title-kicker { font-size: 11px; letter-spacing: .28em; color: var(--muted); line-height: 1.2; }
+.more-brand .title-script { font-size: 26px; line-height: 1.15; color: var(--accent-text); }
+.me-row { cursor: default; }
+.danger-row, .danger-row .ic { color: var(--danger); }
+.tabbar .tab-badge { background: #ff3b30; color: #fff; }

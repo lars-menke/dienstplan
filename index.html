@@ -47,28 +47,24 @@
 
   <!-- App -->
   <div class="app" id="app" hidden>
-    <header class="top">
+    <header class="top" id="top">
       <div class="wrap">
-        <div class="top-row">
-          <div class="app-logo" data-icon="calendar" data-size="22"></div>
-          <div class="brand">
-            <h1 aria-label="Dienstplan AchtzehnZwo">
-              <span class="title-kicker" aria-hidden="true">Dienstplan</span>
-              <span class="title-script" aria-hidden="true">AchtzehnZwo</span>
-            </h1>
+        <!-- Großer Titel (iOS): schrumpft beim Scrollen; rechts die Aktionen der Ansicht -->
+        <div class="title-row">
+          <div class="title-block">
+            <h1 class="large-title" id="pageTitle">Dienstplan</h1>
             <p class="sync" id="syncState" aria-live="polite"></p>
           </div>
-          <button class="icon-btn" id="btnReload" type="button" aria-label="Neu laden" data-icon="refresh"></button>
-          <button class="icon-btn" id="btnMore" type="button" aria-label="Weitere Aktionen" data-icon="more"></button>
-        </div>
-        <div class="tools">
-          <div class="seg" role="group" aria-label="Ansicht">
-            <button type="button" aria-pressed="true" id="btnList" data-view="list"><span data-icon="list" data-size="16"></span>Liste</button>
-            <button type="button" aria-pressed="false" id="btnWeek" data-view="week"><span data-icon="calendar" data-size="16"></span>Woche</button>
-            <button type="button" aria-pressed="false" id="btnTable" data-view="table" hidden><span data-icon="table" data-size="16"></span>Tabelle</button>
-            <button type="button" aria-pressed="false" id="btnFz" data-view="fz"><span data-icon="truck" data-size="16"></span>Fahrzeuge</button>
+          <div class="title-actions">
+            <button class="icon-btn desk-only" id="btnReload" type="button" aria-label="Neu laden" data-icon="refresh"></button>
+            <button class="today-btn" id="btnToday" type="button">Heute</button>
+            <button class="icon-btn add-btn" id="btnNew" type="button" aria-label="Termin anlegen" data-icon="plus"></button>
           </div>
-          <button class="today-btn" id="btnToday" type="button">Heute</button>
+        </div>
+        <div class="seg view-seg" id="viewSeg" role="group" aria-label="Ansicht">
+          <button type="button" aria-pressed="true" id="btnList" data-view="list">Liste</button>
+          <button type="button" aria-pressed="false" id="btnWeek" data-view="week">Woche</button>
+          <button type="button" aria-pressed="false" id="btnTable" data-view="table" hidden>Tabelle</button>
         </div>
         <!-- Wochenansicht: Navigation + Tagesstreifen (V2 8.2) -->
         <div class="week-head" id="weekHead" hidden>
@@ -92,7 +88,12 @@
     <main class="list wrap" id="list" aria-label="Termine"></main>
 
     <div class="fade" aria-hidden="true"></div>
-    <button class="fab" id="btnNew" type="button"><span data-icon="plus" data-size="20"></span>Termin</button>
+    <!-- Tab-Leiste (iOS): Bereiche der App; am Laptop oben mittig -->
+    <nav class="tabbar" id="tabbar" aria-label="Bereiche">
+      <button type="button" id="tabDp" data-tab="dp" aria-current="page"><span data-icon="calendar" data-size="22"></span><span class="tab-label">Dienstplan</span></button>
+      <button type="button" id="btnFz" data-tab="fz"><span data-icon="truck" data-size="22"></span><span class="tab-label">Fahrzeuge</span></button>
+      <button type="button" id="btnMore" data-tab="more"><span data-icon="more" data-size="22"></span><span class="tab-label">Mehr</span></button>
+    </nav>
   </div>
 
   <!-- Verwaltung (nur Admin): Kategorien, Zugangscodes -->

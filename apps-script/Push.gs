@@ -126,6 +126,7 @@ function pushTest_(data, user) {
     const code = codes[0];
     if (code >= 200 && code < 300) return { message: 'Test-Mitteilung ist unterwegs.' };
     if (code === 404 || code === 410) throw new Error('Der Push-Dienst kennt dieses Gerät nicht mehr. Bitte Mitteilungen neu einschalten.');
+    if (!code) throw new Error(`Senden fehlgeschlagen: ${pushDeliver_.lastError || 'unbekannter Fehler'}`);
     throw new Error(`Der Push-Dienst hat die Mitteilung abgelehnt (HTTP ${code}).`);
   });
 }
@@ -265,6 +266,16 @@ function pushTick() {
 function pushEnsureTick_() {
   const has = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'pushTick');
   if (!has) ScriptApp.newTrigger('pushTick').timeBased().everyMinutes(10).create();
+}
+
+/**
+ * Einmalig im Editor ausführen, falls beim Test „UrlFetchApp … script.external_request“ erscheint:
+ * fragt die Berechtigung „externe Anfragen“ ab (Push-Dienste von Apple/Google anschreiben).
+ */
+function pushBerechtigen() {
+  ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, ['https://www.googleapis.com/auth/script.external_request']);
+  const code = UrlFetchApp.fetch('https://fcm.googleapis.com/', { muteHttpExceptions: true }).getResponseCode();
+  Logger.log(`Berechtigung vorhanden – Push-Dienst erreichbar (HTTP ${code}).`);
 }
 
 /** Zum Abschalten im Editor: entfernt die Zeitauslöser (Abos bleiben gespeichert). */
@@ -489,7 +500,7 @@ function pushDeliver_(out, subs) {
       TTL: '86400',
       Urgency: 'normal',
     },
-    payload: '',
+    // kein payload: ein leerer Text bricht UrlFetchApp ab („Attribute provided with no value“)
     muteHttpExceptions: true,
     followRedirects: false,
   }));
@@ -498,6 +509,7 @@ function pushDeliver_(out, subs) {
     responses = UrlFetchApp.fetchAll(requests);
   } catch (e) {
     Logger.log('Push senden fehlgeschlagen: ' + errMsg_(e));
+    pushDeliver_.lastError = errMsg_(e);
     return list.map(() => 0);
   }
   return responses.map((r, i) => {

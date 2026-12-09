@@ -712,11 +712,14 @@ fieldset.group-set legend { padding: 0 0 8px; font-size: 0.8125rem; font-weight:
   display: flex; align-items: center; gap: 10px;
   background: var(--toast); color: var(--toast-ink); padding: 12px 16px; border-radius: 14px;
   font-size: 0.9375rem; font-weight: 600; line-height: 1.35; box-shadow: var(--toast-shadow);
-  opacity: 0; transform: translateY(-16px); transition: opacity .2s, transform .2s; pointer-events: none;
+  opacity: 0; transform: translateY(-16px); pointer-events: none;
+  /* ausgeblendet ganz unsichtbar: iOS färbt die Statusleiste nach festen Elementen oben ein –
+     ein nur durchsichtiger Hinweis färbte sie dauerhaft weiß bzw. rot */
+  visibility: hidden; transition: opacity .2s, transform .2s, visibility 0s linear .2s;
 }
 .toast .ic { color: var(--toast-icon); flex: none; }
 .toast .t-msg { flex: 1; min-width: 0; }
-.toast.show { opacity: 1; transform: none; pointer-events: auto; }
+.toast.show { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition: opacity .2s, transform .2s, visibility 0s; }
 .toast.err { background: var(--toast-err); color: var(--toast-err-ink); }
 .toast.err .ic { color: currentColor; }
 

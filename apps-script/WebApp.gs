@@ -21,7 +21,7 @@
 const WEBAPP = {
   // Stand der Schnittstelle – erscheint beim Aufruf der /exec-Adresse im Browser.
   // So lässt sich prüfen, ob die neue Version wirklich bereitgestellt ist.
-  VERSION: '7.6.1 (Push-Mitteilungen)',
+  VERSION: '7.7 (Push sofort)',
 
   // Adresse der App auf GitHub Pages (für die Anmelde-Links)
   APP_URL: 'https://lars-menke.github.io/dienstplan/',
@@ -73,6 +73,7 @@ function doPost(e) {
     const data = req.data || {};
     requireRole_(user, requiredRole_(req.action, data));
     const result = handleAction_(req.action, data, user);
+    pushAfterRequest_(); // Push-Mitteilungen gleich senden (Push.gs)
     return json_(Object.assign({ ok: true }, result, userInfo_(user)));
   } catch (err) {
     if (err.isAuth) return json_({ ok: false, error: errMsg_(err), auth: true });

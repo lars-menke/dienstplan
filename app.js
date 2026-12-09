@@ -1025,7 +1025,7 @@ function openFzVehiclePicker() {
     ${grip}
     <div class="sheet-head"><div><h2 id="sheetTitle">Fahrzeug wählen</h2></div>${closeBtn()}</div>
     <div class="group-box v-list">
-      ${row('', 'Alle Fahrzeuge', `${upcoming.length} ${upcoming.length === 1 ? 'Buchung' : 'Buchungen'}`, icon('truck', 22))}
+      ${row('', 'Alle Fahrzeuge', `${upcoming.length} ${upcoming.length === 1 ? 'Buchung' : 'Buchungen'}`, '')}
       ${fz.vehicles.map(v => { const n = count(v); const call = fzInfo(v).call; return row(v, v, `${call ? call + ' · ' : ''}${n ? `${n} ${n === 1 ? 'Buchung' : 'Buchungen'}` : 'frei'}`, vIcon(v, 40)); }).join('')}
     </div>
   </div>`);
@@ -2442,7 +2442,7 @@ function renderMore() {
   const roleLabel = { admin: 'Admin', write: 'Schreiben', read: 'Lesen' }[state.role] || '';
   listEl.innerHTML = `
     <div class="more-brand" aria-hidden="true">
-      <div class="app-logo">${icon('calendar', 22)}</div>
+      <div class="app-logo">${icon('calendarCheckFill', 22)}</div>
       <div><span class="title-kicker">Dienstplan</span><span class="title-script">AchtzehnZwo</span></div>
     </div>
     <div class="group-box me-box">

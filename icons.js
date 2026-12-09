@@ -6,6 +6,9 @@
 const ICON_PATHS = {
   calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/>',
   calendarCheck: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M8.5 15l2.2 2.2 4.8-4.7"/>',
+  // Gefüllt, im Stil der Fahrzeug-Piktogramme (Reiter, Logo, App-Icon)
+  calendarFill: '<g fill="currentColor" stroke="none"><rect x="6.9" y="2.3" width="2.4" height="5.2" rx="1.2"/><rect x="14.7" y="2.3" width="2.4" height="5.2" rx="1.2"/><path fill-rule="evenodd" d="M6 5h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zM3 9.3h18v1.3H3zM6 12.6h2.6v2.4H6zM6 16.4h2.6v2.4H6zM10.7 12.6h2.6v2.4H10.7zM10.7 16.4h2.6v2.4H10.7zM15.4 12.6h2.6v2.4H15.4zM15.4 16.4h2.6v2.4H15.4z"/></g>',
+  calendarCheckFill: '<g fill="currentColor" stroke="none"><rect x="6.9" y="2.3" width="2.4" height="5.2" rx="1.2"/><rect x="14.7" y="2.3" width="2.4" height="5.2" rx="1.2"/><path fill-rule="evenodd" d="M6 5h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zM3 9.3h18v1.3H3zM7.52 15.28 10.8 18.56 16.58 12.78 15.02 11.22 10.8 15.44 9.08 13.72z"/></g>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
   more: '<circle cx="5" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.8" fill="currentColor" stroke="none"/>',

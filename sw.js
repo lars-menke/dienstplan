@@ -1,12 +1,13 @@
 // Service Worker: hält die App-Dateien vor, damit sie schnell startet
 // und auch ohne Netz öffnet. Termine kommen immer frisch vom Server.
 // Bei jeder Änderung an den App-Dateien die Versionsnummer erhöhen.
-const CACHE = 'dienstplan-v41';
+const CACHE = 'dienstplan-v42';
 const FILES = [
   './',
   'index.html',
   'app.css',
   'app.js',
+  'push.js',
   'table.js',
   'import.js',
   'pdf.js',
@@ -60,4 +61,71 @@ self.addEventListener('fetch', event => {
         caches.match(req, { ignoreSearch: true }).then(hit => hit || caches.match('index.html'))
       )
   );
+});
+
+/* ---------- Push-Mitteilungen ----------
+ * Der Push kommt OHNE Inhalt (über den Push-Dienst laufen keine Termindaten).
+ * Den Text holt sich der Service-Worker hier sicher von der Schnittstelle ab –
+ * erkennbar nur an der geheimen Push-Adresse dieses Geräts.
+ * Safari verlangt bei JEDEM Push eine Anzeige, sonst entzieht es die Erlaubnis.
+ */
+self.window = self;
+try { importScripts('config.js'); } catch (e) { /* ohne Link: Ersatztext */ }
+
+async function fetchPushInbox() {
+  const sub = await self.registration.pushManager.getSubscription();
+  const url = self.DIENSTPLAN_CONFIG && self.DIENSTPLAN_CONFIG.API_URL;
+  if (!sub || !url) return [];
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: 'pushInbox', data: { endpoint: sub.endpoint } }),
+  });
+  const json = await res.json();
+  return Array.isArray(json.messages) ? json.messages : [];
+}
+
+self.addEventListener('push', event => {
+  event.waitUntil((async () => {
+    let msgs = [];
+    try {
+      // Daten im Push (falls doch einmal mitgeschickt) haben Vorrang
+      const inline = event.data ? event.data.json() : null;
+      msgs = inline ? [inline] : await fetchPushInbox();
+    } catch (e) {
+      msgs = [];
+    }
+    if (!msgs.length) msgs = [{ title: 'Dienstplan', body: 'Es gibt Neuigkeiten im Dienstplan.', tag: 'dienstplan' }];
+    await Promise.all(msgs.map(m => self.registration.showNotification(m.title || 'Dienstplan', {
+      body: m.body || '',
+      tag: m.tag || 'dienstplan',
+      icon: 'icon-192.png',
+      badge: 'favicon.png',
+      lang: 'de',
+      data: { url: './' },
+    })));
+    // App ist offen: Liste gleich neu laden
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    wins.forEach(w => w.postMessage({ type: 'push' }));
+  })());
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const scope = self.registration.scope;
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = wins.find(w => w.url.startsWith(scope));
+    if (win) {
+      await win.focus();
+      win.postMessage({ type: 'push' });
+      return;
+    }
+    await self.clients.openWindow(scope);
+  })());
+});
+
+// Push-Dienst hat das Abo erneuert: App meldet es beim nächsten Öffnen neu an
+self.addEventListener('pushsubscriptionchange', event => {
+  event.waitUntil(self.clients.matchAll({ type: 'window' }).then(ws => ws.forEach(w => w.postMessage({ type: 'pushsubchange' }))));
 });

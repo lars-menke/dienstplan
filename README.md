@@ -29,6 +29,8 @@ App (GitHub Pages)  →  Apps Script (Schnittstelle)  →  Google Kalender (Dien
 - „Neu“/„Geändert“ seit dem letzten Besuch: Zähler an den Reitern, Markierung an den Karten,
   Zahl am App-Symbol (wo unterstützt)
 - Dienstplan als PDF (Logo, nach Monaten, Zeitraum/Kategorie wählbar) – zum Drucken oder Weiterschicken an alle ohne App
+- Push-Mitteilungen je Gerät (Mehr → Mitteilungen): Änderungen am Dienstplan, Erinnerungen, Fahrzeug-Anfragen und -Entscheidungen
+- Installations-Assistent je Plattform nach der Anmeldung (wieder aufrufbar unter Mehr → App installieren)
 - Navigation im iOS-Stil: Tab-Leiste „Dienstplan · Fahrzeuge · Mehr“, ruhige feste Kopfleiste, Abschnitts-Überschriften bleiben beim Scrollen stehen
 - Darstellung wählbar: Auto, Hell, Dunkel, Blau – öffnet auch offline (letzter Stand)
 
@@ -53,7 +55,7 @@ Entwurfs- und des Fahrzeugkalenders liegen nur in den Script-Eigenschaften.
 
 | Datei | Zweck |
 |---|---|
-| `index.html`, `app.css`, `app.js`, `icons.js` | die App (Dienstplan, Fahrzeuge, Verwaltung) |
+| `index.html`, `app.css`, `app.js`, `push.js`, `icons.js` | die App (Dienstplan, Fahrzeuge, Verwaltung) |
 | `table.js`, `import.js`, `pdf.js` | Tabellenansicht; Import/Export; PDF-Export |
 | `config.js` | Link zur Schnittstelle (`…/exec`) und Vorlagen für neue Termine |
 | `sw.js` | Service Worker: holt immer die neueste Fassung, öffnet ohne Netz aus dem Speicher |
@@ -62,6 +64,7 @@ Entwurfs- und des Fahrzeugkalenders liegen nur in den Script-Eigenschaften.
 | `beta/` | nur noch Weiterleitung der früheren Testversion |
 | `apps-script/WebApp.gs` | Schnittstelle, Rollen, Zugangscodes |
 | `apps-script/Kalender.gs` | Dienstplan im Google Kalender, Entwürfe, Backup ins Sheet |
+| `apps-script/Push.gs` | Push-Mitteilungen (Web Push mit VAPID, Abos im versteckten Blatt „Push-Abos“) |
 | `apps-script/Fahrzeuge.gs` | Fahrzeugbuchung im Kalender „Fahrzeuge 18-2“ |
 | `apps-script/Dienstplan-Sync.gs` | Konfiguration, Sheet-Menü, Hilfsfunktionen |
 | `apps-script/appsscript.json` | Manifest (Zeitzone, Calendar API v3, Web-App) |

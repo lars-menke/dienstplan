@@ -1412,3 +1412,42 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
   .tabbar { background: var(--surface); background-image: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .navbar { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+/* ---------- Mitteilungen (Mehr) ---------- */
+.push-box label.opt { cursor: pointer; }
+.push-box .sub-opt { padding-left: 46px; min-height: 48px; }
+.push-box .sub-opt .grow { font-size: 0.9375rem; }
+.push-box .remind-opt { flex-wrap: wrap; row-gap: 8px; padding-top: 10px; padding-bottom: 10px; cursor: default; }
+.push-box .remind-opt .grow { flex-basis: 100%; }
+.remind-seg { flex: 1 1 100%; }
+.remind-seg button { height: 34px; }
+.push-box .switch input:disabled ~ .track { opacity: .5; }
+.push-box button.opt:disabled { opacity: .55; }
+
+/* ---------- Installations-Assistent ---------- */
+.install-hero { display: flex; gap: 14px; align-items: center; }
+.install-hero img { width: 56px; height: 56px; border-radius: 13px; flex: none; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+.install-hero h2 { margin: 0; }
+.install-hero .sub { margin-top: 4px; }
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; counter-reset: st; }
+.steps li { display: flex; gap: 12px; align-items: flex-start; font-size: 0.9375rem; line-height: 1.5; }
+.steps li::before {
+  counter-increment: st; content: counter(st); flex: none; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--text); color: var(--bg); display: grid; place-items: center; font-weight: 700; font-size: 0.8125rem;
+}
+.steps li > span { padding-top: 2px; }
+.kbd-ic {
+  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 24px; margin: 0 2px;
+  border-radius: 7px; background: var(--surface-2); border: 1px solid var(--line); color: var(--accent-text);
+  vertical-align: -6px;
+}
+.hint-box {
+  margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line);
+  font-size: 0.875rem; line-height: 1.45; color: var(--text-2); display: flex; flex-direction: column; gap: 10px;
+}
+.hint-box p { margin: 0; }
+.hint-box .btn { min-height: 44px; font-size: 0.9375rem; }
+.push-ask-ic {
+  width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent-text);
+}

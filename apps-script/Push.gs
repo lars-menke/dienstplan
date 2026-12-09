@@ -268,6 +268,16 @@ function pushEnsureTick_() {
   if (!has) ScriptApp.newTrigger('pushTick').timeBased().everyMinutes(10).create();
 }
 
+/**
+ * Einmalig im Editor ausführen, falls beim Test „UrlFetchApp … script.external_request“ erscheint:
+ * fragt die Berechtigung „externe Anfragen“ ab (Push-Dienste von Apple/Google anschreiben).
+ */
+function pushBerechtigen() {
+  ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, ['https://www.googleapis.com/auth/script.external_request']);
+  const code = UrlFetchApp.fetch('https://fcm.googleapis.com/', { muteHttpExceptions: true }).getResponseCode();
+  Logger.log(`Berechtigung vorhanden – Push-Dienst erreichbar (HTTP ${code}).`);
+}
+
 /** Zum Abschalten im Editor: entfernt die Zeitauslöser (Abos bleiben gespeichert). */
 function disablePush() {
   ScriptApp.getProjectTriggers()

@@ -205,7 +205,7 @@ async function mutate(btn, action, data, onSuccess) {
   const buttons = sheetEl.querySelectorAll('button, input, textarea');
   buttons.forEach(b => (b.disabled = true));
   const label = btn.innerHTML;
-  btn.innerHTML = '<span class="spin"></span>Wird gespeichert…';
+  btn.innerHTML = btn.classList.contains('bar-btn') ? '<span class="spin" aria-label="Wird gespeichert"></span>' : '<span class="spin"></span>Wird gespeichert…';
   try {
     const d = await api(action, data);
     if (d.events) applyData(d);
@@ -931,6 +931,7 @@ function setView(view) {
   if (secOf(state.view) === 'dp') store.set(KEY_DPVIEW, state.view);
   render();
   window.scrollTo(0, 0);
+  listEl.classList.remove('view-in'); void listEl.offsetWidth; listEl.classList.add('view-in');
   if (state.view === 'fz' && (!state.fz || Date.now() - state.fz.loadedAt > 60000)) loadFz();
 }
 
@@ -1323,10 +1324,12 @@ function openFzDetail(id) {
       ${b.source === 'google' ? `<div class="fact">${icon('note', 20)}<div><strong>${esc(b.title)}</strong><span class="muted">Eintrag im Google Kalender</span></div></div>` : ''}
     </div>
     ${notes.join('')}
+  </div>
+  <div class="sheet-foot column actions">
     ${acts.join('')}
     ${meta.length || del ? `<div class="foot-row"><span class="small-note">${esc(meta.join(', '))}</span>${del}</div>` : ''}
     ${acts.length ? '' : '<button class="btn" type="button" data-close>Schließen</button>'}
-  </div>`);
+  </div>`, { detent: true });
   bindClose();
   const on = (a, fn) => { const el = sheetEl.querySelector(`[data-fza="${a}"]`); if (el) el.onclick = e => fn(e.currentTarget); };
   on('edit', () => openFzForm(b));
@@ -1412,9 +1415,8 @@ function openFzForm(b, draft) {
   if (draft) Object.assign(e, draft, { end: draft.end || e.end, start: draft.start || e.start });
   const sel = new Set(e.vehicles);
   const title = isNew ? (admin ? 'Fahrzeug buchen' : 'Fahrzeug anfragen') : (b.vehicles.length ? 'Buchung bearbeiten' : 'Fahrzeuge zuordnen');
-  openSheet(`<div class="sheet-scroll">
-      ${grip}
-      <h2 id="sheetTitle">${title}</h2>
+  openSheet(`${sheetBar(title, 'fzBack', 'fzOk', isNew ? (admin ? 'Buchen' : 'Anfragen') : 'Sichern')}
+    <div class="sheet-scroll">
       <div class="stack"><span class="label" id="fzVLabel">Fahrzeuge</span>
         <div class="chips fz-pick" role="group" aria-labelledby="fzVLabel">${state.fz.vehicles.map(v =>
           `<button class="chip" type="button" data-v="${esc(v)}" aria-pressed="${sel.has(v)}">${esc(v)}<span class="busy-dot" aria-hidden="true"></span></button>`).join('')}</div>
@@ -1441,10 +1443,6 @@ function openFzForm(b, draft) {
       <div class="note${admin ? '' : ' draft'}">${icon(admin ? 'info' : 'pencil', 18)}<span>${admin
         ? 'Als Admin buchst du direkt – die Buchung gilt sofort. Doppelbuchungen sind nicht möglich.'
         : 'Deine Anfrage steht sofort im Fahrzeugkalender (als „Angefragt“). Ein Admin bestätigt sie. Doppelbuchungen sind nicht möglich.'}</span></div>
-    </div>
-    <div class="sheet-foot">
-      <button class="btn small" type="button" id="fzBack" style="flex:1">Abbrechen</button>
-      <button class="btn primary" type="button" id="fzOk" style="flex:2">${isNew ? (admin ? 'Buchen' : 'Anfragen') : 'Speichern'}</button>
     </div>`);
 
   const val = id => $(id).value;
@@ -1738,7 +1736,7 @@ const sheetDrag = { y: 0, x: 0, dy: 0, active: false, axis: null };
 sheetEl.addEventListener('touchstart', e => {
   if (e.touches.length !== 1 || state.busy) return;
   const scroller = sheetEl.querySelector('.sheet-scroll');
-  const onHandle = e.target.closest('.grip, .sheet-head, h2');
+  const onHandle = e.target.closest('.grip, .sheet-head, .sheet-bar, h2');
   if (!onHandle && scroller && scroller.scrollTop > 0) return;
   if (e.target.closest('input, textarea, select, .swatches, .day-strip')) return;
   Object.assign(sheetDrag, { y: e.touches[0].clientY, x: e.touches[0].clientX, dy: 0, active: true, axis: null });
@@ -1750,7 +1748,10 @@ sheetEl.addEventListener('touchmove', e => {
   const dx = e.touches[0].clientX - sheetDrag.x;
   if (sheetDrag.axis === null && (Math.abs(dy) > AXIS_LOCK || Math.abs(dx) > AXIS_LOCK)) {
     sheetDrag.axis = dy > 0 && Math.abs(dy) > Math.abs(dx) ? 'down' : 'other';
-    if (sheetDrag.axis !== 'down') { sheetDrag.active = false; return; }
+    if (sheetDrag.axis !== 'down') {
+      if (dy < 0 && Math.abs(dy) > Math.abs(dx) && sheetEl.classList.contains('medium')) sheetEl.classList.remove('medium');
+      sheetDrag.active = false; return;
+    }
     sheetEl.classList.add('dragging');
   }
   if (sheetDrag.axis !== 'down') return;
@@ -1790,6 +1791,17 @@ function openSheet(html, opts = {}) {
   hydrateIcons(sheetEl);
   sheetEl.hidden = false;
   sheetEl.style.transform = '';
+  // Details starten halbhoch (iOS „medium detent“): hochziehen oder im Inhalt scrollen öffnet ganz
+  // – aber nur, wenn der Inhalt nicht ohnehin in die halbe Höhe passt (sonst wäre Wichtiges verdeckt).
+  sheetEl.classList.remove('medium');
+  const sc = sheetEl.querySelector('.sheet-scroll');
+  if (opts.detent && sc) {
+    const others = [...sheetEl.children].filter(c => c !== sc).reduce((h, c) => h + c.offsetHeight, 0);
+    if (sc.scrollHeight + others > window.innerHeight * 0.8) {
+      sheetEl.classList.add('medium');
+      sc.addEventListener('scroll', () => { if (sc.scrollTop > 4) sheetEl.classList.remove('medium'); }, { passive: true });
+    }
+  }
   setBackgroundInert(true);
   backdropEl.classList.add('open');
   requestAnimationFrame(() => sheetEl.classList.add('open'));
@@ -1885,6 +1897,12 @@ backdropEl.addEventListener('click', () => closeSheet());
 
 const closeBtn = () => `<button class="close-btn" type="button" data-close aria-label="Schließen" data-icon="x"></button>`;
 const grip = '<div class="grip" aria-hidden="true"></div>';
+/** Kopfzeile für Formular-Sheets (iOS): „Abbrechen“ links, Titel mittig, Hauptaktion rechts (fett). */
+const sheetBar = (title, backId, okId, okLabel) => `<div class="sheet-bar">${grip}
+    <button class="bar-btn" type="button" id="${backId}">Abbrechen</button>
+    <h2 id="sheetTitle">${title}</h2>
+    <button class="bar-btn strong" type="button" id="${okId}">${okLabel}</button>
+  </div>`;
 
 function bindClose() {
   sheetEl.querySelectorAll('[data-close]').forEach(b => (b.onclick = () => closeSheet()));
@@ -1938,8 +1956,8 @@ function openDetail(ev) {
       ${ev.description ? `<div class="fact">${icon('note', 20)}<span class="desc">${esc(ev.description)}</span></div>` : ''}
     </div>
     ${notes.join('')}
-    <div class="actions">${actions}</div>
-  </div>`);
+  </div>
+  <div class="sheet-foot column actions">${actions}</div>`, { detent: true });
   bindClose();
 
   const handlers = {
@@ -2169,9 +2187,8 @@ function openForm(ev, opts) {
       <div class="chips" role="group" aria-labelledby="catLabel">${opts.map(n => chip(n, n)).join('')}${chip('', 'Keine')}</div></div>`;
   };
 
-  openSheet(`<div class="sheet-scroll">
-      ${grip}
-      <h2 id="sheetTitle">${isNew ? 'Neuer Termin' : 'Termin bearbeiten'}</h2>
+  openSheet(`${sheetBar(isNew ? 'Neuer Termin' : 'Termin bearbeiten', 'fBack', 'fOk', isNew ? 'Anlegen' : 'Sichern')}
+    <div class="sheet-scroll">
       ${isNew && TEMPLATES.length ? `<div class="stack"><span class="label" id="tplLabel">Vorlage</span>
         <div class="chips" role="group" aria-labelledby="tplLabel">${TEMPLATES.map((t, i) =>
           `<button class="tpl-chip" type="button" data-tpl="${i}" aria-pressed="false">${esc(t.label)}</button>`).join('')}</div></div>` : ''}
@@ -2231,10 +2248,6 @@ function openForm(ev, opts) {
         <span class="switch"><input type="checkbox" id="fDraft" role="switch"><span class="track"></span><span class="knob"></span></span>
       </label>` : ''}
       ${ev && ev.draft ? `<div class="note draft">${icon('pencil', 18)}<span>Entwurf – die Mannschaft sieht ihn erst nach „Freigeben“.</span></div>` : ''}
-    </div>
-    <div class="sheet-foot">
-      <button class="btn small" type="button" id="fBack" style="flex:1">Abbrechen</button>
-      <button class="btn primary" type="button" id="fOk" style="flex:2">${isNew ? 'Anlegen' : 'Speichern'}</button>
     </div>`, opts && opts.focus ? { focus: opts.focus } : {});
 
   const toggleTimes = () => sheetEl.querySelectorAll('[data-time]').forEach(el => (el.hidden = $('#fAll').checked));

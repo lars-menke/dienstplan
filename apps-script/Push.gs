@@ -126,6 +126,7 @@ function pushTest_(data, user) {
     const code = codes[0];
     if (code >= 200 && code < 300) return { message: 'Test-Mitteilung ist unterwegs.' };
     if (code === 404 || code === 410) throw new Error('Der Push-Dienst kennt dieses Gerät nicht mehr. Bitte Mitteilungen neu einschalten.');
+    if (!code) throw new Error(`Senden fehlgeschlagen: ${pushDeliver_.lastError || 'unbekannter Fehler'}`);
     throw new Error(`Der Push-Dienst hat die Mitteilung abgelehnt (HTTP ${code}).`);
   });
 }
@@ -489,7 +490,7 @@ function pushDeliver_(out, subs) {
       TTL: '86400',
       Urgency: 'normal',
     },
-    payload: '',
+    // kein payload: ein leerer Text bricht UrlFetchApp ab („Attribute provided with no value“)
     muteHttpExceptions: true,
     followRedirects: false,
   }));
@@ -498,6 +499,7 @@ function pushDeliver_(out, subs) {
     responses = UrlFetchApp.fetchAll(requests);
   } catch (e) {
     Logger.log('Push senden fehlgeschlagen: ' + errMsg_(e));
+    pushDeliver_.lastError = errMsg_(e);
     return list.map(() => 0);
   }
   return responses.map((r, i) => {

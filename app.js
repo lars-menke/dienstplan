@@ -559,7 +559,8 @@ function markOf(base, key, upd, end) {
 }
 const dpMark = ev => markOf(state.curSec === 'dp' ? state.seenBase.dp : null, ev.eventId, ev.updatedAt || 0, ev.endDate || ev.date);
 const fzMark = b => markOf(state.curSec === 'fz' ? state.seenBase.fz : null, b.seriesId || b.id, b.updatedAt || 0, b.endDate || b.date);
-const markBadge = m => (m === 'new' ? '<span class="badge newb">Neu</span>' : m === 'changed' ? '<span class="badge chg">Geändert</span>' : '');
+// Neu = kleiner blauer Punkt oben rechts an der Karte (wie ungelesene Mails), Geändert = blaue Plakette
+const markBadge = m => (m === 'new' ? '<span class="new-dot"><span class="sr-only">Neu</span></span>' : m === 'changed' ? '<span class="badge chg">Geändert</span>' : '');
 
 /** Zähler für einen Bereich gegen den gespeicherten Stand (für die anderen Reiter). */
 function unseenCount(sec) {
@@ -1912,7 +1913,7 @@ function openDetail(ev) {
     const main = ev.status === S.AKTIV
       ? `<div class="tiles">
            <button class="tile-btn" type="button" data-act="cancel">${icon('ban', 22)}Absagen</button>
-           <button class="tile-btn warn" type="button" data-act="move">${icon('arrowRight', 22)}Verschieben</button>
+           <button class="tile-btn" type="button" data-act="move">${icon('arrowRight', 22)}Verschieben</button>
          </div>
          <button class="btn primary" type="button" data-act="edit">${icon('pencil', 20)}Bearbeiten</button>`
       : `<button class="btn primary" type="button" data-act="reactivate">${icon('refresh', 20)}Wieder aktivieren</button>

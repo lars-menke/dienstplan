@@ -1009,6 +1009,31 @@ function fzOverlaps(b) {
   return fzClashes(r, b.id).filter(c => c.vehicles.some(v => b.vehicles.includes(v)));
 }
 
+/** Fahrzeug-Filter als eigenes Menü (die Auswahlliste des Handys kann keine Piktogramme zeigen). */
+function openFzVehiclePicker() {
+  const fz = state.fz;
+  const today = todayIso();
+  const upcoming = fz.bookings.filter(b => fzEnd(b) >= today);
+  const count = v => upcoming.filter(b => b.vehicles.includes(v)).length;
+  const cur = state.fzFilter && !state.fzFilter.startsWith('@') ? state.fzFilter : '';
+  const row = (v, label, sub, pic) => `<button class="opt v-opt${cur === v ? ' selected' : ''}" type="button" data-pick="${esc(v)}" aria-pressed="${cur === v}">
+      <span class="v-pic">${pic}</span><span class="grow">${esc(label)}<small>${esc(sub)}</small></span>${cur === v ? icon('check', 20, 2.5) : ''}</button>`;
+  openSheet(`<div class="sheet-scroll">
+    ${grip}
+    <div class="sheet-head"><div><h2 id="sheetTitle">Fahrzeug wählen</h2></div>${closeBtn()}</div>
+    <div class="group-box v-list">
+      ${row('', 'Alle Fahrzeuge', `${upcoming.length} ${upcoming.length === 1 ? 'Buchung' : 'Buchungen'}`, icon('truck', 22))}
+      ${fz.vehicles.map(v => { const n = count(v); return row(v, v, n ? `${n} ${n === 1 ? 'Buchung' : 'Buchungen'}` : 'frei', vehicleIcon(v, 40)); }).join('')}
+    </div>
+  </div>`);
+  bindClose();
+  sheetEl.querySelectorAll('[data-pick]').forEach(b => (b.onclick = () => {
+    state.fzFilter = b.dataset.pick;
+    closeSheet();
+    renderFz();
+  }));
+}
+
 function vchips(b) {
   return b.vehicles.map(v => `<span class="vchip">${esc(v)}</span>`).join('');
 }
@@ -1071,12 +1096,8 @@ function renderFz() {
     ${showOpen || showMine ? `<button type="button" data-fzf="" aria-pressed="${!state.fzFilter}">Alle</button>` : ''}
     ${showOpen ? `<button type="button" data-fzf="@open" class="open" aria-pressed="${state.fzFilter === '@open'}">Offen · ${pending.length}</button>` : ''}
     ${showMine ? `<button type="button" data-fzf="@mine" aria-pressed="${state.fzFilter === '@mine'}">Meine · ${mine.length}</button>` : ''}
-    <label class="fz-select${f0 && !f0.startsWith('@') ? ' on' : ''}">${icon('truck', 16)}
-      <select id="fzVehicle" aria-label="Fahrzeug wählen">
-        <option value="">Alle Fahrzeuge</option>
-        ${fz.vehicles.map(v => `<option value="${esc(v)}"${state.fzFilter === v ? ' selected' : ''}>${esc(v)}${count(v) ? ` · ${count(v)}` : ' · frei'}</option>`).join('')}
-      </select>${icon('chevronDown', 14, 2.5)}
-    </label>
+    <button type="button" id="fzVehicle" class="fz-select${f0 && !f0.startsWith('@') ? ' on' : ''}" aria-haspopup="dialog"
+      aria-label="Fahrzeug wählen: ${esc(f0 && !f0.startsWith('@') ? f0 : 'alle')}">${f0 && !f0.startsWith('@') ? vehicleIcon(f0, 26) : icon('truck', 16)}<span>${esc(f0 && !f0.startsWith('@') ? f0 : 'Alle Fahrzeuge')}</span>${icon('chevronDown', 14, 2.5)}</button>
   </div>`;
 
   if (isAdmin() && pending.length && state.fzFilter !== '@open') {
@@ -1149,7 +1170,7 @@ function fzFinish(html) {
     renderFz();
   }));
   const vs = $('#fzVehicle');
-  if (vs) vs.onchange = () => { state.fzFilter = vs.value; renderFz(); };
+  if (vs) vs.onclick = () => openFzVehiclePicker();
   listEl.querySelectorAll('[data-fzm]').forEach(btn => (btn.onclick = () => {
     state.fzMode = btn.dataset.fzm;
     store.set(KEY_FZ_MODE, state.fzMode);

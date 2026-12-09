@@ -81,7 +81,7 @@ const ICON_FILLS = {
  * filled legt die Fläche aus ICON_FILLS hinter den Strich (Klasse ic-fill; sichtbar nur bei aria-current/aria-pressed, siehe app.css). */
 function icon(name, size = 20, opts) {
   const o = typeof opts === 'number' ? { strokeWidth: opts } : (opts || {});
-  const strokeWidth = o.strokeWidth || 1;
+  const strokeWidth = o.strokeWidth || 1.5;
   const fill = o.filled && ICON_FILLS[name] ? `<g class="ic-fill" fill="currentColor" fill-opacity=".22" stroke="none">${ICON_FILLS[name]}</g>` : '';
   const paths = ICON_PATHS[name] || '';
   return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" ` +

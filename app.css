@@ -116,14 +116,36 @@
   --shadow-seg: none;
 }
 
-/* ohne JavaScript: Systemeinstellung */
+/* Dunkel = das helle Design invertiert: Graphit statt Warmgrau, Rot bleibt die Akzentfarbe.
+ * Baut auf data-theme="dark" auf (alle Dunkel-Regeln gelten), überschreibt nur die Palette.
+ * „Blau“ (Nachtblau mit Neongelb) ist data-theme="dark" ohne data-palette. */
+:root[data-theme="dark"][data-palette="ink"] {
+  --bg: #121212; --surface: #1e1e1e; --surface-2: #252525; --chip: #2a2a2a; --chip-ink: #d9d9d9;
+  --segment: #232323; --text: #f2f2f2; --text-2: #c8c8c8; --muted: #a3a3a3;
+  --line: #2e2e2e; --line-strong: #3c3c3c;
+  --accent: #e53935; --accent-ink: #ffffff; --accent-soft: #3a1716; --accent-soft-line: #6b2622;
+  --accent-text: #ff6b63; --today-line: #ff6b63; --focus: #ff6b63;
+  --warn-solid-ink: #121212;
+  --off: #9e9e9e; --off-bg: #262626; --off-title: #8c8c8c;
+  --toast: #f2f2f2; --toast-ink: #121212; --toast-err-ink: #121212; --toast-btn-bg: rgba(0, 0, 0, .08);
+  --offline-bg: #2e2a10;
+  --role-admin-bg: #f2f2f2; --role-admin-ink: #121212; --role-write-bg: #1b2c45; --role-write-ink: #9cc4ff;
+  --dashed: #3c3c3c; --swipe-cancel: #4a4a4a; --undo-ink: #ffcdd2; --switch-off: #3c3c3c;
+  --backdrop: rgba(0, 0, 0, .62);
+  --shadow-fab: 0 8px 24px rgba(229, 57, 53, .3);
+  --draft: #c5b8ff; --draft-bg: #29243f; --draft-line: #9d8cf0;
+}
+:root[data-theme="dark"][data-palette="ink"] .btn.publish { color: #121212; }
+:root[data-theme="dark"][data-palette="ink"] .switch input:checked ~ .knob { background: #ffffff; }
+
+/* ohne JavaScript: Systemeinstellung → Dunkel (invertiertes Hell) */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --bg: #0b1530; --surface: #141f40; --surface-2: #1a2650; --chip: #1d2a55; --chip-ink: #d4dae9;
-    --segment: #18234a; --text: #eef1f8; --text-2: #c3cbe0; --muted: #a7b2cf; --line: #263463;
-    --line-strong: #33447a; --accent: #e8ff2b; --accent-ink: #0b1530; --accent-soft: #2c3414;
-    --accent-soft-line: #5a661d; --accent-text: #e8ff2b; --today-line: #e8ff2b; --focus: #e8ff2b;
+    --bg: #121212; --surface: #1e1e1e; --surface-2: #252525; --chip: #2a2a2a; --chip-ink: #d9d9d9;
+    --segment: #232323; --text: #f2f2f2; --text-2: #c8c8c8; --muted: #a3a3a3; --line: #2e2e2e;
+    --line-strong: #3c3c3c; --accent: #e53935; --accent-ink: #ffffff; --accent-soft: #3a1716;
+    --accent-soft-line: #6b2622; --accent-text: #ff6b63; --today-line: #ff6b63; --focus: #ff6b63;
   }
 }
 
@@ -290,7 +312,7 @@ body { overflow-x: hidden; }
   text-align: left; color: inherit;
 }
 .card:active { transform: scale(.99); }
-.group, .group-today, .card { scroll-margin-top: 230px; }
+.group, .group-today, .card { scroll-margin-top: calc(var(--top-h, 180px) + 8px); }
 .card.is-today { border: 1.5px solid var(--today-line); box-shadow: var(--shadow-today); }
 .tile {
   flex: none; width: 52px; padding: 7px 0; border-radius: 10px;
@@ -1161,3 +1183,125 @@ html { font-size: 100%; }
 .big-text .tools .seg button, .big-text .fz-mode button { font-size: min(0.875rem, 18px); }
 /* lange deutsche Wörter sauber trennen statt mitten im Wort umzubrechen */
 .card-title, .sheet h2, .wtitle, .fz-filter, .note span { hyphens: auto; -webkit-hyphens: auto; }
+
+/* ==========================================================================
+   Navigation im iOS-Stil (Design-Review Schritt 2)
+   HIG tab-bars: Bereiche unten in einer schwebenden Tab-Leiste; großer Titel statt
+   Logo-Kopf (branding: „defers to content“); Aktionen der Ansicht rechts in der Titelzeile.
+   ========================================================================== */
+
+.top { padding: calc(10px + env(safe-area-inset-top)) 16px 10px; border-bottom: 1px solid transparent; transition: border-color .2s; }
+.top.scrolled { border-bottom-color: var(--line); }
+.top .wrap { gap: 10px; }
+.title-row { display: flex; align-items: flex-end; gap: 8px; min-height: 44px; }
+.title-block { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.large-title {
+  margin: 0; font-size: 2.125rem; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; color: var(--text);
+  overflow-wrap: anywhere;
+}
+.title-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.title-actions .icon-btn { border-color: transparent; background: transparent; color: var(--accent-text); }
+.add-btn .ic { width: 26px; height: 26px; stroke-width: 2.4; }
+.today-btn { height: auto; min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: var(--accent-text); font-size: 1.0625rem; font-weight: 600; border-radius: 10px; }
+.today-btn:active, .title-actions .icon-btn:active { background: var(--chip); }
+/* Neu laden: am Handy reicht Herunterziehen – der Knopf zeigt sich nur während des Ziehens/Ladens */
+.desk-only { display: none; }
+.desk-only.pulling, .desk-only.spinning, .desk-only.ready { display: flex; }
+@media (min-width: 768px) { .desk-only { display: flex; } }
+.view-seg { flex: none; }
+.view-seg button { font-weight: 600; }
+.fab { display: none; }
+
+/* Tab-Leiste: schwebend, Milchglas (nur funktionale Ebene, HIG liquid-glass) */
+.tabbar {
+  position: fixed; z-index: 7; left: 50%; transform: translateX(-50%);
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  width: min(420px, calc(100% - 32px));
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 5px;
+  border-radius: 30px; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .14);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .tabbar { background: var(--surface); } }
+@media (prefers-reduced-transparency: reduce) { .tabbar { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+.tabbar button {
+  position: relative; min-height: 50px; border: 0; border-radius: 24px; background: transparent; color: var(--muted);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 0.6875rem; font-weight: 600; padding: 4px 2px;
+}
+.tabbar button .ic { width: 24px; height: 24px; }
+.tabbar button[aria-current="page"] { color: var(--accent-text); background: color-mix(in srgb, var(--chip) 85%, transparent); }
+.tabbar button[aria-current="page"] .ic { stroke-width: 2.4; }
+.tabbar .tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabbar .tab-badge { top: 2px; right: calc(50% - 26px); box-shadow: 0 0 0 2px var(--surface); }
+.list { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+.fade { height: 110px; }
+
+/* Laptop/Tablet: Tab-Leiste oben mittig (wie iPadOS), Titel darunter – ab Tabletbreite, damit die Tabellen-Aktionsleiste unten frei bleibt */
+@media (min-width: 768px) {
+  .tabbar { top: calc(10px + env(safe-area-inset-top)); bottom: auto; width: 380px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tabbar button { flex-direction: row; gap: 8px; min-height: 40px; font-size: 0.875rem; }
+  .tabbar button .ic { width: 20px; height: 20px; }
+  .tabbar .tab-badge { top: 4px; right: 8px; }
+  .top { padding-top: calc(70px + env(safe-area-inset-top)); }
+  .fade { display: none; }
+}
+
+/* Große Systemschrift: Titelzeile darf umbrechen */
+.big-text .title-row { flex-wrap: wrap; align-items: center; }
+.big-text .tabbar button { font-size: min(0.6875rem, 13px); }
+
+/* Bereich „Mehr“ */
+.more-brand { display: flex; align-items: center; gap: 12px; padding: 4px 2px 6px; }
+.more-brand .title-kicker { font-size: 11px; letter-spacing: .28em; color: var(--muted); line-height: 1.2; }
+.more-brand .title-script { font-size: 26px; line-height: 1.15; color: var(--accent-text); }
+.me-row { cursor: default; }
+.danger-row, .danger-row .ic { color: var(--danger); }
+.tabbar .tab-badge { background: #ff3b30; color: #fff; }
+/* Marke über dem großen Titel: klein, verschwindet beim Scrollen (Branding dezent, HIG branding) */
+.brand-mark { display: flex; align-items: center; gap: 7px; margin-bottom: 2px; }
+.brand-logo { width: 22px; height: 22px; border-radius: 6px; flex: none; background: var(--accent); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; }
+.brand-mark .title-script { font-size: 17px; line-height: 1.1; color: var(--accent-text); }
+body[data-section="more"] .brand-mark { display: none; }
+/* ==========================================================================
+   Fester Kopf (Marke, Titel, Ansicht): bleibt beim Scrollen völlig ruhig, nur der Inhalt bewegt sich.
+   Deckend statt Milchglas – nichts muss pro Frame neu berechnet werden.
+   ========================================================================== */
+.navbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 6;
+  padding: calc(6px + env(safe-area-inset-top)) 16px 10px;
+  background: var(--bg); border-bottom: 1px solid transparent; transition: border-color .2s;
+}
+.navbar.scrolled { border-bottom-color: var(--line); }
+.head { display: flex; flex-direction: column; gap: 8px; }
+.head-row { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.head-row .brand-mark { flex: 1; min-width: 0; margin: 0; }
+.head-row .title-actions { margin-left: auto; }
+.navbar .large-title { font-size: 1.875rem; margin-top: -4px; }
+.app { padding-top: var(--top-h, 180px); }
+.hero { display: flex; flex-direction: column; gap: 10px; padding: 8px 16px 0; }
+.hero .sync:empty { display: none; }
+@media (min-width: 768px) {
+  .navbar { padding-top: calc(70px + env(safe-area-inset-top)); }
+}
+.big-text .head-row { flex-wrap: wrap; }
+
+/* Schmale Leiste: Logo links, darüber klein „AchtzehnZwo“, darunter der Bereichstitel */
+.navbar { padding-bottom: 8px; }
+.head { gap: 6px; }
+.head-row .brand-mark { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; }
+body[data-section="more"] .head-row .brand-mark { display: grid; }
+.head-row .brand-logo { grid-row: span 2; width: 34px; height: 34px; border-radius: 9px; }
+.head-row .title-script { font-size: 13px; line-height: 1.1; }
+.head-row .large-title {
+  font-size: 1.25rem; line-height: 1.15; margin: 0; letter-spacing: -.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* Abschnitts-Überschriften („Diese Woche“, „Januar 2027“ …) kleben unter der Leiste (iOS Kalender/Kontakte) */
+.list .group, .list .group-today {
+  position: sticky; top: calc(var(--top-h, 70px) - 2px); z-index: 2; background: var(--bg);
+  padding-bottom: 8px; margin-bottom: -6px;
+}
+.card { scroll-margin-top: calc(var(--top-h, 70px) + 44px); }

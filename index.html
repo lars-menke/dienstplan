@@ -11,9 +11,12 @@
   (function () {
     var pref = 'system';
     try { pref = localStorage.getItem('dienstplan.theme') || 'system'; } catch (e) { /* egal */ }
-    var dark = pref === 'dark' || (pref !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
-    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-    document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#0b1530' : '#f4f3f0');
+    var t = pref === 'light' || pref === 'dark' || pref === 'blue' ? pref
+      : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    var root = document.documentElement;
+    root.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    if (t === 'dark') root.setAttribute('data-palette', 'ink');
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', { light: '#f4f3f0', dark: '#121212', blue: '#0b1530' }[t]);
   })();
 </script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -47,30 +50,22 @@
 
   <!-- App -->
   <div class="app" id="app" hidden>
-    <header class="top">
-      <div class="wrap">
-        <div class="top-row">
-          <div class="app-logo" data-icon="calendar" data-size="22"></div>
-          <div class="brand">
-            <h1 aria-label="Dienstplan AchtzehnZwo">
-              <span class="title-kicker" aria-hidden="true">Dienstplan</span>
-              <span class="title-script" aria-hidden="true">AchtzehnZwo</span>
-            </h1>
-            <p class="sync" id="syncState" aria-live="polite"></p>
+    <!-- Schmale feste Leiste: Logo, Marke, Bereichstitel, Aktionen – beim Scrollen bewegt sich nur der Inhalt -->
+    <header class="navbar" id="top">
+      <div class="wrap head">
+        <div class="head-row">
+          <div class="brand-mark">
+            <span class="brand-logo" data-icon="calendar" data-size="14" aria-hidden="true"></span>
+            <span class="title-script" aria-hidden="true">AchtzehnZwo</span>
+            <h1 class="large-title" id="pageTitle">Dienstplan</h1>
           </div>
-          <button class="icon-btn" id="btnReload" type="button" aria-label="Neu laden" data-icon="refresh"></button>
-          <button class="icon-btn" id="btnMore" type="button" aria-label="Weitere Aktionen" data-icon="more"></button>
-        </div>
-        <div class="tools">
-          <div class="seg" role="group" aria-label="Ansicht">
-            <button type="button" aria-pressed="true" id="btnList" data-view="list"><span data-icon="list" data-size="16"></span>Liste</button>
-            <button type="button" aria-pressed="false" id="btnWeek" data-view="week"><span data-icon="calendar" data-size="16"></span>Woche</button>
-            <button type="button" aria-pressed="false" id="btnTable" data-view="table" hidden><span data-icon="table" data-size="16"></span>Tabelle</button>
-            <button type="button" aria-pressed="false" id="btnFz" data-view="fz"><span data-icon="truck" data-size="16"></span>Fahrzeuge</button>
+          <div class="title-actions">
+            <button class="icon-btn desk-only" id="btnReload" type="button" aria-label="Neu laden" data-icon="refresh"></button>
+            <button class="today-btn" id="btnToday" type="button">Heute</button>
+            <button class="icon-btn add-btn" id="btnNew" type="button" aria-label="Termin anlegen" data-icon="plus"></button>
           </div>
-          <button class="today-btn" id="btnToday" type="button">Heute</button>
         </div>
-        <!-- Wochenansicht: Navigation + Tagesstreifen (V2 8.2) -->
+        <!-- Wochenansicht: Navigation + Tagesstreifen -->
         <div class="week-head" id="weekHead" hidden>
           <div class="week-nav">
             <button class="icon-btn" type="button" id="weekPrev" aria-label="Vorige Woche" data-icon="chevronLeft"></button>
@@ -79,20 +74,35 @@
           </div>
           <div class="day-strip" id="dayStrip" role="group" aria-label="Tage der Woche – nach links oder rechts wischen wechselt die Woche"></div>
         </div>
-        <label class="search" id="searchBox">
-          <span data-icon="search" data-size="18"></span>
-          <input id="q" type="search" placeholder="Termine durchsuchen" aria-label="Termine durchsuchen" autocomplete="off">
-        </label>
         <div class="offline" id="offline" hidden role="status">
           <span data-icon="wifiOff" data-size="18"></span><span id="offlineText"></span>
         </div>
       </div>
     </header>
 
+    <!-- Ansicht, Stand, Suche: Anfang des Inhalts (scrollen mit) -->
+    <section class="hero wrap" id="hero">
+      <div class="seg view-seg" id="viewSeg" role="group" aria-label="Ansicht">
+        <button type="button" aria-pressed="true" id="btnList" data-view="list">Liste</button>
+        <button type="button" aria-pressed="false" id="btnWeek" data-view="week">Woche</button>
+        <button type="button" aria-pressed="false" id="btnTable" data-view="table" hidden>Tabelle</button>
+      </div>
+      <p class="sync" id="syncState" aria-live="polite"></p>
+      <label class="search" id="searchBox">
+        <span data-icon="search" data-size="18"></span>
+        <input id="q" type="search" placeholder="Termine durchsuchen" aria-label="Termine durchsuchen" autocomplete="off">
+      </label>
+    </section>
+
     <main class="list wrap" id="list" aria-label="Termine"></main>
 
     <div class="fade" aria-hidden="true"></div>
-    <button class="fab" id="btnNew" type="button"><span data-icon="plus" data-size="20"></span>Termin</button>
+    <!-- Tab-Leiste (iOS): Bereiche der App; am Laptop oben mittig -->
+    <nav class="tabbar" id="tabbar" aria-label="Bereiche">
+      <button type="button" id="tabDp" data-tab="dp" aria-current="page"><span data-icon="calendar" data-size="22"></span><span class="tab-label">Dienstplan</span></button>
+      <button type="button" id="btnFz" data-tab="fz"><span data-icon="truck" data-size="22"></span><span class="tab-label">Fahrzeuge</span></button>
+      <button type="button" id="btnMore" data-tab="more"><span data-icon="more" data-size="22"></span><span class="tab-label">Mehr</span></button>
+    </nav>
   </div>
 
   <!-- Verwaltung (nur Admin): Kategorien, Zugangscodes -->

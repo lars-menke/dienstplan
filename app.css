@@ -1305,3 +1305,36 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
   padding-bottom: 8px; margin-bottom: -6px;
 }
 .card { scroll-margin-top: calc(var(--top-h, 70px) + 44px); }
+
+/* ==========================================================================
+   Design-Review Schritt 3: Farbdisziplin
+   Akzent (Rot, im Design „Blau“ Neongelb) nur noch für „heute“, die eine Hauptaktion und die Marke.
+   Datumskacheln neutral, gewählte Filter neutral (Text auf Hintergrund), „Neu“ in Systemblau.
+   ========================================================================== */
+:root { --new: #007aff; --new-soft: #e8f1ff; --new-line: #b9d6ff; }
+:root[data-theme="dark"] { --new: #5eb0ff; --new-soft: #12284a; --new-line: #2a4f86; }
+:root[data-theme="dark"][data-palette="ink"] { --new: #0a84ff; --new-soft: #0f2238; --new-line: #1f4670; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --new: #0a84ff; --new-soft: #0f2238; --new-line: #1f4670; } }
+
+/* Datumskacheln: Grau statt Rot – nur heute (und Status wie verschoben/abgesagt/Entwurf) farbig */
+.tile { background: var(--chip); color: var(--text); }
+.tile .wd, .tile .m { color: var(--muted); }
+.is-today .tile .wd, .is-today .tile .m, .is-moved .tile .wd, .is-moved .tile .m,
+.is-cancelled .tile .wd, .is-cancelled .tile .m, .card.is-draft .tile .wd, .card.is-draft .tile .m { color: inherit; }
+
+/* Neu / Geändert */
+.card { position: relative; }
+.new-dot { position: absolute; top: 12px; right: 12px; width: 10px; height: 10px; border-radius: 50%; background: var(--new); }
+.badge.newb { background: var(--new); color: #fff; }
+.badge.chg { background: var(--new-soft); color: var(--new); border: 1px solid var(--new-line); }
+.card.is-new:not(.is-today) { border-color: var(--line); box-shadow: none; }
+.wnew { color: var(--new); }
+.fz-bar.is-new { box-shadow: 0 0 0 2px var(--new); }
+.new-bar { background: var(--new-soft); color: var(--new); border-color: var(--new-line); }
+
+/* Gewählte Filter neutral statt Akzentfarbe */
+.fz-filter button[aria-pressed="true"], .fz-select.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+
+/* Zähler an den Reitern: Systemrot wie bei iOS – in allen Designs gleich */
+.tab-badge { background: #ff3b30; color: #fff; }
+.card:has(.new-dot) .card-body { padding-right: 14px; }

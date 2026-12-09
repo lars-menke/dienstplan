@@ -1451,13 +1451,18 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
 }
 
 /* ---------- Fahrzeug-Piktogramme ---------- */
-.vic { flex: none; display: block; }
+/* Fahrzeug-Piktogramme in Feuerwehrrot, unabhängig von der Akzentfarbe */
+:root { --vehicle: #c62828; }
+:root[data-theme="dark"] { --vehicle: #ff5a52; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --vehicle: #ff5a52; } }
+.vic { flex: none; display: block; color: var(--vehicle); }
+.tabbar .vic { color: inherit; width: 32px; height: 19px; margin: 2px 0 3px; }
 .fz-pick .chip { flex-direction: column; gap: 1px; height: auto; min-height: 54px; padding: 6px 4px 5px; line-height: 1.1; }
 .fz-pick .chip[aria-pressed="true"] { padding: 6px 3px 5px; }
 .fz-pick .chip .v-id { font-size: 0.8125rem; }
 .fz-pick .chip .busy-dot { position: absolute; top: 5px; right: 5px; margin: 0; }
 .v-head { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.v-head .vic { opacity: .8; }
+.v-head .vic { opacity: 1; }
 
 /* Fahrzeug wählen (Filter) */
 .v-list .v-opt { min-height: 56px; }

@@ -40,7 +40,19 @@ Die App bekommt einen zweiten Bereich **„Fahrzeuge“**: Belegung der Fahrzeug
 
 **Ignoriert** (vorerst): Anhänger, Bootanhänger – werden im Titel erkannt und übergangen; Einträge nur mit Anhänger erscheinen nicht. „JF“ allein (ohne „Bus“) ist kein Fahrzeug, sondern Teil des Zwecks (Jugendfeuerwehr).
 
-Die Liste liegt im Backend (`FAHRZEUGE`), Änderungen nur per Code-Änderung (selten).
+Die Liste pflegen Admins in der App (Mehr → Verwaltung → Fahrzeuge, Script-Eigenschaft `FAHRZEUGE_LISTE`); je Fahrzeug wird ein Piktogramm-Typ gewählt.
+
+**Taktische Zeichen** (`tz.js`, nach Jonas Köritz, CC BY 4.0; weiß mit roten Linien und Schrift). Das Zeichen richtet sich nach dem gewählten Typ:
+
+| Typ | Zeichen |
+|---|---|
+| HLF, LF, TLF | Pumpe: waagerechte Linie mit Pfeilspitze nach rechts, Kürzel oben links; drei Räder |
+| DLK | Leiter (schräge Linie mit Korb), Kürzel oben links; zwei Räder |
+| RW | Hilfeleistung (Gerät mit Seil), Kürzel oben links; drei Räder |
+| MTW, ELW, KdoW, JF-Bus | Kürzel mittig; zwei Räder |
+| GW-L, GW-P | Kürzel mittig; drei Räder (schwere Fahrzeuge) |
+
+Weicht die Bezeichnung vom Typ ab (z. B. „LF 2“), steht die Bezeichnung im Zeichen. Unbekannter Typ → GW-L.
 
 ## 4. Datenmodell
 

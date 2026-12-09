@@ -28,30 +28,53 @@ const FZ = {
 };
 
 /**
- * Buchbare Fahrzeuge (Reihenfolge = Anzeige) mit den Schreibweisen, die im Titel erkannt werden.
- * Längere/speziellere Muster zuerst – Treffer werden aus dem Titel entfernt.
+ * Buchbare Fahrzeuge: pflegen Admins in der App (Mehr → Verwaltung → Fahrzeuge).
+ * Gespeichert in der Script-Eigenschaft FAHRZEUGE_LISTE als
+ *   [{ id: 'HLF', call: 'Florian … 46-1', pic: 'HLF', alias: ['…'] }]
+ *   id     Kürzel/Bezeichnung – steht in den Buchungen, lässt sich nach dem Anlegen nicht ändern
+ *   call   Funkrufname (optional)
+ *   pic    Piktogramm (FZ_PICS)
+ *   alias  weitere Schreibweisen, an denen Einträge direkt aus Google erkannt werden
+ * Fehlt die Eigenschaft, gilt die bisherige feste Liste (FZ_DEFAULTS).
  */
-const FAHRZEUGE = [
-  { id: 'HLF', re: [/\bHLF\b/gi] },
-  { id: 'LF', re: [/\bLF\b/gi] },
-  { id: 'TLF', re: [/\bTLF\b/gi] },
-  { id: 'DLK', re: [/\bDLK\b/gi, /\bDL\b/gi] },
-  { id: 'RW', re: [/\bRW\b/gi] },
-  { id: 'MTW', re: [/\bMTW\b/gi] },
-  { id: 'ELW', re: [/\bELW\b/gi] },
-  { id: 'KdoW', re: [/\bK(?:DO|D)W\b/gi] },
-  { id: 'GW-P', re: [/\bGW[\s-]?P\b/gi, /\bPritsche\b/gi] },
-  { id: 'GW-L', re: [/\bGW[\s-]?L\b/gi] },
-  { id: 'JF-Bus', re: [/\bJF[\s-]*Bus\b/gi] },
+const FZ_PROP_LIST = 'FAHRZEUGE_LISTE';
+const FZ_PICS = ['LF', 'HLF', 'TLF', 'DLK', 'RW', 'GW-P', 'GW-L', 'MTW', 'ELW', 'KdoW', 'JF-Bus'];
+const FZ_DEFAULTS = [
+  { id: 'HLF', pic: 'HLF' }, { id: 'LF', pic: 'LF' }, { id: 'TLF', pic: 'TLF' },
+  { id: 'DLK', pic: 'DLK', alias: ['DL'] }, { id: 'RW', pic: 'RW' }, { id: 'MTW', pic: 'MTW' },
+  { id: 'ELW', pic: 'ELW' }, { id: 'KdoW', pic: 'KdoW', alias: ['KDW'] },
+  { id: 'GW-P', pic: 'GW-P', alias: ['Pritsche'] }, { id: 'GW-L', pic: 'GW-L' }, { id: 'JF-Bus', pic: 'JF-Bus' },
 ];
+const FZ_MAX_VEHICLES = 40;
 
 /** Vorerst nicht abgebildet: werden erkannt und übergangen. */
 const FZ_IGNORED = [/\b(?:Boots?)?anhänger\b/gi];
 
-/** Erkennungsreihenfolge: JF-Bus vor allem anderen (sonst bliebe „Bus“ im Zweck stehen). */
-const FZ_MATCH_ORDER = ['JF-Bus', 'GW-P', 'GW-L', 'HLF', 'TLF', 'LF', 'DLK', 'RW', 'MTW', 'ELW', 'KdoW'];
+function fzVehicles_() {
+  if (fzVehicles_.list) return fzVehicles_.list;
+  let list = null;
+  try { list = JSON.parse(PropertiesService.getScriptProperties().getProperty(FZ_PROP_LIST) || 'null'); } catch (e) { list = null; }
+  if (!Array.isArray(list) || !list.length) list = FZ_DEFAULTS;
+  fzVehicles_.list = list.map(v => ({ id: v.id, call: v.call || '', pic: FZ_PICS.includes(v.pic) ? v.pic : 'GW-L', alias: v.alias || [] }));
+  return fzVehicles_.list;
+}
 
-const FZ_ACTIONS = ['getVehicles', 'saveBooking', 'decideBooking', 'cancelBooking', 'normalizeTitles'];
+const fzVehicleIds_ = () => fzVehicles_().map(v => v.id);
+
+/** Schreibweise → Suchmuster: ganze Wörter, Groß/klein egal, „-“ und Leerzeichen beliebig. */
+function fzPattern_(text) {
+  const parts = String(text).trim().split(/[\s-]+/).map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return new RegExp(`(^|[^0-9A-Za-zÄÖÜäöüß])${parts.join('[\\s-]*')}(?=$|[^0-9A-Za-zÄÖÜäöüß])`, 'gi');
+}
+
+/** Alle Muster, längste zuerst (Treffer werden aus dem Titel entfernt: „HLF“ vor „LF“). */
+function fzMatchers_() {
+  const out = [];
+  fzVehicles_().forEach(v => [v.id].concat(v.alias).forEach(t => { if (String(t).trim()) out.push({ id: v.id, len: String(t).length, re: fzPattern_(t) }); }));
+  return out.sort((a, b) => b.len - a.len);
+}
+
+const FZ_ACTIONS = ['getVehicles', 'saveBooking', 'decideBooking', 'cancelBooking', 'normalizeTitles', 'saveFleet'];
 
 function handleFahrzeuge_(action, data, user) {
   data = data || {};
@@ -61,6 +84,7 @@ function handleFahrzeuge_(action, data, user) {
     case 'decideBooking': return fzDecideBooking_(data, user);
     case 'cancelBooking': return fzCancelBooking_(data, user);
     case 'normalizeTitles': return fzNormalize_(data, user);
+    case 'saveFleet': return fzSaveFleet_(data, user);
     default: throw new Error(`Unbekannte Aktion: ${action}`);
   }
 }
@@ -76,7 +100,8 @@ function fzGetVehicles_(user, fresh) {
     fzCachePut_(data);
   }
   const out = {
-    vehicles: FAHRZEUGE.map(v => v.id),
+    vehicles: fzVehicleIds_(),
+    fleet: fzVehicles_().map(v => ({ id: v.id, call: v.call, pic: v.pic, alias: v.alias })),
     bookings: data.bookings,
     range: data.range,
     today: dateToIso_(new Date()),
@@ -126,7 +151,7 @@ function fzToBooking_(ev) {
   const t = fzTimes_(ev);
   let info;
   if (priv.fz === '1') {
-    const vehicles = String(priv.vehicles || '').split(',').map(s => s.trim()).filter(id => FAHRZEUGE.some(v => v.id === id));
+    const vehicles = String(priv.vehicles || '').split(',').map(s => s.trim()).filter(id => fzVehicleIds_().includes(id));
     info = { vehicles, purpose: priv.purpose || '', contact: priv.contact || '', state: priv.state || 'confirmed', source: 'app' };
   } else {
     info = fzParseTitle_(ev.summary);
@@ -175,21 +200,18 @@ function fzTimes_(ev) {
 
 /**
  * Titel aus Google → { vehicles, purpose, contact, ignored }.
- * Fahrzeuge werden überall im Titel gesucht (Schreibweisen aus FAHRZEUGE),
+ * Fahrzeuge werden überall im Titel gesucht (Kürzel und Schreibweisen aus fzVehicles_),
  * „ASP …“ (alte Einträge) ist die Person, die reserviert hat, der Rest der Zweck.
  */
 function fzParseTitle_(summary) {
   let text = ' ' + String(summary || '') + ' ';
   const found = {};
-  FZ_MATCH_ORDER.forEach(id => {
-    const def = FAHRZEUGE.find(v => v.id === id);
-    def.re.forEach(re => {
-      text = text.replace(re, () => { found[id] = true; return ' '; });
-    });
+  fzMatchers_().forEach(m => {
+    text = text.replace(m.re, (all, pre) => { found[m.id] = true; return pre + ' '; });
   });
   let trailer = false;
   FZ_IGNORED.forEach(re => { text = text.replace(re, () => { trailer = true; return ' '; }); });
-  const vehicles = FAHRZEUGE.map(v => v.id).filter(id => found[id]);
+  const vehicles = fzVehicleIds_().filter(id => found[id]);
 
   let purpose = text;
   let contact = '';
@@ -264,7 +286,7 @@ function fzValidate_(d) {
     if (!timeRe.test(end)) throw new Error('Bitte eine End-Uhrzeit eingeben.');
     if (endDate === date && end <= start) throw new Error('Das Ende liegt vor dem Beginn.');
   }
-  const ids = FAHRZEUGE.map(v => v.id);
+  const ids = fzVehicleIds_();
   const vehicles = ids.filter(id => (Array.isArray(d.vehicles) ? d.vehicles : []).includes(id));
   if (!vehicles.length) throw new Error('Bitte mindestens ein Fahrzeug wählen.');
   const purpose = String(d.purpose || '').trim().replace(/\s+/g, ' ');
@@ -692,4 +714,47 @@ function fzCacheGet_() {
   } catch (e) {
     return null;
   }
+}
+
+/* =========================
+   FAHRZEUGE VERWALTEN (nur Admin)
+   ========================= */
+
+/**
+ * { vehicles: [{ id, call, pic, alias }] } – komplette Liste in Anzeige-Reihenfolge.
+ * Kürzel bestehender Fahrzeuge bleiben (Buchungen verweisen darauf); entfernt werden darf
+ * nur, was keine kommenden Buchungen mehr hat.
+ */
+function fzSaveFleet_(data, user) {
+  if (user.role !== 'admin') { const e = new Error(MSG_FORBIDDEN); e.isForbidden = true; throw e; }
+  const input = Array.isArray(data.vehicles) ? data.vehicles : [];
+  if (!input.length) throw new Error('Es muss mindestens ein Fahrzeug geben.');
+  if (input.length > FZ_MAX_VEHICLES) throw new Error(`Höchstens ${FZ_MAX_VEHICLES} Fahrzeuge.`);
+  const seen = {};
+  const list = input.map(v => {
+    const id = String(v.id || '').trim().replace(/\s+/g, ' ');
+    if (!/^[0-9A-Za-zÄÖÜäöüß][0-9A-Za-zÄÖÜäöüß \-\/]{0,11}$/.test(id)) throw new Error(`Ungültige Bezeichnung „${id}“ (bis 12 Zeichen, Buchstaben, Ziffern, - und /).`);
+    if (seen[id.toLowerCase()]) throw new Error(`Die Bezeichnung „${id}“ gibt es doppelt.`);
+    seen[id.toLowerCase()] = true;
+    const call = String(v.call || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+    const pic = FZ_PICS.includes(v.pic) ? v.pic : 'GW-L';
+    const alias = (Array.isArray(v.alias) ? v.alias : String(v.alias || '').split(','))
+      .map(a => String(a).trim()).filter(a => a && a.length <= 30 && a.toLowerCase() !== id.toLowerCase()).slice(0, 5);
+    return { id, call, pic, alias };
+  });
+  return withWebLock_(() => {
+    const before = fzVehicleIds_();
+    const removed = before.filter(id => !list.some(v => v.id === id));
+    if (removed.length) {
+      const data0 = fzCacheGet_() || fzRead_();
+      const today = dateToIso_(new Date());
+      const busy = removed.filter(id => data0.bookings.some(b => (b.endDate || b.date) >= today && b.vehicles.includes(id)));
+      if (busy.length) throw new Error(`${busy.join(', ')} ${busy.length === 1 ? 'hat' : 'haben'} noch kommende Buchungen und kann nicht entfernt werden.`);
+    }
+    PropertiesService.getScriptProperties().setProperty(FZ_PROP_LIST, JSON.stringify(list));
+    fzVehicles_.list = null;
+    CacheService.getScriptCache().remove(`${FZ.CACHE_KEY}_n`); // Titel neu erkennen
+    Logger.log(`Fahrzeugliste gespeichert von ${user.name}: ${list.map(v => v.id).join(', ')}`);
+    return Object.assign({ message: 'Fahrzeuge gespeichert.' }, fzGetVehicles_(user, true));
+  });
 }

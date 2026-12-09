@@ -276,7 +276,7 @@ function tableCellHtml(ev, col, isSel, saving) {
       const t = repeatText(ev);
       if (!t) return '<span class="tbl-muted">–</span>';
       const [main, until] = t.split(' bis ');
-      return `<span class="tbl-repeat">${icon('series', 14, 2.5)}${esc(main)}</span>${until ? `<span class="tbl-sub">bis ${esc(until)}</span>` : ''}`;
+      return `<span class="tbl-repeat">${icon('series', 14, 1.5)}${esc(main)}</span>${until ? `<span class="tbl-sub">bis ${esc(until)}</span>` : ''}`;
     }
     case 'category': {
       if (!ev.category) return '<span class="tbl-muted">–</span>';
@@ -287,11 +287,11 @@ function tableCellHtml(ev, col, isSel, saving) {
       let badge;
       if (ev.status === S.VERSCHOBEN) {
         const target = parseGermanDate(ev.verschobenAuf);
-        badge = `<span class="badge warn">${icon('arrowRight', 12, 2.5)}${target ? `auf ${esc(dayMonth(target))}` : 'Verschoben'}</span>`;
+        badge = `<span class="badge warn">${icon('arrowRight', 12, 1.5)}${target ? `auf ${esc(dayMonth(target))}` : 'Verschoben'}</span>`;
       } else {
         badge = statusBadge(ev);
       }
-      if (ev.draft) badge = `<span class="badge draft">${icon('pencil', 12, 2.5)}Entwurf</span>${badge}`;
+      if (ev.draft) badge = `<span class="badge draft">${icon('pencil', 12, 1.5)}Entwurf</span>${badge}`;
       return `<button type="button" class="tbl-status" data-open tabindex="-1" aria-label="${esc(`Details zu ${ev.subject}`)}">${badge}</button>`;
     }
     case 'changed':
@@ -327,7 +327,7 @@ function tableBarHtml() {
     <span class="tbl-bar-count"><b>${n}</b> ausgewählt</span>
     <button type="button" class="btn small" data-bulk="cancel" ${nCancel && !tbl.bulkBusy ? '' : 'disabled'}>${icon('ban', 18)}Absagen (${nCancel})</button>
     <button type="button" class="btn small" data-bulk="reactivate" ${nReact && !tbl.bulkBusy ? '' : 'disabled'}>${icon('refresh', 18)}Wieder aktivieren (${nReact})</button>
-    ${nDraft && can('admin') ? `<button type="button" class="btn small publish" data-bulk="publish" ${dis}>${icon('check', 18, 2.5)}Freigeben (${nDraft})</button>` : ''}
+    ${nDraft && can('admin') ? `<button type="button" class="btn small publish" data-bulk="publish" ${dis}>${icon('check', 18, 1.5)}Freigeben (${nDraft})</button>` : ''}
     <button type="button" class="btn small" data-bulk="category" ${dis}>${icon('tags', 18)}Kategorie setzen…</button>
     ${can('admin') ? `<button type="button" class="btn small danger-outline" data-bulk="delete" ${dis}>Löschen (${n})</button>` : ''}
     ${expCanUse() ? `<button type="button" class="btn small" data-bulk="export" ${dis}>${icon('share', 18)}Exportieren (${n})</button>` : ''}

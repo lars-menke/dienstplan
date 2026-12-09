@@ -455,7 +455,7 @@ function renderHeader() {
   } else if (state.loadError && state.loadedAt) {
     el.innerHTML = `${icon('wifiOff', 14)}${state.loadError.offline ? 'Offline' : 'Nicht aktuell'} · Stand ${timeNow(state.loadedAt)}`;
   } else if (state.loadedAt) {
-    el.innerHTML = `<span class="ok">${icon('check', 14, 2.5)}</span>Im Kalender · Stand ${timeNow(state.loadedAt)}`;
+    el.innerHTML = `<span class="ok">${icon('check', 14, 1.5)}</span>Im Kalender · Stand ${timeNow(state.loadedAt)}`;
   } else {
     el.textContent = '';
   }
@@ -790,7 +790,7 @@ function cardHtml(ev, isToday) {
     </div>${card}</div>`;
 }
 
-function categoryBadge(ev) {
+function categoryPill(ev) {
   if (!ev.category) return '';
   const color = categoryColor(ev.category);
   return `<span class="badge">${color ? `<span class="dot" style="background:${color}"></span>` : ''}${esc(ev.category)}</span>`;
@@ -799,16 +799,16 @@ function categoryBadge(ev) {
 function badgesHtml(ev, withStatus) {
   const b = [];
   if (!withStatus) b.push(markBadge(dpMark(ev)));
-  if (ev.draft) b.push(`<span class="badge draft">${icon('pencil', 12, 2.5)}Entwurf</span>`);
+  if (ev.draft) b.push(`<span class="badge draft">${icon('pencil', 12, 1.5)}Entwurf</span>`);
   if (withStatus) b.push(statusBadge(ev));
   if (ev.status === S.VERSCHOBEN) {
     const target = parseGermanDate(ev.verschobenAuf);
-    b.push(`<span class="badge warn">${icon('arrowRight', 12, 2.5)}${target ? `Verschoben auf ${esc(wdDayMonth(target))}` : 'Verschoben'}</span>`);
+    b.push(`<span class="badge warn">${icon('arrowRight', 12, 1.5)}${target ? `Verschoben auf ${esc(wdDayMonth(target))}` : 'Verschoben'}</span>`);
   }
-  if (ev.status === S.ABGESAGT && !withStatus) b.push(`<span class="badge off">${icon('x', 12, 2.5)}Abgesagt</span>`);
+  if (ev.status === S.ABGESAGT && !withStatus) b.push(`<span class="badge off">${icon('x', 12, 1.5)}Abgesagt</span>`);
   if (ev.status === S.LOESCHEN && !withStatus) b.push(`<span class="badge off">Wird gelöscht</span>`);
-  b.push(categoryBadge(ev));
-  if (ev.recurring) b.push(`<span class="badge">${icon('series', 12, 2.5)}Serie</span>`);
+  b.push(categoryPill(ev));
+  if (ev.recurring) b.push(`<span class="badge">${icon('series', 12, 1.5)}Serie</span>`);
   const from = movedFrom(ev);
   if (from) b.push(`<span class="badge plain">vom ${esc(from)} verschoben</span>`);
   if (!ev.synced && ev.status !== S.LOESCHEN) b.push(`<span class="badge plain">Noch nicht im Kalender</span>`);
@@ -818,7 +818,7 @@ function badgesHtml(ev, withStatus) {
 
 function statusBadge(ev) {
   switch (ev.status) {
-    case S.ABGESAGT: return `<span class="badge off">${icon('x', 12, 2.5)}Abgesagt</span>`;
+    case S.ABGESAGT: return `<span class="badge off">${icon('x', 12, 1.5)}Abgesagt</span>`;
     case S.VERSCHOBEN: return '';
     case S.LOESCHEN: return `<span class="badge off">Wird gelöscht</span>`;
     default: return `<span class="badge ok"><span class="dot"></span>Aktiv</span>`;
@@ -979,7 +979,7 @@ async function loadFz(fresh) {
 
 function applyFz(d) {
   state.fz = {
-    vehicles: d.vehicles || [], bookings: d.bookings || [], unassigned: d.unassigned || null,
+    vehicles: d.vehicles || [], fleet: d.fleet || null, bookings: d.bookings || [], unassigned: d.unassigned || null,
     range: d.range || null, loadedAt: Date.now(),
   };
   state.fzError = null;
@@ -990,6 +990,16 @@ const fzEnd = b => b.endDate || b.date;
 const isAdmin = () => can('admin') && !!ROLE_RANK[state.role];
 const fzMine = b => b.source === 'app' && b.requestedBy === state.user;
 const fzVehicles = b => b.vehicles.join(' + ');
+/** Fahrzeug-Stammdaten (Funkrufname, Piktogramm) – von Admins gepflegt. */
+const fzInfo = id => ((state.fz && state.fz.fleet) || []).find(v => v.id === id) || { id, call: '', pic: id, alias: [] };
+/** Fahrzeug als taktisches Zeichen (tz.js). Typ aus der Fahrzeugverwaltung; weicht die Bezeichnung
+ * vom Typ ab (z. B. „LF 2“), steht die Bezeichnung im Zeichen. withLabel → role="img" mit Klartext. */
+function vSign(id, w, withLabel, pic) {
+  pic = pic || fzInfo(id).pic || (PIC_NAMES[id] ? id : 'GW-L');
+  let s = tacticalSign(pic, w, withLabel ? esc(`${id} – ${PIC_NAMES[pic] || id}`) : undefined);
+  if (id !== pic) s = s.replace(`>${pic}</text>`, `>${esc(id)}</text>`);
+  return s;
+}
 
 function fzTimeText(b) {
   if (b.allDay) return b.endDate && b.endDate !== b.date ? `Ganztägig bis ${wdDayMonth(b.endDate)}` : 'Ganztägig';
@@ -1009,8 +1019,33 @@ function fzOverlaps(b) {
   return fzClashes(r, b.id).filter(c => c.vehicles.some(v => b.vehicles.includes(v)));
 }
 
+/** Fahrzeug-Filter als eigenes Menü (die Auswahlliste des Handys kann keine Piktogramme zeigen). */
+function openFzVehiclePicker() {
+  const fz = state.fz;
+  const today = todayIso();
+  const upcoming = fz.bookings.filter(b => fzEnd(b) >= today);
+  const count = v => upcoming.filter(b => b.vehicles.includes(v)).length;
+  const cur = state.fzFilter && !state.fzFilter.startsWith('@') ? state.fzFilter : '';
+  const row = (v, label, sub, pic) => `<button class="opt v-opt${cur === v ? ' selected' : ''}" type="button" data-pick="${esc(v)}" aria-pressed="${cur === v}">
+      <span class="v-pic">${pic}</span><span class="grow">${esc(label)}<small>${esc(sub)}</small></span>${cur === v ? icon('check', 20, 1.5) : ''}</button>`;
+  openSheet(`<div class="sheet-scroll">
+    ${grip}
+    <div class="sheet-head"><div><h2 id="sheetTitle">Fahrzeug wählen</h2></div>${closeBtn()}</div>
+    <div class="group-box v-list">
+      ${row('', 'Alle Fahrzeuge', `${upcoming.length} ${upcoming.length === 1 ? 'Buchung' : 'Buchungen'}`, '')}
+      ${fz.vehicles.map(v => { const n = count(v); const call = fzInfo(v).call; return row(v, v, `${call ? call + ' · ' : ''}${n ? `${n} ${n === 1 ? 'Buchung' : 'Buchungen'}` : 'frei'}`, vSign(v, 48)); }).join('')}
+    </div>
+  </div>`);
+  bindClose();
+  sheetEl.querySelectorAll('[data-pick]').forEach(b => (b.onclick = () => {
+    state.fzFilter = b.dataset.pick;
+    closeSheet();
+    renderFz();
+  }));
+}
+
 function vchips(b) {
-  return b.vehicles.map(v => `<span class="vchip">${esc(v)}</span>`).join('');
+  return b.vehicles.map(v => vSign(v, 56, true)).join('');
 }
 
 function fzCardHtml(b, isToday) {
@@ -1024,9 +1059,9 @@ function fzCardHtml(b, isToday) {
   const mk = fzMark(b);
   if (mk) { badges.push(markBadge(mk)); cls.push('is-new'); }
   if (b.state === 'requested') badges.push(`<span class="badge draft">Angefragt</span>`);
-  if (b.state === 'rejected') badges.push(`<span class="badge off">${icon('x', 12, 2.5)}Abgelehnt</span>`);
-  if (b.recurring) badges.push(`<span class="badge">${icon('series', 12, 2.5)}Serie</span>`);
-  if (fzOverlaps(b).length) badges.push(`<span class="badge warn">${icon('info', 12, 2.5)}Doppelt belegt</span>`);
+  if (b.state === 'rejected') badges.push(`<span class="badge off">${icon('x', 12, 1.5)}Abgelehnt</span>`);
+  if (b.recurring) badges.push(`<span class="badge">${icon('series', 12, 1.5)}Serie</span>`);
+  if (fzOverlaps(b).length) badges.push(`<span class="badge warn">${icon('info', 12, 1.5)}Doppelt belegt</span>`);
   return `<button class="${cls.join(' ')}" type="button" data-fz="${esc(b.id)}"
       aria-label="${esc(`${fzVehicles(b)}: ${b.purpose || 'ohne Zweck'}, ${longDate(b.date)}, ${fzTimeText(b)}${b.contact ? ', reserviert durch ' + b.contact : ''}`)}">
     <span class="tile" aria-hidden="true"><span class="wd">${esc(wdShort(day))}</span><span class="d">${toDate(day).getDate()}</span><span class="m">${esc(fmt(day, { month: 'short' }).replace('.', ''))}</span></span>
@@ -1071,12 +1106,8 @@ function renderFz() {
     ${showOpen || showMine ? `<button type="button" data-fzf="" aria-pressed="${!state.fzFilter}">Alle</button>` : ''}
     ${showOpen ? `<button type="button" data-fzf="@open" class="open" aria-pressed="${state.fzFilter === '@open'}">Offen · ${pending.length}</button>` : ''}
     ${showMine ? `<button type="button" data-fzf="@mine" aria-pressed="${state.fzFilter === '@mine'}">Meine · ${mine.length}</button>` : ''}
-    <label class="fz-select${f0 && !f0.startsWith('@') ? ' on' : ''}">${icon('truck', 16)}
-      <select id="fzVehicle" aria-label="Fahrzeug wählen">
-        <option value="">Alle Fahrzeuge</option>
-        ${fz.vehicles.map(v => `<option value="${esc(v)}"${state.fzFilter === v ? ' selected' : ''}>${esc(v)}${count(v) ? ` · ${count(v)}` : ' · frei'}</option>`).join('')}
-      </select>${icon('chevronDown', 14, 2.5)}
-    </label>
+    <button type="button" id="fzVehicle" class="fz-select${f0 && !f0.startsWith('@') ? ' on' : ''}" aria-haspopup="dialog"
+      aria-label="Fahrzeug wählen: ${esc(f0 && !f0.startsWith('@') ? f0 : 'alle')}">${f0 && !f0.startsWith('@') ? vSign(f0, 36) : icon('navFahrzeuge', 18)}<span>${esc(f0 && !f0.startsWith('@') ? f0 : 'Alle Fahrzeuge')}</span>${icon('chevronDown', 14, 1.5)}</button>
   </div>`;
 
   if (isAdmin() && pending.length && state.fzFilter !== '@open') {
@@ -1133,7 +1164,7 @@ function renderFz() {
   }
   if (!groups.length) {
     const what = f && !f.startsWith('@') ? `für ${f} ` : '';
-    html += `<div class="empty">${icon('truck', 32)}<p>${q ? 'Keine Treffer.' : f === '@mine' ? 'Du hast keine kommenden Anfragen.' : `Keine kommenden Buchungen ${what}eingetragen.`}</p></div>`;
+    html += `<div class="empty">${icon('navFahrzeuge', 32)}<p>${q ? 'Keine Treffer.' : f === '@mine' ? 'Du hast keine kommenden Anfragen.' : `Keine kommenden Buchungen ${what}eingetragen.`}</p></div>`;
   } else if (fz.range && !q) {
     html += `<p class="small-note center fz-range">Gezeigt bis ${esc(fmt(fz.range.to, { day: '2-digit', month: '2-digit', year: 'numeric' }))} · Quelle: Google Kalender</p>`;
   }
@@ -1149,7 +1180,7 @@ function fzFinish(html) {
     renderFz();
   }));
   const vs = $('#fzVehicle');
-  if (vs) vs.onchange = () => { state.fzFilter = vs.value; renderFz(); };
+  if (vs) vs.onclick = () => openFzVehiclePicker();
   listEl.querySelectorAll('[data-fzm]').forEach(btn => (btn.onclick = () => {
     state.fzMode = btn.dataset.fzm;
     store.set(KEY_FZ_MODE, state.fzMode);
@@ -1200,7 +1231,7 @@ function fzPlanHtml(fz, pick) {
     <div class="fz-plan" role="region" aria-label="Belegungsplan" tabindex="0">
       <table>
         <thead><tr><th scope="col" class="corner"><span class="sr-only">Fahrzeug</span></th>${days.map(d => `<th scope="col"${d === today ? ' class="is-today"' : ''}>${esc(wdShort(d))}<small>${esc(dayMonth(d))}</small></th>`).join('')}</tr></thead>
-        <tbody>${rows.map(v => `<tr><th scope="row">${esc(v)}</th>${days.map(d => `<td${d === today ? ' class="is-today"' : ''}>${cell(v, d)}</td>`).join('')}</tr>`).join('')}</tbody>
+        <tbody>${rows.map(v => `<tr><th scope="row"><span class="v-head">${vSign(v, 44, true)}</span></th>${days.map(d => `<td${d === today ? ' class="is-today"' : ''}>${cell(v, d)}</td>`).join('')}</tr>`).join('')}</tbody>
       </table>
     </div>
     <p class="small-note center fz-range">Gelb = angefragt · Antippen für Details${f && f.startsWith('@') ? ' · nur gefilterte Buchungen' : ''}</p>`;
@@ -1299,11 +1330,11 @@ function openFzDetail(id) {
   const acts = [];
   if (admin && b.state === 'requested') {
     acts.push(`<div class="tiles">
-      <button class="tile-btn ok" type="button" data-fza="confirm">${icon('check', 22, 2.5)}Bestätigen</button>
+      <button class="tile-btn ok" type="button" data-fza="confirm">${icon('check', 22, 1.5)}Bestätigen</button>
       <button class="tile-btn" type="button" data-fza="reject">${icon('ban', 22)}Ablehnen</button></div>`);
   }
   if (editable) acts.push(`<button class="btn${admin && b.state === 'requested' ? '' : ' primary'}" type="button" data-fza="edit">${icon('pencil', 20)}Bearbeiten</button>`);
-  if (!b.vehicles.length && admin && !b.recurring) acts.push(`<button class="btn primary" type="button" data-fza="edit">${icon('truck', 20)}Fahrzeuge zuordnen</button>`);
+  if (!b.vehicles.length && admin && !b.recurring) acts.push(`<button class="btn primary" type="button" data-fza="edit">${icon('navFahrzeuge', 20)}Fahrzeuge zuordnen</button>`);
   let del = '';
   if (admin) del = `<button class="btn danger" type="button" data-fza="delete">${b.recurring ? 'Ganze Serie löschen' : 'Löschen'}</button>`;
   else if (own && b.state !== 'confirmed') del = `<button class="btn danger" type="button" data-fza="delete">${b.state === 'rejected' ? 'Entfernen' : 'Anfrage zurückziehen'}</button>`;
@@ -1319,6 +1350,7 @@ function openFzDetail(id) {
     </div>
     <div class="facts">
       <div class="fact">${icon('calendar', 20)}<div><strong>${esc(relDayPrefix(b.date) + longDate(b.date))}</strong><span class="muted">${esc(fzTimeText(b))}</span></div></div>
+      ${b.vehicles.some(v => fzInfo(v).call) ? `<div class="fact">${icon('navFahrzeuge', 20)}<div class="fz-calls">${b.vehicles.map(v => `<span><strong>${esc(v)}</strong>${fzInfo(v).call ? ` <span class="muted">${esc(fzInfo(v).call)}</span>` : ''}</span>`).join('')}</div></div>` : ''}
       ${b.contact ? `<div class="fact">${icon('user', 20)}<div><strong>${esc(b.contact)}</strong><span class="muted">Reserviert durch</span></div></div>` : ''}
       ${b.location ? `<div class="fact">${icon('pin', 20)}<span>${esc(b.location)}</span></div>` : ''}
       ${b.source === 'google' ? `<div class="fact">${icon('note', 20)}<div><strong>${esc(b.title)}</strong><span class="muted">Eintrag im Google Kalender</span></div></div>` : ''}
@@ -1360,6 +1392,7 @@ async function fzMutate(btn, action, data, opts = {}) {
     state.busy = false;
     closeSheet();
     render();
+    if (state.page) renderPage();
     toast(d.message || 'Gespeichert.');
   } catch (e) {
     state.busy = false;
@@ -1419,7 +1452,7 @@ function openFzForm(b, draft) {
     <div class="sheet-scroll">
       <div class="stack"><span class="label" id="fzVLabel">Fahrzeuge</span>
         <div class="chips fz-pick" role="group" aria-labelledby="fzVLabel">${state.fz.vehicles.map(v =>
-          `<button class="chip" type="button" data-v="${esc(v)}" aria-pressed="${sel.has(v)}">${esc(v)}<span class="busy-dot" aria-hidden="true"></span></button>`).join('')}</div>
+          `<button class="chip" type="button" data-v="${esc(v)}" aria-pressed="${sel.has(v)}"${fzInfo(v).call ? ` title="${esc(fzInfo(v).call)}"` : ''}>${vSign(v, 64, true)}<span class="busy-dot" aria-hidden="true"></span></button>`).join('')}</div>
         <p class="small-note" id="fzFree" aria-live="polite"></p>
       </div>
       <label class="switch-row">Ganztägig
@@ -1912,9 +1945,15 @@ function bindClose() {
 
 function openDetail(ev) {
   const notes = [];
+  // Verschoben: der alte Termin hängt am neuen (nur dort ändern/löschen; Löschen nimmt beide mit)
+  const follow = ev.status === S.VERSCHOBEN && ev.movedTo ? state.events.find(e => e.eventId === ev.movedTo) : null;
+  const origin = ev.movedFrom ? state.events.find(e => e.eventId === ev.movedFrom && e.movedTo === ev.eventId && e.status === S.VERSCHOBEN) : null;
   if (ev.status === S.VERSCHOBEN) {
     notes.push(`<div class="note warn">${icon('arrowRight', 18)}<span>Verschoben${ev.verschobenAuf ? ` auf <b>${esc(ev.verschobenAuf)}</b>` : ''}.${
-      ev.folgetermin ? ' Der neue Termin ist angelegt.' : ''}</span></div>`);
+      follow ? ' Dieser Termin hängt am neuen Termin – Änderungen und Löschen dort.' : ev.folgetermin ? ' Der neue Termin ist angelegt.' : ''}</span></div>`);
+  }
+  if (origin) {
+    notes.push(`<div class="note">${icon('series', 18)}<span>Ersatz für den verschobenen Termin (<b>${esc(wdShort(origin.date))} ${esc(fmt(origin.date, { day: '2-digit', month: '2-digit' }))}</b>). Wird dieser Termin gelöscht, entfällt der ursprüngliche mit.</span></div>`);
   }
   if (ev.status === S.ABGESAGT) notes.push(`<div class="note">${icon('ban', 18)}<span>Abgesagt. Der Termin bleibt im Kalender sichtbar.</span></div>`);
   if (ev.draft) notes.push(`<div class="note draft">${icon('pencil', 18)}<span><b>Entwurf.</b> Die Mannschaft sieht den Termin erst nach „Freigeben“ – weder in der App noch im Google Kalender.</span></div>`);
@@ -1927,6 +1966,11 @@ function openDetail(ev) {
       <div class="note outline">${icon('eye', 18)}<span>Du kannst Termine ansehen. Änderungen macht, wer den Dienstplan pflegt.</span></div>
       <button class="btn" type="button" data-close>Schließen</button>
       ${last ? `<span class="small-note center">${last}</span>` : ''}`;
+  } else if (follow) {
+    actions = `
+      <button class="btn primary" type="button" data-act="follow">${icon('arrowRight', 20)}Zum neuen Termin</button>
+      ${can('admin') ? `<button class="btn" type="button" data-act="undo">${icon('refresh', 20)}Verschieben rückgängig</button>` : ''}
+      ${last ? `<span class="small-note center">${last}</span>` : ''}`;
   } else {
     const main = ev.status === S.AKTIV
       ? `<div class="tiles">
@@ -1937,7 +1981,7 @@ function openDetail(ev) {
       : `<button class="btn primary" type="button" data-act="reactivate">${icon('refresh', 20)}Wieder aktivieren</button>
          <button class="btn" type="button" data-act="edit">${icon('pencil', 20)}Bearbeiten</button>`;
     const del = can('admin') ? `<button class="btn danger" type="button" data-act="delete">Löschen</button>` : '';
-    const pub = ev.draft && can('admin') ? `<button class="btn publish" type="button" data-act="publish">${icon('check', 20, 2.5)}Freigeben – für alle sichtbar</button>` : '';
+    const pub = ev.draft && can('admin') ? `<button class="btn publish" type="button" data-act="publish">${icon('check', 20, 1.5)}Freigeben – für alle sichtbar</button>` : '';
     actions = `${pub}${main}${last || del ? `<div class="foot-row"><span class="small-note">${last}</span>${del}</div>` : ''}`;
   }
 
@@ -1961,6 +2005,14 @@ function openDetail(ev) {
   bindClose();
 
   const handlers = {
+    follow: () => openDetail(follow),
+    undo: () => confirmAct({
+      title: 'Verschieben rückgängig?',
+      text: `Der neue Termin am ${follow ? `${wdShort(follow.date)} ${fmt(follow.date, { day: '2-digit', month: '2-digit' })}` : ''} wird gelöscht, „${ev.subject}“ findet wieder wie geplant statt.`,
+      label: 'Rückgängig machen', cls: 'primary',
+      onYes: btn => setStatus(ev, S.AKTIV, btn, { undoMove: true }),
+      back: () => openDetail(ev),
+    }),
     edit: () => openForm(ev),
     move: () => openMove(ev),
     cancel: () => confirmAct({
@@ -1987,8 +2039,10 @@ function openDetail(ev) {
       back: () => openDetail(ev),
     }),
     delete: () => confirmAct({
-      title: 'Termin löschen?',
-      text: `„${ev.subject}“ wird aus dem Kalender entfernt. Wenn er nur ausfällt, ist „Absagen“ meist besser – dann sehen es alle.`,
+      title: origin ? 'Beide Termine löschen?' : 'Termin löschen?',
+      text: origin
+        ? `„${ev.subject}“ und der ursprüngliche, verschobene Termin vom ${wdShort(origin.date)} ${fmt(origin.date, { day: '2-digit', month: '2-digit' })} werden entfernt. Wenn er nur ausfällt, ist „Absagen“ meist besser.`
+        : `„${ev.subject}“ wird aus dem Kalender entfernt. Wenn er nur ausfällt, ist „Absagen“ meist besser – dann sehen es alle.`,
       label: 'Endgültig löschen', cls: 'primary',
       onYes: btn => setStatus(ev, S.LOESCHEN, btn),
       back: () => openDetail(ev),
@@ -2417,6 +2471,7 @@ function renderMore() {
       <span class="label">Verwaltung</span>
       <div class="group-box">
         <button class="opt" type="button" data-admin="Kategorien">${icon('tags', 20)}<span class="grow">Kategorien</span><span class="count">${state.categoryList.length || ''}</span>${icon('chevronRight', 18)}</button>
+        <button class="opt" type="button" data-admin="Fahrzeuge">${icon('navFahrzeuge', 20)}<span class="grow">Fahrzeuge</span><span class="count">${state.fz && state.fz.vehicles ? state.fz.vehicles.length : ''}</span>${icon('chevronRight', 18)}</button>
         <button class="opt" type="button" data-admin="Zugangscodes">${icon('key', 20)}<span class="grow">Zugangscodes</span><span class="count">${state.codeCount || ''}</span>${icon('chevronRight', 18)}</button>
         <button class="opt" type="button" data-admin="Import">${icon('plus', 20)}<span class="grow">Termine importieren</span>${icon('chevronRight', 18)}</button>
       </div>
@@ -2438,6 +2493,8 @@ function renderMore() {
     <div class="group-box">
       <button class="opt danger-row" type="button" id="xLogout">${icon('logout', 20)}<span class="grow">Abmelden</span></button>
     </div>
+
+    <p class="small-note credits">Taktische Zeichen nach der Sammlung von Jonas Köritz (<a href="https://github.com/jonas-koeritz/Taktische-Zeichen" target="_blank" rel="noopener">github.com/jonas-koeritz/Taktische-Zeichen</a>), Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
 `;
 
   $('#xPdf').onclick = () => openPdfSheet();
@@ -2446,7 +2503,7 @@ function renderMore() {
   pushCheck();
   listEl.querySelectorAll('[data-theme-pref]').forEach(b => (b.onclick = () => setThemePref(b.dataset.themePref)));
   listEl.querySelectorAll('[data-admin]').forEach(b => (b.onclick = () =>
-    openPage({ Kategorien: 'categories', Zugangscodes: 'codes', Import: 'import' }[b.dataset.admin])));
+    openPage({ Kategorien: 'categories', Fahrzeuge: 'fleet', Zugangscodes: 'codes', Import: 'import' }[b.dataset.admin])));
   $('#xLogout').onclick = () => confirmAct({
     title: 'Abmelden?',
     text: 'Auf diesem Gerät musst du danach den Zugangscode neu eingeben – auch in der normalen App.',
@@ -2483,6 +2540,7 @@ function openPage(name) {
   renderPage();
   setTimeout(() => { const h = pageEl.querySelector('h1'); if (h) h.focus(); }, 80);
   if (name === 'codes') { state.codesError = null; loadCodes(); }
+  if (name === 'fleet' && !state.fz) loadFz().then(() => { if (state.page === 'fleet') renderPage(); });
 }
 
 function closePage(fromHistory) {
@@ -2515,6 +2573,7 @@ function pageShell(title, body, fab) {
 function renderPage() {
   if (state.page === 'categories') renderCategoriesPage();
   if (state.page === 'codes') renderCodesPage();
+  if (state.page === 'fleet') renderFleetPage();
   if (state.page === 'import') renderImportPage();
   const back = $('#pageBack');
   if (back) back.onclick = closePage;
@@ -2548,7 +2607,7 @@ function openCategorySheet(cat) {
   const count = cat ? cat.count : 0;
 
   const swatches = () => COLOR_ORDER.map(id => `
-      <button class="swatch-btn" type="button" data-color="${id}" aria-pressed="${id === colorId}" aria-label="${COLOR_NAMES[id]}" style="background:${realColor(id)}">${id === colorId ? icon('check', 22, 3) : ''}</button>`).join('') +
+      <button class="swatch-btn" type="button" data-color="${id}" aria-pressed="${id === colorId}" aria-label="${COLOR_NAMES[id]}" style="background:${realColor(id)}">${id === colorId ? icon('check', 22, 1.75) : ''}</button>`).join('') +
     [6, 8].map(id => `
       <button class="swatch-btn reserved" type="button" disabled aria-label="${COLOR_NAMES[id]} – reserviert für ${id === 6 ? 'Verschoben' : 'Abgesagt'}" style="--c:${realColor(id)}">${icon('ban', 18)}</button>`).join('');
 
@@ -2598,6 +2657,128 @@ function openCategorySheet(cat) {
       label: 'Löschen', cls: 'primary',
       onYes: btn => mutate(btn, 'deleteCategory', { name: cat.name }),
       back: () => openCategorySheet(cat),
+    });
+  }
+}
+
+/* --- Fahrzeuge (Stammdaten) --- */
+
+const PIC_NAMES = {
+  LF: 'Löschfahrzeug', HLF: 'Hilfeleistungs-LF', TLF: 'Tanklöschfahrzeug', DLK: 'Drehleiter', RW: 'Rüstwagen',
+  'GW-P': 'Pritsche', 'GW-L': 'Koffer / Logistik', MTW: 'Mannschaftstransport', ELW: 'Einsatzleitwagen', KdoW: 'Kommandowagen', 'JF-Bus': 'Bus',
+};
+
+const fleetList = () => ((state.fz && state.fz.fleet) || (state.fz ? state.fz.vehicles.map(id => fzInfo(id)) : []))
+  .map(v => ({ id: v.id, call: v.call || '', pic: v.pic || 'GW-L', alias: v.alias || [] }));
+
+function renderFleetPage() {
+  if (!state.fz) {
+    pageEl.innerHTML = pageShell('Fahrzeuge', `<div class="loading" role="status"><span class="spin"></span>Lade Fahrzeuge…</div>`);
+    return;
+  }
+  const list = fleetList();
+  const today = todayIso();
+  const count = id => state.fz.bookings.filter(b => fzEnd(b) >= today && b.vehicles.includes(id)).length;
+  pageEl.innerHTML = pageShell('Fahrzeuge', `
+    <div class="group-box fleet-list">${list.map((v, i) => `
+      <div class="opt fleet-row">
+        <button class="fleet-main" type="button" data-fl-i="${i}">
+          <span class="v-pic">${vSign(v.id, 48, false, v.pic)}</span>
+          <span class="grow"><b>${esc(v.id)}</b><small>${esc([v.call, count(v.id) ? `${count(v.id)} ${count(v.id) === 1 ? 'kommende Buchung' : 'kommende Buchungen'}` : 'frei'].filter(Boolean).join(' · '))}</small></span>
+        </button>
+        <span class="fleet-move">
+          <button class="icon-btn" type="button" data-fl-up="${i}" aria-label="${esc(v.id)} nach oben" ${i === 0 ? 'disabled' : ''}>${icon('chevronUp', 18)}</button>
+          <button class="icon-btn" type="button" data-fl-down="${i}" aria-label="${esc(v.id)} nach unten" ${i === list.length - 1 ? 'disabled' : ''}>${icon('chevronDown', 18)}</button>
+        </span>
+      </div>`).join('')}</div>
+    <button class="btn dashed" type="button" id="flAdd">${icon('plus', 20)}Fahrzeug hinzufügen</button>
+    <div class="note">${icon('info', 18)}<span>Die Reihenfolge gilt für Auswahl, Filter und Belegungsplan. Einträge direkt im Google Kalender werden an der Bezeichnung und den weiteren Schreibweisen im Titel erkannt.</span></div>`);
+  pageEl.querySelectorAll('[data-fl-i]').forEach(b => (b.onclick = () => openFleetSheet(list[+b.dataset.flI])));
+  const move = (i, d) => {
+    const next = list.slice();
+    [next[i], next[i + d]] = [next[i + d], next[i]];
+    saveFleet(next, null);
+  };
+  pageEl.querySelectorAll('[data-fl-up]').forEach(b => (b.onclick = () => move(+b.dataset.flUp, -1)));
+  pageEl.querySelectorAll('[data-fl-down]').forEach(b => (b.onclick = () => move(+b.dataset.flDown, 1)));
+  $('#flAdd').onclick = () => openFleetSheet(null);
+}
+
+/** Liste speichern – aus einem Sheet (btn) oder direkt von der Seite (Reihenfolge). */
+async function saveFleet(list, btn) {
+  if (btn) return fzMutate(btn, 'saveFleet', { vehicles: list });
+  if (state.busy) return;
+  state.busy = true;
+  pageEl.querySelectorAll('button').forEach(b => (b.disabled = true));
+  try {
+    const d = await api('saveFleet', { vehicles: list });
+    applyFz(d);
+    toast('Reihenfolge gespeichert.');
+  } catch (e) {
+    if (e.auth) { state.busy = false; return logout(e.message); }
+    toast(e.message, true);
+  } finally {
+    state.busy = false;
+    if (state.page === 'fleet') renderPage();
+  }
+}
+
+function openFleetSheet(v) {
+  const isNew = !v;
+  let pic = v ? v.pic : 'LF';
+  const list = fleetList();
+  const today = todayIso();
+  const busy = v ? state.fz.bookings.filter(b => fzEnd(b) >= today && b.vehicles.includes(v.id)).length : 0;
+  const pics = () => Object.keys(PIC_NAMES).map(k => `
+      <button class="pic-btn" type="button" data-pic="${k}" aria-pressed="${k === pic}" aria-label="${esc(PIC_NAMES[k])}" title="${esc(PIC_NAMES[k])}">${tacticalSign(k, 64)}</button>`).join('');
+  openSheet(`${sheetBar(isNew ? 'Neues Fahrzeug' : v.id, 'flBack', 'flOk', isNew ? 'Anlegen' : 'Sichern')}
+    <div class="sheet-scroll">
+      <label class="field">Bezeichnung
+        <input id="flId" value="${esc(v ? v.id : '')}" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="z. B. HLF 2" ${isNew ? 'data-autofocus' : 'readonly aria-describedby="flIdHint"'}>
+        ${isNew ? '<span class="small-note">Kurz, so wie es auf dem Fahrzeug bzw. im Plan steht. Lässt sich später nicht mehr ändern.</span>' : '<span class="small-note" id="flIdHint">Die Bezeichnung lässt sich nicht ändern, weil Buchungen darauf verweisen.</span>'}
+      </label>
+      <label class="field">Funkrufname
+        <input id="flCall" value="${esc(v ? v.call : '')}" maxlength="60" autocomplete="off" placeholder="z. B. Florian Musterstadt 1-46-1">
+      </label>
+      <fieldset class="group-set">
+        <legend>Piktogramm · <span id="flPicName">${esc(PIC_NAMES[pic])}</span></legend>
+        <div class="pic-grid" id="flPics">${pics()}</div>
+      </fieldset>
+      <label class="field">Weitere Schreibweisen (optional)
+        <input id="flAlias" value="${esc(v ? v.alias.join(', ') : '')}" maxlength="120" autocomplete="off" placeholder="z. B. DL, Drehleiter">
+        <span class="small-note">Mit Komma getrennt. Daran werden Einträge erkannt, die direkt im Google Kalender angelegt wurden.</span>
+      </label>
+      ${isNew ? '' : `<div class="center-col">
+        <button class="btn danger" type="button" id="flDel" ${busy || list.length < 2 ? 'disabled aria-describedby="flDelHint"' : ''}>Fahrzeug entfernen</button>
+        ${busy ? `<span class="small-note" id="flDelHint">Geht erst, wenn es keine kommenden Buchungen mehr hat (${busy}).</span>` : ''}
+      </div>`}
+    </div>`);
+  $('#flPics').addEventListener('click', e => {
+    const b = e.target.closest('[data-pic]');
+    if (!b) return;
+    pic = b.dataset.pic;
+    $('#flPics').innerHTML = pics();
+    $('#flPicName').textContent = PIC_NAMES[pic];
+    const sel = $('#flPics').querySelector(`[data-pic="${pic}"]`);
+    if (sel) sel.focus();
+  });
+  $('#flBack').onclick = () => closeSheet();
+  $('#flOk').onclick = e => {
+    const id = $('#flId').value.trim().replace(/\s+/g, ' ');
+    if (!id) { $('#flId').focus(); return toast('Bitte eine Bezeichnung eingeben.', true); }
+    if (isNew && list.some(x => x.id.toLowerCase() === id.toLowerCase())) { $('#flId').focus(); return toast(`„${id}“ gibt es schon.`, true); }
+    const item = { id, call: $('#flCall').value.trim(), pic, alias: $('#flAlias').value.split(',').map(a => a.trim()).filter(Boolean) };
+    const next = isNew ? list.concat([item]) : list.map(x => (x.id === v.id ? item : x));
+    saveFleet(next, e.currentTarget);
+  };
+  const del = $('#flDel');
+  if (del && !del.disabled) {
+    del.onclick = () => confirmAct({
+      title: `${v.id} entfernen?`,
+      text: 'Das Fahrzeug verschwindet aus Auswahl, Filter und Belegungsplan. Vergangene Buchungen bleiben im Kalender.',
+      label: 'Entfernen', cls: 'primary',
+      onYes: btn => saveFleet(list.filter(x => x.id !== v.id), btn),
+      back: () => openFleetSheet(v),
     });
   }
 }

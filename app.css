@@ -1467,13 +1467,6 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
 .v-head { display: inline-flex; }
 .fz-select .tz { margin: -4px 0; }
 
-/* Kategorie-Plakette */
-.cat-badge { display: inline-grid; place-items: center; flex: none; border-radius: 50%; }
-.cat-badge .ic { display: block; }
-.card-title .cat-badge, #sheetTitle .cat-badge { vertical-align: -3px; margin-right: 7px; }
-.card-title .dot, #sheetTitle .dot { display: inline-block; vertical-align: 2px; margin-right: 7px; }
-.tbl-cat .cat-badge { margin-right: 2px; }
-
 /* Aktiver Zustand: Füllung hinter dem Strich, Reiter mit weicher Pille */
 .ic-fill { display: none; }
 [aria-current="page"] .ic-fill, [aria-pressed="true"] .ic-fill { display: inline; }

@@ -62,9 +62,6 @@ const ICON_PATHS = {
   viewListe: '<rect x="3" y="3.5" width="18" height="7.5" rx="2"/><rect x="5" y="5.25" width="4" height="4" rx="1"/><path d="M11 6.2h7"/><path d="M11 8.5h4.5"/><rect x="3" y="13" width="18" height="7.5" rx="2"/><rect x="5" y="14.75" width="4" height="4" rx="1"/><path d="M11 15.7h7"/><path d="M11 18h4.5"/>', // Liste (Ansicht)
   viewWoche: '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18"/><path d="M8 3v3"/><path d="M16 3v3"/><path d="M9 9.5V21"/><path d="M15 9.5V21"/><rect x="10.6" y="12" width="2.8" height="4" rx=".7" fill="currentColor" stroke="none"/><rect x="16.6" y="14.5" width="2.8" height="3.5" rx=".7" fill="currentColor" stroke="none"/>', // Woche (Ansicht)
   viewTabelle: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 8.5h18"/><path d="M3 12.3h18"/><path d="M3 16.1h18"/><path d="M8.5 4v16"/><path d="M14.5 8.5V20"/><path d="M10.5 6.25h2"/><path d="M16.5 6.25h2"/>', // Tabelle (Ansicht)
-  katUebung: '<path d="M4 15.5a8 7.5 0 0 1 16 0"/><path d="M2.5 15.5h17.5l1.5 2.5"/><path d="M6 12.3h12"/><path d="M5.5 15.5v2.2a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.2"/>', // Kategorie Übung
-  katBesprechung: '<path d="M3 5.5A1.5 1.5 0 0 1 4.5 4h9A1.5 1.5 0 0 1 15 5.5v5a1.5 1.5 0 0 1-1.5 1.5H8l-3 2.5V12h-.5A1.5 1.5 0 0 1 3 10.5z"/><circle cx="6.3" cy="8" r=".8" fill="currentColor" stroke="none"/><circle cx="9" cy="8" r=".8" fill="currentColor" stroke="none"/><circle cx="11.7" cy="8" r=".8" fill="currentColor" stroke="none"/><path d="M17.5 9h2A1.5 1.5 0 0 1 21 10.5v5a1.5 1.5 0 0 1-1.5 1.5H19v2.5L16 17h-5.5A1.5 1.5 0 0 1 9 15.5V14.5"/><path d="M12.5 14.5h5"/>', // Kategorie Besprechung
-  katTradition: '<path d="M5 21.5V4.5"/><circle cx="5" cy="3" r="1.2"/><path d="M3 21.5h4"/><path d="M5 5.5c2.5-1.2 4.5 1.2 7 0s4.5-1.2 7 0v7c-2.5-1.2-4.5 1.2-7 0s-4.5-1.2-7 0"/><circle cx="12" cy="9" r="1.8"/>', // Kategorie Tradition
 };
 
 /** Füllung für den aktiven Zustand (leichte Fläche hinter dem Strich). */
@@ -100,6 +97,4 @@ function hydrateIcons(root = document) {
 
 /** Piktogramm-Typ → Strich-Icon (Reserve; in der App stehen Fahrzeuge als taktische Zeichen, tz.js). */
 const VEHICLE_ICON = { 'HLF': 'fzHLF', 'LF': 'fzLF', 'TLF': 'fzTLF', 'DLK': 'fzDLK', 'RW': 'fzRW', 'MTW': 'fzMTW', 'ELW': 'fzELW', 'KdoW': 'fzKdoW', 'GW-P': 'fzGWP', 'GW-L': 'fzGWL', 'JF-Bus': 'fzJFBus' };
-/** Kategorie → Icon-Name. Vom Admin neu angelegte Kategorien haben kein Piktogramm. */
-const CATEGORY_ICON = { 'Übung': 'katUebung', 'Besprechung': 'katBesprechung', 'Tradition': 'katTradition' };
 

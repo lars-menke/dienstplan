@@ -777,7 +777,7 @@ function cardHtml(ev, isToday) {
       aria-label="${esc(`${ev.subject}, ${longDate(ev.date)}, ${timeText(ev)}${statusWord}`)}">
     <span class="tile" aria-hidden="true"><span class="wd">${esc(wdShort(ev.date))}</span><span class="d">${toDate(ev.date).getDate()}</span><span class="m">${esc(fmt(ev.date, { month: 'short' }).replace('.', ''))}</span></span>
     <span class="card-body" aria-hidden="true">
-      <span class="card-title">${categoryBadge(ev.category, 20)}${esc(ev.subject)}</span>
+      <span class="card-title">${esc(ev.subject)}</span>
       <span class="card-meta">${meta}</span>
       ${saving ? `<span class="badges"><span class="badge off saving"><span class="spin"></span>${esc(saving)}</span></span>` : badgesHtml(ev, false)}
     </span>
@@ -794,17 +794,6 @@ function categoryPill(ev) {
   if (!ev.category) return '';
   const color = categoryColor(ev.category);
   return `<span class="badge">${color ? `<span class="dot" style="background:${color}"></span>` : ''}${esc(ev.category)}</span>`;
-}
-
-/** Kategorie-Plakette: Kreis in der Kalenderfarbe mit Piktogramm (66 %), weiß – bei Banane dunkel.
- * Kategorien ohne eigenes Piktogramm (vom Admin neu angelegt): nur der farbige Punkt. */
-function categoryBadge(name, size = 20) {
-  if (!name) return '';
-  const color = categoryColor(name);
-  const key = Object.keys(CATEGORY_ICON).find(k => k.toLowerCase() === String(name).trim().toLowerCase());
-  if (!key) return color ? `<span class="dot" style="background:${color}"></span>` : '';
-  const ink = (color || '').toLowerCase() === '#f6bf26' ? '#1b1b1b' : '#fff';
-  return `<span class="cat-badge" style="width:${size}px;height:${size}px;background:${color || 'var(--muted)'};color:${ink}" aria-hidden="true">${icon(CATEGORY_ICON[key], Math.round(size * 0.66), size < 32 ? 2 : 1.5)}</span>`;
 }
 
 function badgesHtml(ev, withStatus) {
@@ -2001,7 +1990,7 @@ function openDetail(ev) {
     <div class="sheet-head">
       <div>
         ${badgesHtml(ev, true)}
-        <h2 id="sheetTitle">${categoryBadge(ev.category, 20)}${esc(ev.subject)}</h2>
+        <h2 id="sheetTitle">${esc(ev.subject)}</h2>
       </div>
       ${closeBtn()}
     </div>
@@ -2246,7 +2235,7 @@ function openForm(ev, opts) {
     const chip = (name, label) => {
       const color = name ? categoryColor(name) : null;
       const on = (category || '').toLowerCase() === (name || '').toLowerCase();
-      return `<button class="chip" type="button" data-cat="${esc(name)}" aria-pressed="${on}">${name ? categoryBadge(name, 24) : ''}${esc(label)}</button>`;
+      return `<button class="chip" type="button" data-cat="${esc(name)}" aria-pressed="${on}">${color ? `<span class="dot" style="background:${color}"></span>` : ''}${esc(label)}</button>`;
     };
     return `<div class="stack"><span class="label" id="catLabel">Kategorie</span>
       <div class="chips" role="group" aria-labelledby="catLabel">${opts.map(n => chip(n, n)).join('')}${chip('', 'Keine')}</div></div>`;

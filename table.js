@@ -281,7 +281,7 @@ function tableCellHtml(ev, col, isSel, saving) {
     case 'category': {
       if (!ev.category) return '<span class="tbl-muted">–</span>';
       const color = categoryColor(ev.category);
-      return `<span class="tbl-cat">${categoryBadge(ev.category, 18)}${esc(ev.category)}</span>`;
+      return `<span class="tbl-cat">${color ? `<span class="dot" style="background:${color}"></span>` : ''}${esc(ev.category)}</span>`;
     }
     case 'status': {
       let badge;

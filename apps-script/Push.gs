@@ -15,8 +15,8 @@
  * nur in den Script-Eigenschaften (PUSH_VAPID) – nie im Code oder im Repo.
  *
  * Zeitsteuerung (legt das Script selbst an, sobald sich ein Gerät anmeldet):
- *   pushTick   alle 10 Minuten – Änderungen direkt in Google, Erinnerungen
- *   pushFlush  einmalig wenige Sekunden nach einer Änderung in der App
+ *   pushTick   alle 5 Minuten – Änderungen direkt in Google, Erinnerungen
+ *   pushFlush  nur noch Ersatz, falls das sofortige Senden am Ende einer Anfrage nicht klappt
  ******************************************************/
 
 const PUSH = {
@@ -34,6 +34,7 @@ const PUSH = {
   INBOX_KEEP_MS: 3 * 24 * 60 * 60 * 1000,
   MAX_SUBS: 300,
   JWT_HOURS: 12,
+  TICK_MINUTES: 5,           // Änderungen direkt in Google spätestens nach so vielen Minuten
   // Nur echte Push-Dienste anstupsen – keine beliebigen Adressen
   HOSTS: [/^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/, /(^|\.)push\.apple\.com$/,
     /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/],
@@ -60,6 +61,7 @@ function handlePush_(action, data, user) {
 /** Öffentlicher Schlüssel für die Anmeldung + Einstellungen dieses Geräts (falls angemeldet). */
 function pushKey_(data, user) {
   const key = pushVapid_().pub;
+  try { pushEnsureTick_(); } catch (e) { /* egal */ }
   let prefs = null;
   if (data && data.endpoint) {
     const sub = pushLoadSubs_().find(s => s.endpoint === String(data.endpoint));
@@ -217,7 +219,24 @@ function pushEnqueue_(item) {
   } finally {
     lock.releaseLock();
   }
-  pushSoon_();
+  pushEnqueue_.pending = true; // am Ende der Anfrage sofort senden (pushAfterRequest_)
+}
+
+/**
+ * Läuft in doPost NACH der Aktion (außerhalb der Schreibsperre): sendet sofort.
+ * Zeitauslöser mit „in 5 Sekunden“ starten bei Google oft erst nach Minuten –
+ * daher nur noch als Ersatz, wenn das sofortige Senden nicht klappt.
+ */
+function pushAfterRequest_() {
+  if (!pushEnqueue_.pending) return;
+  pushEnqueue_.pending = false;
+  let ok = false;
+  try {
+    ok = pushRun_({ reminders: false, cached: true, wait: 5000 });
+  } catch (e) {
+    Logger.log('Push sofort senden fehlgeschlagen: ' + errMsg_(e));
+  }
+  if (!ok) pushSoon_();
 }
 
 function pushTakeQueue_() {
@@ -265,7 +284,11 @@ function pushTick() {
 
 function pushEnsureTick_() {
   const has = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'pushTick');
-  if (!has) ScriptApp.newTrigger('pushTick').timeBased().everyMinutes(10).create();
+  const props = PropertiesService.getScriptProperties();
+  if (has && props.getProperty('PUSH_TICK_MIN') === String(PUSH.TICK_MINUTES)) return;
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'pushTick').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('pushTick').timeBased().everyMinutes(PUSH.TICK_MINUTES).create();
+  props.setProperty('PUSH_TICK_MIN', String(PUSH.TICK_MINUTES));
 }
 
 /**
@@ -288,11 +311,11 @@ function disablePush() {
 
 function pushRun_(opts) {
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(60000)) return;
+  if (!lock.tryLock(opts.wait || 60000)) return false;
   try {
     const queue = pushTakeQueue_();
     let subs = pushLoadSubs_();
-    if (!subs.length) return;
+    if (!subs.length) return true;
     subs = pushDropRevoked_(subs);
     const out = new Map();
     const add = (sub, msg) => {
@@ -316,7 +339,7 @@ function pushRun_(opts) {
     const diffQueued = queue.filter(q => q.diff);
     if (opts.diff || diffQueued.length) {
       const actors = new Set(diffQueued.map(q => q.actor).filter(Boolean));
-      const changes = pushDiff_();
+      const changes = pushDiff_(opts.cached);
       if (changes.length) {
         const msg = pushChangeMessage_(changes);
         subs.forEach(s => {
@@ -332,8 +355,10 @@ function pushRun_(opts) {
 
     if (out.size) pushDeliver_(out, subs);
     pushSaveSubs_(subs.filter(s => !s.gone));
+    return true;
   } catch (e) {
     Logger.log('FEHLER Push: ' + errMsg_(e));
+    return false;
   } finally {
     lock.releaseLock();
   }
@@ -364,8 +389,9 @@ function pushInfo_(e) {
 }
 
 /** Vergleicht den Dienstplan mit dem zuletzt gemerkten Stand und merkt sich den neuen. */
-function pushDiff_() {
-  const data = v3GetAppData_('', true);
+function pushDiff_(cached) {
+  // nach einer Änderung in der App ist der Zwischenspeicher schon aktuell; sonst bei Google nachfragen
+  const data = v3GetAppData_('', !cached);
   const cur = {};
   (data.events || []).forEach(e => { if (!e.draft && e.eventId) cur[e.eventId] = pushInfo_(e); });
   const prev = pushLoadState_();
@@ -498,7 +524,7 @@ function pushDeliver_(out, subs) {
     headers: {
       Authorization: `vapid t=${pushJwt_(sub.endpoint, vapid)}, k=${vapid.pub}`,
       TTL: '86400',
-      Urgency: 'normal',
+      Urgency: 'high', // sonst stellt Apple/Google bei Energiesparen verzögert zu
     },
     // kein payload: ein leerer Text bricht UrlFetchApp ab („Attribute provided with no value“)
     muteHttpExceptions: true,

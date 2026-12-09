@@ -2431,12 +2431,19 @@ function renderMore() {
       <p class="small-note">Auto folgt dem Gerät: Hell oder Dunkel.</p>
     </div>
 
+    ${pushSectionHtml()}
+
+    ${installRowHtml()}
+
     <div class="group-box">
       <button class="opt danger-row" type="button" id="xLogout">${icon('logout', 20)}<span class="grow">Abmelden</span></button>
     </div>
 `;
 
   $('#xPdf').onclick = () => openPdfSheet();
+  bindPushSection();
+  bindInstallRow();
+  pushCheck();
   listEl.querySelectorAll('[data-theme-pref]').forEach(b => (b.onclick = () => setThemePref(b.dataset.themePref)));
   listEl.querySelectorAll('[data-admin]').forEach(b => (b.onclick = () =>
     openPage({ Kategorien: 'categories', Zugangscodes: 'codes', Import: 'import' }[b.dataset.admin])));
@@ -2906,6 +2913,7 @@ function showApp() {
 }
 
 function logout(message) {
+  pushForget(); // vor dem Löschen des Codes: Gerät bei der Schnittstelle abmelden
   store.del(KEY_CODE);
   store.del(KEY_DATA);
   store.del(KEY_SEEN);
@@ -2930,6 +2938,7 @@ $('#loginForm').addEventListener('submit', async e => {
     showApp();
     render();
     $('#btnMore').focus();
+    maybeOnboard(); // Installations-Assistent bzw. Frage nach Mitteilungen
   } catch (err) {
     store.del(KEY_CODE);
     $('#loginErr').textContent = err.message;

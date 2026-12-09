@@ -97,6 +97,8 @@ function handleActionV3_(action, data, user) {
   // Entwürfe anlegen und freigeben: nur Admin
   if ((action === 'saveEvent' || action === 'saveEvents') && data && data.draft) requireRole_(user, 'admin');
   const out = v3HandleAction_(action, data, user);
+  // Push-Mitteilungen: Änderung vormerken, wird wenige Sekunden später gemeldet (Push.gs)
+  if (action !== 'getData' && action !== 'syncAll') pushMarkChanged_(user);
   // Lesen-Rolle sieht keine Entwürfe
   if (out && out.events && user.role !== 'admin' && user.role !== 'write') out.events = out.events.filter(e => !e.draft);
   return out;

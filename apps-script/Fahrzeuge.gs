@@ -461,6 +461,7 @@ function fzSaveBooking_(data, user) {
       const saved = existing
         ? v3Cal_(() => Calendar.Events.update(body, calId, existing.id, { sendUpdates: 'none' }))
         : v3Cal_(() => Calendar.Events.insert(body, calId, { sendUpdates: 'none' }));
+      if (meta.state === 'requested') pushVehicleRequest_(user, f, !!existing);
       return fzAfterWrite_(user, [saved], [], fzSavedMessage_(meta.state, !!existing));
     }
     const before = existing ? JSON.parse(JSON.stringify(existing)) : null;
@@ -473,6 +474,7 @@ function fzSaveBooking_(data, user) {
       else v3Cal_(() => Calendar.Events.remove(calId, saved.id, { sendUpdates: 'none' }));
       throw fzConflictError_(conflicts);
     }
+    if (meta.state === 'requested') pushVehicleRequest_(user, f, !!existing);
     return fzAfterWrite_(user, [], [], fzSavedMessage_(meta.state, !!existing), true);
   });
 }
@@ -499,6 +501,7 @@ function fzDecideBooking_(data, user) {
       if (conflicts.length) throw fzConflictError_(conflicts);
     }
     const saved = v3Cal_(() => Calendar.Events.update(fzBody_(cur.f, meta, ev), calId, ev.id, { sendUpdates: 'none' }));
+    pushVehicleDecision_(meta, cur.f, decision);
     const msg = decision === 'confirm' ? 'Buchung bestätigt.' : 'Anfrage abgelehnt.';
     return fzAfterWrite_(user, ev.recurrence ? [] : [saved], [], msg, !!ev.recurrence);
   });

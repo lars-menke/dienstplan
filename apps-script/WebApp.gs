@@ -21,7 +21,7 @@
 const WEBAPP = {
   // Stand der Schnittstelle – erscheint beim Aufruf der /exec-Adresse im Browser.
   // So lässt sich prüfen, ob die neue Version wirklich bereitgestellt ist.
-  VERSION: '7.5 (Neu-Markierungen)',
+  VERSION: '7.6 (Push-Mitteilungen)',
 
   // Adresse der App auf GitHub Pages (für die Anmelde-Links)
   APP_URL: 'https://lars-menke.github.io/dienstplan/',
@@ -57,6 +57,16 @@ function doPost(e) {
     return json_({ ok: false, error: 'Ungültige Anfrage.' });
   }
 
+  // Service-Worker holt den Text einer Push-Mitteilung ab (ohne Code, per Push-Adresse; Push.gs)
+  if (req && req.action === 'pushInbox') {
+    try {
+      return json_(pushInbox_(req.data || {}));
+    } catch (err) {
+      Logger.log(`FEHLER pushInbox: ${errMsg_(err)}`);
+      return json_({ ok: false, messages: [] });
+    }
+  }
+
   let user = null;
   try {
     user = authenticate_(req.code);
@@ -84,6 +94,8 @@ function handleAction_(action, data, user) {
   if (V3_ACTIONS.includes(action)) return handleActionV3_(action, data, user);
   // Fahrzeugbuchung (Fahrzeuge.gs)
   if (FZ_ACTIONS.includes(action)) return handleFahrzeuge_(action, data, user);
+  // Push-Mitteilungen (Push.gs)
+  if (PUSH_ACTIONS.includes(action)) return handlePush_(action, data, user);
   switch (action) {
     // Verwaltung (V2, Kapitel 5.2) – nur Admin
     case 'listCodes': return listCodes_(user);
@@ -119,6 +131,11 @@ function requiredRole_(action, data) {
     case 'getVehicles':
     case 'saveBooking':   // dazu Berechtigung „Fahrzeuge buchen“ (Fahrzeuge.gs)
     case 'cancelBooking':
+    case 'pushKey':
+    case 'pushSubscribe':
+    case 'pushUnsubscribe':
+    case 'pushPrefs':
+    case 'pushTest':
       return 'read';
     case 'decideBooking':
     case 'normalizeTitles':

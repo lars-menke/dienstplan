@@ -627,6 +627,14 @@ function pushWhen_(i, withPlace) {
  * Signatur wird deterministisch nach RFC 6979 gebildet (HMAC-SHA-256).
  */
 
+// BigInt-Konstanten (der Apps-Script-Parser kennt keine Literale wie 0n)
+const BN0 = BigInt(0);
+const BN1 = BigInt(1);
+const BN2 = BigInt(2);
+const BN3 = BigInt(3);
+const BN4 = BigInt(4);
+const BN8 = BigInt(8);
+
 const P256 = (() => {
   const p = BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff');
   return {
@@ -640,13 +648,13 @@ const P256 = (() => {
 
 function ecMod_(a, m) {
   const r = a % m;
-  return r < 0n ? r + m : r;
+  return r < BN0 ? r + m : r;
 }
 
 function ecInv_(a, m) {
   let [r0, r1] = [ecMod_(a, m), m];
-  let [s0, s1] = [1n, 0n];
-  while (r1 !== 0n) {
+  let [s0, s1] = [BN1, BN0];
+  while (r1 !== BN0) {
     const q = r0 / r1;
     [r0, r1] = [r1, r0 - q * r1];
     [s0, s1] = [s1, s0 - q * s1];
@@ -658,21 +666,21 @@ function ecInv_(a, m) {
 function ecDouble_(P) {
   const p = P256.p;
   const [X, Y, Z] = P;
-  if (Z === 0n || Y === 0n) return [0n, 1n, 0n];
+  if (Z === BN0 || Y === BN0) return [BN0, BN1, BN0];
   const YY = ecMod_(Y * Y, p);
-  const S = ecMod_(4n * X * YY, p);
+  const S = ecMod_(BN4 * X * YY, p);
   const ZZ = ecMod_(Z * Z, p);
-  const M = ecMod_(3n * (X - ZZ) * (X + ZZ), p);
-  const X3 = ecMod_(M * M - 2n * S, p);
-  const Y3 = ecMod_(M * (S - X3) - 8n * YY * YY, p);
-  const Z3 = ecMod_(2n * Y * Z, p);
+  const M = ecMod_(BN3 * (X - ZZ) * (X + ZZ), p);
+  const X3 = ecMod_(M * M - BN2 * S, p);
+  const Y3 = ecMod_(M * (S - X3) - BN8 * YY * YY, p);
+  const Z3 = ecMod_(BN2 * Y * Z, p);
   return [X3, Y3, Z3];
 }
 
 function ecAdd_(P, Q) {
   const p = P256.p;
-  if (P[2] === 0n) return Q;
-  if (Q[2] === 0n) return P;
+  if (P[2] === BN0) return Q;
+  if (Q[2] === BN0) return P;
   const Z1Z1 = ecMod_(P[2] * P[2], p);
   const Z2Z2 = ecMod_(Q[2] * Q[2], p);
   const U1 = ecMod_(P[0] * Z2Z2, p);
@@ -681,11 +689,11 @@ function ecAdd_(P, Q) {
   const S2 = ecMod_(Q[1] * P[2] * Z1Z1, p);
   const H = ecMod_(U2 - U1, p);
   const R = ecMod_(S2 - S1, p);
-  if (H === 0n) return R === 0n ? ecDouble_(P) : [0n, 1n, 0n];
+  if (H === BN0) return R === BN0 ? ecDouble_(P) : [BN0, BN1, BN0];
   const HH = ecMod_(H * H, p);
   const HHH = ecMod_(H * HH, p);
   const V = ecMod_(U1 * HH, p);
-  const X3 = ecMod_(R * R - HHH - 2n * V, p);
+  const X3 = ecMod_(R * R - HHH - BN2 * V, p);
   const Y3 = ecMod_(R * (V - X3) - S1 * HHH, p);
   const Z3 = ecMod_(H * P[2] * Q[2], p);
   return [X3, Y3, Z3];
@@ -693,13 +701,13 @@ function ecAdd_(P, Q) {
 
 /** k·P, Ergebnis affin [x, y]. */
 function ecMul_(k, P) {
-  let R = [0n, 1n, 0n];
-  const A = [P[0], P[1], 1n];
+  let R = [BN0, BN1, BN0];
+  const A = [P[0], P[1], BN1];
   for (let i = k.toString(2), j = 0; j < i.length; j++) {
     R = ecDouble_(R);
     if (i[j] === '1') R = ecAdd_(R, A);
   }
-  if (R[2] === 0n) throw new Error('Punkt im Unendlichen');
+  if (R[2] === BN0) throw new Error('Punkt im Unendlichen');
   const zi = ecInv_(R[2], P256.p);
   const zi2 = ecMod_(zi * zi, P256.p);
   return [ecMod_(R[0] * zi2, P256.p), ecMod_(R[1] * zi2 * zi, P256.p)];
@@ -755,10 +763,10 @@ function ecSign_(hash, d) {
   for (;;) {
     V = pushHmac_(K, V);
     const k = bytesToBig_(V);
-    if (k >= 1n && k < n) {
+    if (k >= BN1 && k < n) {
       const r = ecMod_(ecMul_(k, P256.G)[0], n);
       const s = ecMod_(ecInv_(k, n) * (z + r * d), n);
-      if (r !== 0n && s !== 0n) return bigToBytes_(r, 32).concat(bigToBytes_(s, 32));
+      if (r !== BN0 && s !== BN0) return bigToBytes_(r, 32).concat(bigToBytes_(s, 32));
     }
     K = pushHmac_(K, V.concat([0]));
     V = pushHmac_(K, V);
@@ -784,7 +792,7 @@ function pushVapid_() {
     // Zufall: mehrere UUIDs (java SecureRandom) durch SHA-256
     let seed = '';
     for (let i = 0; i < 8; i++) seed += Utilities.getUuid();
-    const d = ecMod_(bytesToBig_(pushSha256_(seed + Date.now())), P256.n - 1n) + 1n;
+    const d = ecMod_(bytesToBig_(pushSha256_(seed + Date.now())), P256.n - BN1) + BN1;
     const Q = ecMul_(d, P256.G);
     const pub = b64url_([4].concat(bigToBytes_(Q[0], 32), bigToBytes_(Q[1], 32)));
     props.setProperty(PUSH.PROP_VAPID, JSON.stringify({ d: d.toString(16), pub, created: new Date().toISOString() }));

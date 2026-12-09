@@ -1338,3 +1338,77 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
 /* Zähler an den Reitern: Systemrot wie bei iOS – in allen Designs gleich */
 .tab-badge { background: #ff3b30; color: #fff; }
 .card:has(.new-dot) .card-body { padding-right: 14px; }
+
+/* ==========================================================================
+   Design-Review Schritt 4: Feinschliff
+   ========================================================================== */
+/* Formular-Sheets: Kopfzeile mit „Abbrechen“ links und Hauptaktion rechts (iOS sheets) */
+.sheet-bar {
+  position: relative; flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center; gap: 4px; padding: 14px 8px 6px; border-bottom: 1px solid var(--line);
+}
+.sheet-bar .grip { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); }
+.sheet .sheet-bar h2 { font-size: 1.0625rem; font-weight: 600; text-align: center; max-width: 52vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-btn {
+  justify-self: start; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent;
+  color: var(--accent-text); font-size: 1.0625rem; font-weight: 400; display: inline-flex; align-items: center; gap: 6px;
+}
+.bar-btn.strong { justify-self: end; font-weight: 700; }
+.bar-btn:active { background: var(--chip); }
+.bar-btn:disabled { opacity: .45; }
+.sheet-bar + .sheet-scroll { padding-top: 16px; }
+
+/* Details: Hauptaktionen fest am unteren Rand, Inhalt darüber scrollt */
+.sheet-foot.actions { gap: 10px; }
+.sheet-foot .foot-row { padding-top: 0; }
+/* Halbe Höhe beim Öffnen; ganz offen nach Hochziehen oder Scrollen */
+.sheet { transition: transform .45s cubic-bezier(.32, .72, 0, 1), max-height .4s cubic-bezier(.32, .72, 0, 1); }
+.sheet.medium { max-height: 70vh; max-height: 70dvh; }
+.sheet.medium .sheet-scroll { -webkit-mask-image: linear-gradient(#000 calc(100% - 48px), transparent); mask-image: linear-gradient(#000 calc(100% - 48px), transparent); }
+
+/* Federnde Übergänge (iOS-Kurve) – beim Schließen etwas schneller */
+.sheet:not(.open) { transition-duration: .28s; transition-timing-function: cubic-bezier(.4, 0, 1, 1); }
+.backdrop { transition: opacity .3s ease; }
+.tabbar button, .seg button, .today-btn, .title-actions .icon-btn, .chip, .btn, .tile-btn {
+  transition: transform .18s cubic-bezier(.32, .72, 0, 1), background-color .2s, color .2s, border-color .2s;
+}
+.tabbar button:active, .btn:active, .tile-btn:active, .chip:active { transform: scale(.96); }
+/* Bereichs- und Ansichtswechsel: Inhalt blendet kurz ein */
+@keyframes dp-in { from { opacity: 0; } to { opacity: 1; } }
+.list.view-in { animation: dp-in .28s cubic-bezier(.32, .72, 0, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .sheet, .sheet:not(.open), .backdrop, .tabbar button, .seg button, .btn, .tile-btn, .chip { transition: none; }
+  .list.view-in { animation: none; }
+  .tabbar button:active, .btn:active, .tile-btn:active, .chip:active { transform: none; }
+}
+.sheet-scroll { flex: 1 1 auto; min-height: 0; }
+.sheet-foot, .sheet-bar { flex: none; }
+
+/* Echtes Milchglas: Inhalt läuft sichtbar unter Tab- und Kopfleiste durch (kein deckender Verlauf mehr) */
+.fade { display: none; }
+.tabbar {
+  background-color: color-mix(in srgb, var(--surface) 42%, transparent);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 60%);
+  -webkit-backdrop-filter: blur(22px) saturate(1.9); backdrop-filter: blur(22px) saturate(1.9);
+  border: 1px solid rgba(255, 255, 255, .55);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, .16), inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 -1px 0 rgba(0, 0, 0, .04);
+}
+.tabbar button[aria-current="page"] { background: color-mix(in srgb, var(--surface) 55%, transparent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5); }
+:root[data-theme="dark"] .tabbar {
+  background-color: color-mix(in srgb, var(--surface) 48%, transparent);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, 0) 60%);
+  border-color: rgba(255, 255, 255, .14);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .14);
+}
+:root[data-theme="dark"] .tabbar button[aria-current="page"] { background: rgba(255, 255, 255, .10); box-shadow: none; }
+.navbar {
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .tabbar { background: var(--surface); } .navbar { background: var(--bg); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .tabbar { background: var(--surface); background-image: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .navbar { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

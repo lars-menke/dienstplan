@@ -1010,7 +1010,7 @@ function fzOverlaps(b) {
 }
 
 function vchips(b) {
-  return b.vehicles.map(v => `<span class="vchip">${vehicleIcon(v, 26)}${esc(v)}</span>`).join('');
+  return b.vehicles.map(v => `<span class="vchip">${esc(v)}</span>`).join('');
 }
 
 function fzCardHtml(b, isToday) {

@@ -1458,7 +1458,7 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
 /* ---------- Fahrzeug-Piktogramme ---------- */
 .vic { flex: none; display: block; }
 .vchip { gap: 4px; padding: 0 7px 0 5px; }
-.vchip .vic { stroke-width: 1.9; }
+.vchip .vic { margin-top: -1px; }
 .fz-pick .chip { flex-direction: column; gap: 1px; height: auto; min-height: 54px; padding: 6px 4px 5px; line-height: 1.1; }
 .fz-pick .chip[aria-pressed="true"] { padding: 6px 3px 5px; }
 .fz-pick .chip .v-id { font-size: 0.8125rem; }

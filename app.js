@@ -1010,7 +1010,7 @@ function fzOverlaps(b) {
 }
 
 function vchips(b) {
-  return b.vehicles.map(v => `<span class="vchip">${vehicleIcon(v, 19)}${esc(v)}</span>`).join('');
+  return b.vehicles.map(v => `<span class="vchip">${vehicleIcon(v, 26)}${esc(v)}</span>`).join('');
 }
 
 function fzCardHtml(b, isToday) {
@@ -1200,7 +1200,7 @@ function fzPlanHtml(fz, pick) {
     <div class="fz-plan" role="region" aria-label="Belegungsplan" tabindex="0">
       <table>
         <thead><tr><th scope="col" class="corner"><span class="sr-only">Fahrzeug</span></th>${days.map(d => `<th scope="col"${d === today ? ' class="is-today"' : ''}>${esc(wdShort(d))}<small>${esc(dayMonth(d))}</small></th>`).join('')}</tr></thead>
-        <tbody>${rows.map(v => `<tr><th scope="row"><span class="v-head">${vehicleIcon(v, 22)}${esc(v)}</span></th>${days.map(d => `<td${d === today ? ' class="is-today"' : ''}>${cell(v, d)}</td>`).join('')}</tr>`).join('')}</tbody>
+        <tbody>${rows.map(v => `<tr><th scope="row"><span class="v-head">${vehicleIcon(v, 30)}${esc(v)}</span></th>${days.map(d => `<td${d === today ? ' class="is-today"' : ''}>${cell(v, d)}</td>`).join('')}</tr>`).join('')}</tbody>
       </table>
     </div>
     <p class="small-note center fz-range">Gelb = angefragt · Antippen für Details${f && f.startsWith('@') ? ' · nur gefilterte Buchungen' : ''}</p>`;
@@ -1419,7 +1419,7 @@ function openFzForm(b, draft) {
     <div class="sheet-scroll">
       <div class="stack"><span class="label" id="fzVLabel">Fahrzeuge</span>
         <div class="chips fz-pick" role="group" aria-labelledby="fzVLabel">${state.fz.vehicles.map(v =>
-          `<button class="chip" type="button" data-v="${esc(v)}" aria-pressed="${sel.has(v)}">${vehicleIcon(v, 26)}<span class="v-id">${esc(v)}</span><span class="busy-dot" aria-hidden="true"></span></button>`).join('')}</div>
+          `<button class="chip" type="button" data-v="${esc(v)}" aria-pressed="${sel.has(v)}">${vehicleIcon(v, 36)}<span class="v-id">${esc(v)}</span><span class="busy-dot" aria-hidden="true"></span></button>`).join('')}</div>
         <p class="small-note" id="fzFree" aria-live="polite"></p>
       </div>
       <label class="switch-row">Ganztägig

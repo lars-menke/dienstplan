@@ -1010,7 +1010,7 @@ function fzOverlaps(b) {
 }
 
 function vchips(b) {
-  return b.vehicles.map(v => `<span class="vchip">${esc(v)}</span>`).join('');
+  return b.vehicles.map(v => `<span class="vchip">${vehicleIcon(v, 19)}${esc(v)}</span>`).join('');
 }
 
 function fzCardHtml(b, isToday) {
@@ -1200,7 +1200,7 @@ function fzPlanHtml(fz, pick) {
     <div class="fz-plan" role="region" aria-label="Belegungsplan" tabindex="0">
       <table>
         <thead><tr><th scope="col" class="corner"><span class="sr-only">Fahrzeug</span></th>${days.map(d => `<th scope="col"${d === today ? ' class="is-today"' : ''}>${esc(wdShort(d))}<small>${esc(dayMonth(d))}</small></th>`).join('')}</tr></thead>
-        <tbody>${rows.map(v => `<tr><th scope="row">${esc(v)}</th>${days.map(d => `<td${d === today ? ' class="is-today"' : ''}>${cell(v, d)}</td>`).join('')}</tr>`).join('')}</tbody>
+        <tbody>${rows.map(v => `<tr><th scope="row"><span class="v-head">${vehicleIcon(v, 22)}${esc(v)}</span></th>${days.map(d => `<td${d === today ? ' class="is-today"' : ''}>${cell(v, d)}</td>`).join('')}</tr>`).join('')}</tbody>
       </table>
     </div>
     <p class="small-note center fz-range">Gelb = angefragt · Antippen für Details${f && f.startsWith('@') ? ' · nur gefilterte Buchungen' : ''}</p>`;
@@ -1419,7 +1419,7 @@ function openFzForm(b, draft) {
     <div class="sheet-scroll">
       <div class="stack"><span class="label" id="fzVLabel">Fahrzeuge</span>
         <div class="chips fz-pick" role="group" aria-labelledby="fzVLabel">${state.fz.vehicles.map(v =>
-          `<button class="chip" type="button" data-v="${esc(v)}" aria-pressed="${sel.has(v)}">${esc(v)}<span class="busy-dot" aria-hidden="true"></span></button>`).join('')}</div>
+          `<button class="chip" type="button" data-v="${esc(v)}" aria-pressed="${sel.has(v)}">${vehicleIcon(v, 26)}<span class="v-id">${esc(v)}</span><span class="busy-dot" aria-hidden="true"></span></button>`).join('')}</div>
         <p class="small-note" id="fzFree" aria-live="polite"></p>
       </div>
       <label class="switch-row">Ganztägig
@@ -1912,9 +1912,15 @@ function bindClose() {
 
 function openDetail(ev) {
   const notes = [];
+  // Verschoben: der alte Termin hängt am neuen (nur dort ändern/löschen; Löschen nimmt beide mit)
+  const follow = ev.status === S.VERSCHOBEN && ev.movedTo ? state.events.find(e => e.eventId === ev.movedTo) : null;
+  const origin = ev.movedFrom ? state.events.find(e => e.eventId === ev.movedFrom && e.movedTo === ev.eventId && e.status === S.VERSCHOBEN) : null;
   if (ev.status === S.VERSCHOBEN) {
     notes.push(`<div class="note warn">${icon('arrowRight', 18)}<span>Verschoben${ev.verschobenAuf ? ` auf <b>${esc(ev.verschobenAuf)}</b>` : ''}.${
-      ev.folgetermin ? ' Der neue Termin ist angelegt.' : ''}</span></div>`);
+      follow ? ' Dieser Termin hängt am neuen Termin – Änderungen und Löschen dort.' : ev.folgetermin ? ' Der neue Termin ist angelegt.' : ''}</span></div>`);
+  }
+  if (origin) {
+    notes.push(`<div class="note">${icon('series', 18)}<span>Ersatz für den verschobenen Termin (<b>${esc(wdShort(origin.date))} ${esc(fmt(origin.date, { day: '2-digit', month: '2-digit' }))}</b>). Wird dieser Termin gelöscht, entfällt der ursprüngliche mit.</span></div>`);
   }
   if (ev.status === S.ABGESAGT) notes.push(`<div class="note">${icon('ban', 18)}<span>Abgesagt. Der Termin bleibt im Kalender sichtbar.</span></div>`);
   if (ev.draft) notes.push(`<div class="note draft">${icon('pencil', 18)}<span><b>Entwurf.</b> Die Mannschaft sieht den Termin erst nach „Freigeben“ – weder in der App noch im Google Kalender.</span></div>`);
@@ -1926,6 +1932,11 @@ function openDetail(ev) {
     actions = `
       <div class="note outline">${icon('eye', 18)}<span>Du kannst Termine ansehen. Änderungen macht, wer den Dienstplan pflegt.</span></div>
       <button class="btn" type="button" data-close>Schließen</button>
+      ${last ? `<span class="small-note center">${last}</span>` : ''}`;
+  } else if (follow) {
+    actions = `
+      <button class="btn primary" type="button" data-act="follow">${icon('arrowRight', 20)}Zum neuen Termin</button>
+      ${can('admin') ? `<button class="btn" type="button" data-act="undo">${icon('refresh', 20)}Verschieben rückgängig</button>` : ''}
       ${last ? `<span class="small-note center">${last}</span>` : ''}`;
   } else {
     const main = ev.status === S.AKTIV
@@ -1961,6 +1972,14 @@ function openDetail(ev) {
   bindClose();
 
   const handlers = {
+    follow: () => openDetail(follow),
+    undo: () => confirmAct({
+      title: 'Verschieben rückgängig?',
+      text: `Der neue Termin am ${follow ? `${wdShort(follow.date)} ${fmt(follow.date, { day: '2-digit', month: '2-digit' })}` : ''} wird gelöscht, „${ev.subject}“ findet wieder wie geplant statt.`,
+      label: 'Rückgängig machen', cls: 'primary',
+      onYes: btn => setStatus(ev, S.AKTIV, btn, { undoMove: true }),
+      back: () => openDetail(ev),
+    }),
     edit: () => openForm(ev),
     move: () => openMove(ev),
     cancel: () => confirmAct({
@@ -1987,8 +2006,10 @@ function openDetail(ev) {
       back: () => openDetail(ev),
     }),
     delete: () => confirmAct({
-      title: 'Termin löschen?',
-      text: `„${ev.subject}“ wird aus dem Kalender entfernt. Wenn er nur ausfällt, ist „Absagen“ meist besser – dann sehen es alle.`,
+      title: origin ? 'Beide Termine löschen?' : 'Termin löschen?',
+      text: origin
+        ? `„${ev.subject}“ und der ursprüngliche, verschobene Termin vom ${wdShort(origin.date)} ${fmt(origin.date, { day: '2-digit', month: '2-digit' })} werden entfernt. Wenn er nur ausfällt, ist „Absagen“ meist besser.`
+        : `„${ev.subject}“ wird aus dem Kalender entfernt. Wenn er nur ausfällt, ist „Absagen“ meist besser – dann sehen es alle.`,
       label: 'Endgültig löschen', cls: 'primary',
       onYes: btn => setStatus(ev, S.LOESCHEN, btn),
       back: () => openDetail(ev),

@@ -59,3 +59,31 @@ function hydrateIcons(root = document) {
     el.removeAttribute('data-icon');
   });
 }
+
+/* Fahrzeug-Piktogramme: Seitenansicht, Fahrtrichtung rechts, Raster 32×20, gleicher Strich wie oben.
+ * Löschfahrzeuge mit Rollladen, TLF mit Tank, DLK mit Leiter, RW mit Kran, GW-P als Pritsche,
+ * GW-L als Koffer, MTW/ELW/JF-Bus als Bus (ELW mit Antenne), KdoW als Pkw. */
+const V_WHEELS = '<circle cx="8" cy="16" r="2.2"/><circle cx="24.5" cy="16" r="2.2"/>';
+const V_CAB = '<path d="M21 14V6h3.6l4.4 4.6V14"/><path d="M22.8 7.8h1.2l2.6 2.8h-3.8z"/>';
+const V_UNDER = '<path d="M2 14h3.6M10.4 14h11.9M26.9 14H30"/>';
+const VEHICLE_PATHS = {
+  LF: `${V_CAB}<path d="M2 14V5.5h19"/><path d="M8.5 6v8M15 6v8"/>${V_UNDER}${V_WHEELS}`,
+  HLF: `${V_CAB}<path d="M2 14V5.5h19"/><path d="M8.5 6v8M15 6v8"/><path d="M3 3.2h16M5.5 3.2v2.3M10 3.2v2.3M14.5 3.2v2.3M19 3.2v2.3"/>${V_UNDER}${V_WHEELS}`,
+  TLF: `${V_CAB}<rect x="2.5" y="5.5" width="17" height="7" rx="3.5"/><path d="M11 12.5V14"/>${V_UNDER}${V_WHEELS}`,
+  DLK: `${V_CAB}<path d="M2 14v-4h19"/><path d="M4 9 29 2.5M5 11 30 4.5"/><path d="M9 7.7l.5 2M14 6.4l.5 2M19 5.1l.5 2M24 3.8l.5 2"/>${V_UNDER}${V_WHEELS}`,
+  RW: `${V_CAB}<path d="M2 14V5.5h19"/><path d="M11.5 6v8"/><path d="M5 5.5V3.5l9-1.5v3"/><path d="M14 2v.8"/>${V_UNDER}${V_WHEELS}`,
+  'GW-P': `${V_CAB}<path d="M2 14v-4h19"/><path d="M2 10V8.5M21 10V8.5"/><rect x="5" y="6.5" width="6" height="3.5" rx="0.8"/>${V_UNDER}${V_WHEELS}`,
+  'GW-L': `${V_CAB}<rect x="2" y="3.5" width="18" height="10.5" rx="1"/><path d="M2 8h18"/>${V_UNDER}${V_WHEELS}`,
+  MTW: '<path d="M2.5 14V6.5a2 2 0 0 1 2-2H21l5.5 5.2H28a1.5 1.5 0 0 1 1.5 1.5V14"/><path d="M5 7h4.5v3H5zM12 7h4.5v3H12zM19.5 7H21l2.8 3h-4.3z"/>' + V_UNDER + V_WHEELS,
+  ELW: '<path d="M2.5 14V6.5a2 2 0 0 1 2-2H21l5.5 5.2H28a1.5 1.5 0 0 1 1.5 1.5V14"/><path d="M5 7h4.5v3H5zM12 7h4.5v3H12zM19.5 7H21l2.8 3h-4.3z"/><path d="M7 4.5V1M7 1h-.01"/>' + V_UNDER + V_WHEELS,
+  KdoW: '<path d="M2.5 14v-3a1.5 1.5 0 0 1 1.5-1.5h2.5l3.5-4h9.5l4 4h4A1.5 1.5 0 0 1 29.5 11v3"/><path d="M10.8 7h3.7v2.5H8.6zM16.5 7h2.3l2.5 2.5h-4.8z"/>' + V_UNDER + V_WHEELS,
+  'JF-Bus': '<rect x="2" y="4" width="27.5" height="10" rx="2.2"/><path d="M4.5 6.5h4v3h-4zM10.5 6.5h4v3h-4zM16.5 6.5h4v3h-4zM22.5 6.5h4.5v3h-4.5z"/>' + V_UNDER + V_WHEELS,
+};
+
+/** Piktogramm zum Fahrzeug (unbekannt → allgemeiner Lkw). Dekorativ, das Kürzel steht daneben. */
+function vehicleIcon(id, width = 22) {
+  const paths = VEHICLE_PATHS[id] || VEHICLE_PATHS[String(id).toUpperCase()] || VEHICLE_PATHS['GW-L'];
+  const h = Math.round(width * 20 / 32);
+  return `<svg class="vic" width="${width}" height="${h}" viewBox="0 0 32 20" fill="none" stroke="currentColor" ` +
+    'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + paths + '</svg>';
+}

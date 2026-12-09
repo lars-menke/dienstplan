@@ -96,6 +96,8 @@ function handleActionV3_(action, data, user) {
   v3FetchAll_.noPermission = false;
   // Entwürfe anlegen und freigeben: nur Admin
   if ((action === 'saveEvent' || action === 'saveEvents') && data && data.draft) requireRole_(user, 'admin');
+  // Verschieben rückgängig entfernt den neuen Termin → wie Löschen nur Admin
+  if (action === 'setStatus' && data && data.undoMove) requireRole_(user, 'admin');
   const out = v3HandleAction_(action, data, user);
   // Push-Mitteilungen: Änderung vormerken, wird wenige Sekunden später gemeldet (Push.gs)
   if (action !== 'getData' && action !== 'syncAll') pushMarkChanged_(user);
@@ -342,7 +344,20 @@ function v3DeleteEvents_(data, userName) {
     const evs = v3GetEvents_(ids);
     const failed = [];
     const found = [];
-    evs.forEach((ev, index) => { if (ev) found.push({ index, ev }); else failed.push({ index, error: 'Termin nicht gefunden.' }); });
+    const wanted = new Set(ids.map(String));
+    evs.forEach((ev, index) => {
+      if (!ev) { failed.push({ index, error: 'Termin nicht gefunden.' }); return; }
+      const f = v3Fields_(ev, cats);
+      // verschobener Termin hängt am neuen: allein nicht löschbar
+      if (f.status === CONFIG.STATUS.VERSCHOBEN && f.movedTo && !wanted.has(f.movedTo) && v3LinkedFollow_(ev, f)) {
+        failed.push({ index, error: MSG_DEPENDENT });
+        return;
+      }
+      found.push({ index, ev });
+      // neuer Termin: ursprünglichen mit löschen
+      const origin = v3LinkedOrigin_(ev, f, cats);
+      if (origin && !wanted.has(origin.ev.id)) { wanted.add(origin.ev.id); found.push({ index, ev: origin.ev }); }
+    });
     // erst sichern (V3 5.3), dann löschen
     v3WriteDeletedMany_(found.map(x => ({ ev: x.ev, f: v3Fields_(x.ev, cats) })), userName);
     const removed = [];
@@ -357,6 +372,24 @@ function v3DeleteEvents_(data, userName) {
   });
 }
 
+/* --- Verschobene Termine: der alte hängt am neuen --- */
+
+const MSG_DEPENDENT = 'Dieser Termin wurde verschoben und hängt am neuen Termin. Löschen geht nur dort – dann entfallen beide.';
+
+/** Neuer Termin eines verschobenen → { ev, f } des ursprünglichen, wenn die Verknüpfung beidseitig stimmt. */
+function v3LinkedOrigin_(ev, f, cats) {
+  if (!f.movedFrom) return null;
+  const o = v3GetEvent_(f.movedFrom);
+  if (!o) return null;
+  const of = v3Fields_(o, cats || v3Categories_());
+  return of.movedTo === ev.id && of.status === CONFIG.STATUS.VERSCHOBEN ? { ev: o, f: of } : null;
+}
+
+/** Verschobener Termin → der neue Termin (oder null, wenn es ihn nicht mehr gibt). */
+function v3LinkedFollow_(ev, f) {
+  return f.movedTo ? v3GetEvent_(f.movedTo) : null;
+}
+
 /* --- Schreiben --- */
 
 function v3SaveEvent_(data, userName) {
@@ -367,7 +400,7 @@ function v3SaveEvent_(data, userName) {
     const result = v3SaveOne_(id, input, cats, userName, { draft: !!data.draft });
     const created = result.kind === 'created' ? (data.draft ? 'Entwurf angelegt – erst nach „Freigeben“ für alle sichtbar.' : 'Termin angelegt.') : 'Gespeichert.';
     return Object.assign({ message: created, warning: false },
-      v3AppDataAfterWrite_(userName, [result.ev], [], cats));
+      v3AppDataAfterWrite_(userName, [result.ev].concat(result.extra || []), [], cats));
   });
 }
 
@@ -390,7 +423,17 @@ function v3SaveOne_(id, input, cats, userName, opts) {
     const ev = v3GetEvent_(id);
     if (!ev) throw new Error('Termin nicht gefunden – er wurde inzwischen gelöscht. Bitte neu laden.');
     const f = Object.assign(v3Fields_(ev, cats), values);
-    return { kind: 'updated', ev: v3Update_(ev, f, cats) };
+    const saved = v3Update_(ev, f, cats);
+    // neuer Termin eines verschobenen: „verschoben auf …“ beim alten mitziehen
+    const extra = [];
+    const origin = v3LinkedOrigin_(ev, f, cats);
+    if (origin) {
+      const target = f.allDay || !f.start ? f.date : `${f.date}T${f.start}`;
+      if (origin.f.movedToText !== target) {
+        extra.push(v3Update_(origin.ev, Object.assign(origin.f, { movedToText: target, changed: values.changed }), cats));
+      }
+    }
+    return { kind: 'updated', ev: saved, extra };
   }
   const f = Object.assign({
     status: CONFIG.STATUS.AKTIV, movedTo: '', movedToText: '', movedFrom: '', recurrence: '',
@@ -420,12 +463,24 @@ function v3SetStatus_(data, userName) {
         message = 'Termin abgesagt.';
         break;
 
-      case S.AKTIV:
-        // Folgetermin-Verknüpfung bleibt erhalten (der neue Termin besteht weiter)
+      case S.AKTIV: {
+        const follow = f.status === S.VERSCHOBEN ? v3LinkedFollow_(ev, f) : null;
+        if (follow && data.undoMove) {
+          // Verschieben rückgängig: neuen Termin sichern und löschen, alten wieder aktiv
+          v3WriteDeleted_(follow, v3Fields_(follow, cats), userName);
+          v3Cal_(() => Calendar.Events.remove(v3CalOf_(follow), follow.id, { sendUpdates: 'none' }));
+          removed.push(follow.id);
+          Object.assign(f, { status: S.AKTIV, movedTo: '', movedToText: '', changed: stamp });
+          changed.push(v3Update_(ev, f, cats));
+          message = 'Verschieben rückgängig – der neue Termin ist entfernt.';
+          break;
+        }
+        if (follow) throw new Error(MSG_DEPENDENT);
         Object.assign(f, { status: S.AKTIV, movedToText: '', changed: stamp });
         changed.push(v3Update_(ev, f, cats));
         message = 'Termin ist wieder aktiv.';
         break;
+      }
 
       case S.VERSCHOBEN: {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(data.newDate || '')) throw new Error('Bitte ein neues Datum wählen.');
@@ -445,13 +500,24 @@ function v3SetStatus_(data, userName) {
         break;
       }
 
-      case S.LOESCHEN:
-        // erst sichern (V3 5.3), dann löschen
+      case S.LOESCHEN: {
+        // verschobener Termin hängt am neuen: nur über den neuen löschen
+        if (f.status === S.VERSCHOBEN && v3LinkedFollow_(ev, f)) throw new Error(MSG_DEPENDENT);
+        const origin = v3LinkedOrigin_(ev, f, cats);
+        // erst sichern (V3 5.3), dann löschen – beim neuen Termin auch den ursprünglichen
         v3WriteDeleted_(ev, f, userName);
         v3Cal_(() => Calendar.Events.remove(v3CalOf_(ev), ev.id, { sendUpdates: 'none' }));
         removed.push(ev.id);
-        message = 'Termin gelöscht.';
+        if (origin) {
+          v3WriteDeleted_(origin.ev, origin.f, userName);
+          v3Cal_(() => Calendar.Events.remove(v3CalOf_(origin.ev), origin.ev.id, { sendUpdates: 'none' }));
+          removed.push(origin.ev.id);
+          message = 'Gelöscht – der ursprüngliche (verschobene) Termin ist mit entfallen.';
+        } else {
+          message = 'Termin gelöscht.';
+        }
         break;
+      }
 
       default:
         throw new Error(`Unbekannter Status: ${data.status}`);
@@ -484,7 +550,7 @@ function v3SaveEvents_(data, userName) {
         const input = validateEventInput_(item || {});
         if (item && item.eventId) {
           const r = v3SaveOne_(item.eventId, input, cats, userName, {});
-          changedEvents.push(r.ev);
+          changedEvents.push(r.ev, ...(r.extra || []));
           updated++;
         } else {
           const f = {
@@ -814,6 +880,8 @@ function v3ToApp_(ev, f) {
     recurring: !!(ev.recurrence && ev.recurrence.length),
     verschobenAuf: v ? formatVerschoben_(v, false) : '',
     folgetermin: !!f.movedTo,
+    movedTo: f.movedTo || '',     // verschoben: ID des neuen Termins (der alte hängt daran)
+    movedFrom: f.movedFrom || '', // neuer Termin: ID des ursprünglichen Termins
     draft: !!ev.__cal, // liegt im Entwurfs-Kalender
     synced: true,
     recurrence: f.recurrence || '',

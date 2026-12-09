@@ -29,7 +29,8 @@ App (GitHub Pages)  →  Apps Script (Schnittstelle)  →  Google Kalender (Dien
 - „Neu“/„Geändert“ seit dem letzten Besuch: Zähler an den Reitern, Markierung an den Karten,
   Zahl am App-Symbol (wo unterstützt)
 - Dienstplan als PDF (Logo, nach Monaten, Zeitraum/Kategorie wählbar) – zum Drucken oder Weiterschicken an alle ohne App
-- Hell/Dunkel, öffnet auch offline (letzter Stand)
+- Navigation im iOS-Stil: Tab-Leiste „Dienstplan · Fahrzeuge · Mehr“, ruhige feste Kopfleiste, Abschnitts-Überschriften bleiben beim Scrollen stehen
+- Darstellung wählbar: Auto, Hell, Dunkel, Blau – öffnet auch offline (letzter Stand)
 
 ## Rollen und Zugang
 
@@ -43,7 +44,7 @@ Fingerabdruck (Hash) in den Script-Eigenschaften.
 | Admin | zusätzlich löschen, Entwürfe freigeben, Import/Export, Kategorien, Zugangscodes, Fahrzeuge bestätigen |
 | + „Fahrzeuge buchen“ (Häkchen je Code) | Fahrzeuge anfragen, eigene Anfragen ändern/zurückziehen |
 
-Admins verwalten die Codes in der App unter „Weitere Aktionen → Verwaltung → Zugangscodes“.
+Admins verwalten die Codes in der App unter „Mehr → Verwaltung → Zugangscodes“.
 
 In diesem Repository stehen keine Termine, Passwörter, Codes oder Zugangsdaten. Die IDs des
 Entwurfs- und des Fahrzeugkalenders liegen nur in den Script-Eigenschaften.

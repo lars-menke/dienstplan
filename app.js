@@ -979,7 +979,7 @@ async function loadFz(fresh) {
 
 function applyFz(d) {
   state.fz = {
-    vehicles: d.vehicles || [], bookings: d.bookings || [], unassigned: d.unassigned || null,
+    vehicles: d.vehicles || [], fleet: d.fleet || null, bookings: d.bookings || [], unassigned: d.unassigned || null,
     range: d.range || null, loadedAt: Date.now(),
   };
   state.fzError = null;
@@ -990,6 +990,9 @@ const fzEnd = b => b.endDate || b.date;
 const isAdmin = () => can('admin') && !!ROLE_RANK[state.role];
 const fzMine = b => b.source === 'app' && b.requestedBy === state.user;
 const fzVehicles = b => b.vehicles.join(' + ');
+/** Fahrzeug-Stammdaten (Funkrufname, Piktogramm) – von Admins gepflegt. */
+const fzInfo = id => ((state.fz && state.fz.fleet) || []).find(v => v.id === id) || { id, call: '', pic: id, alias: [] };
+const vIcon = (id, w) => vehicleIcon(fzInfo(id).pic, w);
 
 function fzTimeText(b) {
   if (b.allDay) return b.endDate && b.endDate !== b.date ? `Ganztägig bis ${wdDayMonth(b.endDate)}` : 'Ganztägig';
@@ -1023,7 +1026,7 @@ function openFzVehiclePicker() {
     <div class="sheet-head"><div><h2 id="sheetTitle">Fahrzeug wählen</h2></div>${closeBtn()}</div>
     <div class="group-box v-list">
       ${row('', 'Alle Fahrzeuge', `${upcoming.length} ${upcoming.length === 1 ? 'Buchung' : 'Buchungen'}`, icon('truck', 22))}
-      ${fz.vehicles.map(v => { const n = count(v); return row(v, v, n ? `${n} ${n === 1 ? 'Buchung' : 'Buchungen'}` : 'frei', vehicleIcon(v, 40)); }).join('')}
+      ${fz.vehicles.map(v => { const n = count(v); const call = fzInfo(v).call; return row(v, v, `${call ? call + ' · ' : ''}${n ? `${n} ${n === 1 ? 'Buchung' : 'Buchungen'}` : 'frei'}`, vIcon(v, 40)); }).join('')}
     </div>
   </div>`);
   bindClose();
@@ -1097,7 +1100,7 @@ function renderFz() {
     ${showOpen ? `<button type="button" data-fzf="@open" class="open" aria-pressed="${state.fzFilter === '@open'}">Offen · ${pending.length}</button>` : ''}
     ${showMine ? `<button type="button" data-fzf="@mine" aria-pressed="${state.fzFilter === '@mine'}">Meine · ${mine.length}</button>` : ''}
     <button type="button" id="fzVehicle" class="fz-select${f0 && !f0.startsWith('@') ? ' on' : ''}" aria-haspopup="dialog"
-      aria-label="Fahrzeug wählen: ${esc(f0 && !f0.startsWith('@') ? f0 : 'alle')}">${f0 && !f0.startsWith('@') ? vehicleIcon(f0, 26) : icon('truck', 16)}<span>${esc(f0 && !f0.startsWith('@') ? f0 : 'Alle Fahrzeuge')}</span>${icon('chevronDown', 14, 2.5)}</button>
+      aria-label="Fahrzeug wählen: ${esc(f0 && !f0.startsWith('@') ? f0 : 'alle')}">${f0 && !f0.startsWith('@') ? vIcon(f0, 26) : icon('truck', 16)}<span>${esc(f0 && !f0.startsWith('@') ? f0 : 'Alle Fahrzeuge')}</span>${icon('chevronDown', 14, 2.5)}</button>
   </div>`;
 
   if (isAdmin() && pending.length && state.fzFilter !== '@open') {
@@ -1221,7 +1224,7 @@ function fzPlanHtml(fz, pick) {
     <div class="fz-plan" role="region" aria-label="Belegungsplan" tabindex="0">
       <table>
         <thead><tr><th scope="col" class="corner"><span class="sr-only">Fahrzeug</span></th>${days.map(d => `<th scope="col"${d === today ? ' class="is-today"' : ''}>${esc(wdShort(d))}<small>${esc(dayMonth(d))}</small></th>`).join('')}</tr></thead>
-        <tbody>${rows.map(v => `<tr><th scope="row"><span class="v-head">${vehicleIcon(v, 30)}${esc(v)}</span></th>${days.map(d => `<td${d === today ? ' class="is-today"' : ''}>${cell(v, d)}</td>`).join('')}</tr>`).join('')}</tbody>
+        <tbody>${rows.map(v => `<tr><th scope="row"><span class="v-head">${vIcon(v, 30)}${esc(v)}</span></th>${days.map(d => `<td${d === today ? ' class="is-today"' : ''}>${cell(v, d)}</td>`).join('')}</tr>`).join('')}</tbody>
       </table>
     </div>
     <p class="small-note center fz-range">Gelb = angefragt · Antippen für Details${f && f.startsWith('@') ? ' · nur gefilterte Buchungen' : ''}</p>`;
@@ -1340,6 +1343,7 @@ function openFzDetail(id) {
     </div>
     <div class="facts">
       <div class="fact">${icon('calendar', 20)}<div><strong>${esc(relDayPrefix(b.date) + longDate(b.date))}</strong><span class="muted">${esc(fzTimeText(b))}</span></div></div>
+      ${b.vehicles.some(v => fzInfo(v).call) ? `<div class="fact">${icon('truck', 20)}<div class="fz-calls">${b.vehicles.map(v => `<span><strong>${esc(v)}</strong>${fzInfo(v).call ? ` <span class="muted">${esc(fzInfo(v).call)}</span>` : ''}</span>`).join('')}</div></div>` : ''}
       ${b.contact ? `<div class="fact">${icon('user', 20)}<div><strong>${esc(b.contact)}</strong><span class="muted">Reserviert durch</span></div></div>` : ''}
       ${b.location ? `<div class="fact">${icon('pin', 20)}<span>${esc(b.location)}</span></div>` : ''}
       ${b.source === 'google' ? `<div class="fact">${icon('note', 20)}<div><strong>${esc(b.title)}</strong><span class="muted">Eintrag im Google Kalender</span></div></div>` : ''}
@@ -1381,6 +1385,7 @@ async function fzMutate(btn, action, data, opts = {}) {
     state.busy = false;
     closeSheet();
     render();
+    if (state.page) renderPage();
     toast(d.message || 'Gespeichert.');
   } catch (e) {
     state.busy = false;
@@ -1440,7 +1445,7 @@ function openFzForm(b, draft) {
     <div class="sheet-scroll">
       <div class="stack"><span class="label" id="fzVLabel">Fahrzeuge</span>
         <div class="chips fz-pick" role="group" aria-labelledby="fzVLabel">${state.fz.vehicles.map(v =>
-          `<button class="chip" type="button" data-v="${esc(v)}" aria-pressed="${sel.has(v)}">${vehicleIcon(v, 36)}<span class="v-id">${esc(v)}</span><span class="busy-dot" aria-hidden="true"></span></button>`).join('')}</div>
+          `<button class="chip" type="button" data-v="${esc(v)}" aria-pressed="${sel.has(v)}"${fzInfo(v).call ? ` title="${esc(fzInfo(v).call)}"` : ''}>${vIcon(v, 36)}<span class="v-id">${esc(v)}</span><span class="busy-dot" aria-hidden="true"></span></button>`).join('')}</div>
         <p class="small-note" id="fzFree" aria-live="polite"></p>
       </div>
       <label class="switch-row">Ganztägig
@@ -2459,6 +2464,7 @@ function renderMore() {
       <span class="label">Verwaltung</span>
       <div class="group-box">
         <button class="opt" type="button" data-admin="Kategorien">${icon('tags', 20)}<span class="grow">Kategorien</span><span class="count">${state.categoryList.length || ''}</span>${icon('chevronRight', 18)}</button>
+        <button class="opt" type="button" data-admin="Fahrzeuge">${icon('truck', 20)}<span class="grow">Fahrzeuge</span><span class="count">${state.fz && state.fz.vehicles ? state.fz.vehicles.length : ''}</span>${icon('chevronRight', 18)}</button>
         <button class="opt" type="button" data-admin="Zugangscodes">${icon('key', 20)}<span class="grow">Zugangscodes</span><span class="count">${state.codeCount || ''}</span>${icon('chevronRight', 18)}</button>
         <button class="opt" type="button" data-admin="Import">${icon('plus', 20)}<span class="grow">Termine importieren</span>${icon('chevronRight', 18)}</button>
       </div>
@@ -2488,7 +2494,7 @@ function renderMore() {
   pushCheck();
   listEl.querySelectorAll('[data-theme-pref]').forEach(b => (b.onclick = () => setThemePref(b.dataset.themePref)));
   listEl.querySelectorAll('[data-admin]').forEach(b => (b.onclick = () =>
-    openPage({ Kategorien: 'categories', Zugangscodes: 'codes', Import: 'import' }[b.dataset.admin])));
+    openPage({ Kategorien: 'categories', Fahrzeuge: 'fleet', Zugangscodes: 'codes', Import: 'import' }[b.dataset.admin])));
   $('#xLogout').onclick = () => confirmAct({
     title: 'Abmelden?',
     text: 'Auf diesem Gerät musst du danach den Zugangscode neu eingeben – auch in der normalen App.',
@@ -2525,6 +2531,7 @@ function openPage(name) {
   renderPage();
   setTimeout(() => { const h = pageEl.querySelector('h1'); if (h) h.focus(); }, 80);
   if (name === 'codes') { state.codesError = null; loadCodes(); }
+  if (name === 'fleet' && !state.fz) loadFz().then(() => { if (state.page === 'fleet') renderPage(); });
 }
 
 function closePage(fromHistory) {
@@ -2557,6 +2564,7 @@ function pageShell(title, body, fab) {
 function renderPage() {
   if (state.page === 'categories') renderCategoriesPage();
   if (state.page === 'codes') renderCodesPage();
+  if (state.page === 'fleet') renderFleetPage();
   if (state.page === 'import') renderImportPage();
   const back = $('#pageBack');
   if (back) back.onclick = closePage;
@@ -2640,6 +2648,128 @@ function openCategorySheet(cat) {
       label: 'Löschen', cls: 'primary',
       onYes: btn => mutate(btn, 'deleteCategory', { name: cat.name }),
       back: () => openCategorySheet(cat),
+    });
+  }
+}
+
+/* --- Fahrzeuge (Stammdaten) --- */
+
+const PIC_NAMES = {
+  LF: 'Löschfahrzeug', HLF: 'Hilfeleistungs-LF', TLF: 'Tanklöschfahrzeug', DLK: 'Drehleiter', RW: 'Rüstwagen',
+  'GW-P': 'Pritsche', 'GW-L': 'Koffer / Logistik', MTW: 'Mannschaftstransport', ELW: 'Einsatzleitwagen', KdoW: 'Kommandowagen', 'JF-Bus': 'Bus',
+};
+
+const fleetList = () => ((state.fz && state.fz.fleet) || (state.fz ? state.fz.vehicles.map(id => fzInfo(id)) : []))
+  .map(v => ({ id: v.id, call: v.call || '', pic: v.pic || 'GW-L', alias: v.alias || [] }));
+
+function renderFleetPage() {
+  if (!state.fz) {
+    pageEl.innerHTML = pageShell('Fahrzeuge', `<div class="loading" role="status"><span class="spin"></span>Lade Fahrzeuge…</div>`);
+    return;
+  }
+  const list = fleetList();
+  const today = todayIso();
+  const count = id => state.fz.bookings.filter(b => fzEnd(b) >= today && b.vehicles.includes(id)).length;
+  pageEl.innerHTML = pageShell('Fahrzeuge', `
+    <div class="group-box fleet-list">${list.map((v, i) => `
+      <div class="opt fleet-row">
+        <button class="fleet-main" type="button" data-fl-i="${i}">
+          <span class="v-pic">${vehicleIcon(v.pic, 44)}</span>
+          <span class="grow"><b>${esc(v.id)}</b><small>${esc([v.call, count(v.id) ? `${count(v.id)} ${count(v.id) === 1 ? 'kommende Buchung' : 'kommende Buchungen'}` : 'frei'].filter(Boolean).join(' · '))}</small></span>
+        </button>
+        <span class="fleet-move">
+          <button class="icon-btn" type="button" data-fl-up="${i}" aria-label="${esc(v.id)} nach oben" ${i === 0 ? 'disabled' : ''}>${icon('chevronUp', 18)}</button>
+          <button class="icon-btn" type="button" data-fl-down="${i}" aria-label="${esc(v.id)} nach unten" ${i === list.length - 1 ? 'disabled' : ''}>${icon('chevronDown', 18)}</button>
+        </span>
+      </div>`).join('')}</div>
+    <button class="btn dashed" type="button" id="flAdd">${icon('plus', 20)}Fahrzeug hinzufügen</button>
+    <div class="note">${icon('info', 18)}<span>Die Reihenfolge gilt für Auswahl, Filter und Belegungsplan. Einträge direkt im Google Kalender werden an der Bezeichnung und den weiteren Schreibweisen im Titel erkannt.</span></div>`);
+  pageEl.querySelectorAll('[data-fl-i]').forEach(b => (b.onclick = () => openFleetSheet(list[+b.dataset.flI])));
+  const move = (i, d) => {
+    const next = list.slice();
+    [next[i], next[i + d]] = [next[i + d], next[i]];
+    saveFleet(next, null);
+  };
+  pageEl.querySelectorAll('[data-fl-up]').forEach(b => (b.onclick = () => move(+b.dataset.flUp, -1)));
+  pageEl.querySelectorAll('[data-fl-down]').forEach(b => (b.onclick = () => move(+b.dataset.flDown, 1)));
+  $('#flAdd').onclick = () => openFleetSheet(null);
+}
+
+/** Liste speichern – aus einem Sheet (btn) oder direkt von der Seite (Reihenfolge). */
+async function saveFleet(list, btn) {
+  if (btn) return fzMutate(btn, 'saveFleet', { vehicles: list });
+  if (state.busy) return;
+  state.busy = true;
+  pageEl.querySelectorAll('button').forEach(b => (b.disabled = true));
+  try {
+    const d = await api('saveFleet', { vehicles: list });
+    applyFz(d);
+    toast('Reihenfolge gespeichert.');
+  } catch (e) {
+    if (e.auth) { state.busy = false; return logout(e.message); }
+    toast(e.message, true);
+  } finally {
+    state.busy = false;
+    if (state.page === 'fleet') renderPage();
+  }
+}
+
+function openFleetSheet(v) {
+  const isNew = !v;
+  let pic = v ? v.pic : 'LF';
+  const list = fleetList();
+  const today = todayIso();
+  const busy = v ? state.fz.bookings.filter(b => fzEnd(b) >= today && b.vehicles.includes(v.id)).length : 0;
+  const pics = () => Object.keys(PIC_NAMES).map(k => `
+      <button class="pic-btn" type="button" data-pic="${k}" aria-pressed="${k === pic}" aria-label="${esc(PIC_NAMES[k])}" title="${esc(PIC_NAMES[k])}">${vehicleIcon(k, 46)}</button>`).join('');
+  openSheet(`${sheetBar(isNew ? 'Neues Fahrzeug' : v.id, 'flBack', 'flOk', isNew ? 'Anlegen' : 'Sichern')}
+    <div class="sheet-scroll">
+      <label class="field">Bezeichnung
+        <input id="flId" value="${esc(v ? v.id : '')}" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="z. B. HLF 2" ${isNew ? 'data-autofocus' : 'readonly aria-describedby="flIdHint"'}>
+        ${isNew ? '<span class="small-note">Kurz, so wie es auf dem Fahrzeug bzw. im Plan steht. Lässt sich später nicht mehr ändern.</span>' : '<span class="small-note" id="flIdHint">Die Bezeichnung lässt sich nicht ändern, weil Buchungen darauf verweisen.</span>'}
+      </label>
+      <label class="field">Funkrufname
+        <input id="flCall" value="${esc(v ? v.call : '')}" maxlength="60" autocomplete="off" placeholder="z. B. Florian Musterstadt 1-46-1">
+      </label>
+      <fieldset class="group-set">
+        <legend>Piktogramm · <span id="flPicName">${esc(PIC_NAMES[pic])}</span></legend>
+        <div class="pic-grid" id="flPics">${pics()}</div>
+      </fieldset>
+      <label class="field">Weitere Schreibweisen (optional)
+        <input id="flAlias" value="${esc(v ? v.alias.join(', ') : '')}" maxlength="120" autocomplete="off" placeholder="z. B. DL, Drehleiter">
+        <span class="small-note">Mit Komma getrennt. Daran werden Einträge erkannt, die direkt im Google Kalender angelegt wurden.</span>
+      </label>
+      ${isNew ? '' : `<div class="center-col">
+        <button class="btn danger" type="button" id="flDel" ${busy || list.length < 2 ? 'disabled aria-describedby="flDelHint"' : ''}>Fahrzeug entfernen</button>
+        ${busy ? `<span class="small-note" id="flDelHint">Geht erst, wenn es keine kommenden Buchungen mehr hat (${busy}).</span>` : ''}
+      </div>`}
+    </div>`);
+  $('#flPics').addEventListener('click', e => {
+    const b = e.target.closest('[data-pic]');
+    if (!b) return;
+    pic = b.dataset.pic;
+    $('#flPics').innerHTML = pics();
+    $('#flPicName').textContent = PIC_NAMES[pic];
+    const sel = $('#flPics').querySelector(`[data-pic="${pic}"]`);
+    if (sel) sel.focus();
+  });
+  $('#flBack').onclick = () => closeSheet();
+  $('#flOk').onclick = e => {
+    const id = $('#flId').value.trim().replace(/\s+/g, ' ');
+    if (!id) { $('#flId').focus(); return toast('Bitte eine Bezeichnung eingeben.', true); }
+    if (isNew && list.some(x => x.id.toLowerCase() === id.toLowerCase())) { $('#flId').focus(); return toast(`„${id}“ gibt es schon.`, true); }
+    const item = { id, call: $('#flCall').value.trim(), pic, alias: $('#flAlias').value.split(',').map(a => a.trim()).filter(Boolean) };
+    const next = isNew ? list.concat([item]) : list.map(x => (x.id === v.id ? item : x));
+    saveFleet(next, e.currentTarget);
+  };
+  const del = $('#flDel');
+  if (del && !del.disabled) {
+    del.onclick = () => confirmAct({
+      title: `${v.id} entfernen?`,
+      text: 'Das Fahrzeug verschwindet aus Auswahl, Filter und Belegungsplan. Vergangene Buchungen bleiben im Kalender.',
+      label: 'Entfernen', cls: 'primary',
+      onYes: btn => saveFleet(list.filter(x => x.id !== v.id), btn),
+      back: () => openFleetSheet(v),
     });
   }
 }

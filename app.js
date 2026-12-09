@@ -455,7 +455,7 @@ function renderHeader() {
   } else if (state.loadError && state.loadedAt) {
     el.innerHTML = `${icon('wifiOff', 14)}${state.loadError.offline ? 'Offline' : 'Nicht aktuell'} · Stand ${timeNow(state.loadedAt)}`;
   } else if (state.loadedAt) {
-    el.innerHTML = `<span class="ok">${icon('check', 14, 2.5)}</span>Im Kalender · Stand ${timeNow(state.loadedAt)}`;
+    el.innerHTML = `<span class="ok">${icon('check', 14, 1.5)}</span>Im Kalender · Stand ${timeNow(state.loadedAt)}`;
   } else {
     el.textContent = '';
   }
@@ -790,25 +790,25 @@ function cardHtml(ev, isToday) {
     </div>${card}</div>`;
 }
 
-function categoryBadge(ev) {
+function categoryBadge(ev, withIcon) {
   if (!ev.category) return '';
   const color = categoryColor(ev.category);
-  return `<span class="badge">${color ? `<span class="dot" style="background:${color}"></span>` : ''}${esc(ev.category)}</span>`;
+  return `<span class="badge">${color ? `<span class="dot" style="background:${color}"></span>` : ''}${withIcon ? categoryIcon(ev.category, 14) : ''}${esc(ev.category)}</span>`;
 }
 
 function badgesHtml(ev, withStatus) {
   const b = [];
   if (!withStatus) b.push(markBadge(dpMark(ev)));
-  if (ev.draft) b.push(`<span class="badge draft">${icon('pencil', 12, 2.5)}Entwurf</span>`);
+  if (ev.draft) b.push(`<span class="badge draft">${icon('pencil', 12, 1.5)}Entwurf</span>`);
   if (withStatus) b.push(statusBadge(ev));
   if (ev.status === S.VERSCHOBEN) {
     const target = parseGermanDate(ev.verschobenAuf);
-    b.push(`<span class="badge warn">${icon('arrowRight', 12, 2.5)}${target ? `Verschoben auf ${esc(wdDayMonth(target))}` : 'Verschoben'}</span>`);
+    b.push(`<span class="badge warn">${icon('arrowRight', 12, 1.5)}${target ? `Verschoben auf ${esc(wdDayMonth(target))}` : 'Verschoben'}</span>`);
   }
-  if (ev.status === S.ABGESAGT && !withStatus) b.push(`<span class="badge off">${icon('x', 12, 2.5)}Abgesagt</span>`);
+  if (ev.status === S.ABGESAGT && !withStatus) b.push(`<span class="badge off">${icon('x', 12, 1.5)}Abgesagt</span>`);
   if (ev.status === S.LOESCHEN && !withStatus) b.push(`<span class="badge off">Wird gelöscht</span>`);
-  b.push(categoryBadge(ev));
-  if (ev.recurring) b.push(`<span class="badge">${icon('series', 12, 2.5)}Serie</span>`);
+  b.push(categoryBadge(ev, withStatus));
+  if (ev.recurring) b.push(`<span class="badge">${icon('series', 12, 1.5)}Serie</span>`);
   const from = movedFrom(ev);
   if (from) b.push(`<span class="badge plain">vom ${esc(from)} verschoben</span>`);
   if (!ev.synced && ev.status !== S.LOESCHEN) b.push(`<span class="badge plain">Noch nicht im Kalender</span>`);
@@ -818,7 +818,7 @@ function badgesHtml(ev, withStatus) {
 
 function statusBadge(ev) {
   switch (ev.status) {
-    case S.ABGESAGT: return `<span class="badge off">${icon('x', 12, 2.5)}Abgesagt</span>`;
+    case S.ABGESAGT: return `<span class="badge off">${icon('x', 12, 1.5)}Abgesagt</span>`;
     case S.VERSCHOBEN: return '';
     case S.LOESCHEN: return `<span class="badge off">Wird gelöscht</span>`;
     default: return `<span class="badge ok"><span class="dot"></span>Aktiv</span>`;
@@ -1020,13 +1020,13 @@ function openFzVehiclePicker() {
   const count = v => upcoming.filter(b => b.vehicles.includes(v)).length;
   const cur = state.fzFilter && !state.fzFilter.startsWith('@') ? state.fzFilter : '';
   const row = (v, label, sub, pic) => `<button class="opt v-opt${cur === v ? ' selected' : ''}" type="button" data-pick="${esc(v)}" aria-pressed="${cur === v}">
-      <span class="v-pic">${pic}</span><span class="grow">${esc(label)}<small>${esc(sub)}</small></span>${cur === v ? icon('check', 20, 2.5) : ''}</button>`;
+      <span class="v-pic">${pic}</span><span class="grow">${esc(label)}<small>${esc(sub)}</small></span>${cur === v ? icon('check', 20, 1.5) : ''}</button>`;
   openSheet(`<div class="sheet-scroll">
     ${grip}
     <div class="sheet-head"><div><h2 id="sheetTitle">Fahrzeug wählen</h2></div>${closeBtn()}</div>
     <div class="group-box v-list">
       ${row('', 'Alle Fahrzeuge', `${upcoming.length} ${upcoming.length === 1 ? 'Buchung' : 'Buchungen'}`, '')}
-      ${fz.vehicles.map(v => { const n = count(v); const call = fzInfo(v).call; return row(v, v, `${call ? call + ' · ' : ''}${n ? `${n} ${n === 1 ? 'Buchung' : 'Buchungen'}` : 'frei'}`, vIcon(v, 40)); }).join('')}
+      ${fz.vehicles.map(v => { const n = count(v); const call = fzInfo(v).call; return row(v, v, `${call ? call + ' · ' : ''}${n ? `${n} ${n === 1 ? 'Buchung' : 'Buchungen'}` : 'frei'}`, vIcon(v, 30)); }).join('')}
     </div>
   </div>`);
   bindClose();
@@ -1038,7 +1038,7 @@ function openFzVehiclePicker() {
 }
 
 function vchips(b) {
-  return b.vehicles.map(v => `<span class="vchip">${esc(v)}</span>`).join('');
+  return b.vehicles.map(v => `<span class="vchip">${vIcon(v, 16)}${esc(v)}</span>`).join('');
 }
 
 function fzCardHtml(b, isToday) {
@@ -1052,9 +1052,9 @@ function fzCardHtml(b, isToday) {
   const mk = fzMark(b);
   if (mk) { badges.push(markBadge(mk)); cls.push('is-new'); }
   if (b.state === 'requested') badges.push(`<span class="badge draft">Angefragt</span>`);
-  if (b.state === 'rejected') badges.push(`<span class="badge off">${icon('x', 12, 2.5)}Abgelehnt</span>`);
-  if (b.recurring) badges.push(`<span class="badge">${icon('series', 12, 2.5)}Serie</span>`);
-  if (fzOverlaps(b).length) badges.push(`<span class="badge warn">${icon('info', 12, 2.5)}Doppelt belegt</span>`);
+  if (b.state === 'rejected') badges.push(`<span class="badge off">${icon('x', 12, 1.5)}Abgelehnt</span>`);
+  if (b.recurring) badges.push(`<span class="badge">${icon('series', 12, 1.5)}Serie</span>`);
+  if (fzOverlaps(b).length) badges.push(`<span class="badge warn">${icon('info', 12, 1.5)}Doppelt belegt</span>`);
   return `<button class="${cls.join(' ')}" type="button" data-fz="${esc(b.id)}"
       aria-label="${esc(`${fzVehicles(b)}: ${b.purpose || 'ohne Zweck'}, ${longDate(b.date)}, ${fzTimeText(b)}${b.contact ? ', reserviert durch ' + b.contact : ''}`)}">
     <span class="tile" aria-hidden="true"><span class="wd">${esc(wdShort(day))}</span><span class="d">${toDate(day).getDate()}</span><span class="m">${esc(fmt(day, { month: 'short' }).replace('.', ''))}</span></span>
@@ -1100,7 +1100,7 @@ function renderFz() {
     ${showOpen ? `<button type="button" data-fzf="@open" class="open" aria-pressed="${state.fzFilter === '@open'}">Offen · ${pending.length}</button>` : ''}
     ${showMine ? `<button type="button" data-fzf="@mine" aria-pressed="${state.fzFilter === '@mine'}">Meine · ${mine.length}</button>` : ''}
     <button type="button" id="fzVehicle" class="fz-select${f0 && !f0.startsWith('@') ? ' on' : ''}" aria-haspopup="dialog"
-      aria-label="Fahrzeug wählen: ${esc(f0 && !f0.startsWith('@') ? f0 : 'alle')}">${f0 && !f0.startsWith('@') ? vIcon(f0, 26) : icon('truck', 16)}<span>${esc(f0 && !f0.startsWith('@') ? f0 : 'Alle Fahrzeuge')}</span>${icon('chevronDown', 14, 2.5)}</button>
+      aria-label="Fahrzeug wählen: ${esc(f0 && !f0.startsWith('@') ? f0 : 'alle')}">${f0 && !f0.startsWith('@') ? vIcon(f0, 20) : icon('navFahrzeuge', 18)}<span>${esc(f0 && !f0.startsWith('@') ? f0 : 'Alle Fahrzeuge')}</span>${icon('chevronDown', 14, 1.5)}</button>
   </div>`;
 
   if (isAdmin() && pending.length && state.fzFilter !== '@open') {
@@ -1157,7 +1157,7 @@ function renderFz() {
   }
   if (!groups.length) {
     const what = f && !f.startsWith('@') ? `für ${f} ` : '';
-    html += `<div class="empty">${icon('truck', 32)}<p>${q ? 'Keine Treffer.' : f === '@mine' ? 'Du hast keine kommenden Anfragen.' : `Keine kommenden Buchungen ${what}eingetragen.`}</p></div>`;
+    html += `<div class="empty">${icon('navFahrzeuge', 32)}<p>${q ? 'Keine Treffer.' : f === '@mine' ? 'Du hast keine kommenden Anfragen.' : `Keine kommenden Buchungen ${what}eingetragen.`}</p></div>`;
   } else if (fz.range && !q) {
     html += `<p class="small-note center fz-range">Gezeigt bis ${esc(fmt(fz.range.to, { day: '2-digit', month: '2-digit', year: 'numeric' }))} · Quelle: Google Kalender</p>`;
   }
@@ -1224,7 +1224,7 @@ function fzPlanHtml(fz, pick) {
     <div class="fz-plan" role="region" aria-label="Belegungsplan" tabindex="0">
       <table>
         <thead><tr><th scope="col" class="corner"><span class="sr-only">Fahrzeug</span></th>${days.map(d => `<th scope="col"${d === today ? ' class="is-today"' : ''}>${esc(wdShort(d))}<small>${esc(dayMonth(d))}</small></th>`).join('')}</tr></thead>
-        <tbody>${rows.map(v => `<tr><th scope="row"><span class="v-head">${vIcon(v, 30)}${esc(v)}</span></th>${days.map(d => `<td${d === today ? ' class="is-today"' : ''}>${cell(v, d)}</td>`).join('')}</tr>`).join('')}</tbody>
+        <tbody>${rows.map(v => `<tr><th scope="row"><span class="v-head">${vIcon(v, 22)}${esc(v)}</span></th>${days.map(d => `<td${d === today ? ' class="is-today"' : ''}>${cell(v, d)}</td>`).join('')}</tr>`).join('')}</tbody>
       </table>
     </div>
     <p class="small-note center fz-range">Gelb = angefragt · Antippen für Details${f && f.startsWith('@') ? ' · nur gefilterte Buchungen' : ''}</p>`;
@@ -1323,11 +1323,11 @@ function openFzDetail(id) {
   const acts = [];
   if (admin && b.state === 'requested') {
     acts.push(`<div class="tiles">
-      <button class="tile-btn ok" type="button" data-fza="confirm">${icon('check', 22, 2.5)}Bestätigen</button>
+      <button class="tile-btn ok" type="button" data-fza="confirm">${icon('check', 22, 1.5)}Bestätigen</button>
       <button class="tile-btn" type="button" data-fza="reject">${icon('ban', 22)}Ablehnen</button></div>`);
   }
   if (editable) acts.push(`<button class="btn${admin && b.state === 'requested' ? '' : ' primary'}" type="button" data-fza="edit">${icon('pencil', 20)}Bearbeiten</button>`);
-  if (!b.vehicles.length && admin && !b.recurring) acts.push(`<button class="btn primary" type="button" data-fza="edit">${icon('truck', 20)}Fahrzeuge zuordnen</button>`);
+  if (!b.vehicles.length && admin && !b.recurring) acts.push(`<button class="btn primary" type="button" data-fza="edit">${icon('navFahrzeuge', 20)}Fahrzeuge zuordnen</button>`);
   let del = '';
   if (admin) del = `<button class="btn danger" type="button" data-fza="delete">${b.recurring ? 'Ganze Serie löschen' : 'Löschen'}</button>`;
   else if (own && b.state !== 'confirmed') del = `<button class="btn danger" type="button" data-fza="delete">${b.state === 'rejected' ? 'Entfernen' : 'Anfrage zurückziehen'}</button>`;
@@ -1343,7 +1343,7 @@ function openFzDetail(id) {
     </div>
     <div class="facts">
       <div class="fact">${icon('calendar', 20)}<div><strong>${esc(relDayPrefix(b.date) + longDate(b.date))}</strong><span class="muted">${esc(fzTimeText(b))}</span></div></div>
-      ${b.vehicles.some(v => fzInfo(v).call) ? `<div class="fact">${icon('truck', 20)}<div class="fz-calls">${b.vehicles.map(v => `<span><strong>${esc(v)}</strong>${fzInfo(v).call ? ` <span class="muted">${esc(fzInfo(v).call)}</span>` : ''}</span>`).join('')}</div></div>` : ''}
+      ${b.vehicles.some(v => fzInfo(v).call) ? `<div class="fact">${icon('navFahrzeuge', 20)}<div class="fz-calls">${b.vehicles.map(v => `<span><strong>${esc(v)}</strong>${fzInfo(v).call ? ` <span class="muted">${esc(fzInfo(v).call)}</span>` : ''}</span>`).join('')}</div></div>` : ''}
       ${b.contact ? `<div class="fact">${icon('user', 20)}<div><strong>${esc(b.contact)}</strong><span class="muted">Reserviert durch</span></div></div>` : ''}
       ${b.location ? `<div class="fact">${icon('pin', 20)}<span>${esc(b.location)}</span></div>` : ''}
       ${b.source === 'google' ? `<div class="fact">${icon('note', 20)}<div><strong>${esc(b.title)}</strong><span class="muted">Eintrag im Google Kalender</span></div></div>` : ''}
@@ -1445,7 +1445,7 @@ function openFzForm(b, draft) {
     <div class="sheet-scroll">
       <div class="stack"><span class="label" id="fzVLabel">Fahrzeuge</span>
         <div class="chips fz-pick" role="group" aria-labelledby="fzVLabel">${state.fz.vehicles.map(v =>
-          `<button class="chip" type="button" data-v="${esc(v)}" aria-pressed="${sel.has(v)}"${fzInfo(v).call ? ` title="${esc(fzInfo(v).call)}"` : ''}>${vIcon(v, 36)}<span class="v-id">${esc(v)}</span><span class="busy-dot" aria-hidden="true"></span></button>`).join('')}</div>
+          `<button class="chip" type="button" data-v="${esc(v)}" aria-pressed="${sel.has(v)}"${fzInfo(v).call ? ` title="${esc(fzInfo(v).call)}"` : ''}>${vIcon(v, 28)}<span class="v-id">${esc(v)}</span><span class="busy-dot" aria-hidden="true"></span></button>`).join('')}</div>
         <p class="small-note" id="fzFree" aria-live="polite"></p>
       </div>
       <label class="switch-row">Ganztägig
@@ -1974,7 +1974,7 @@ function openDetail(ev) {
       : `<button class="btn primary" type="button" data-act="reactivate">${icon('refresh', 20)}Wieder aktivieren</button>
          <button class="btn" type="button" data-act="edit">${icon('pencil', 20)}Bearbeiten</button>`;
     const del = can('admin') ? `<button class="btn danger" type="button" data-act="delete">Löschen</button>` : '';
-    const pub = ev.draft && can('admin') ? `<button class="btn publish" type="button" data-act="publish">${icon('check', 20, 2.5)}Freigeben – für alle sichtbar</button>` : '';
+    const pub = ev.draft && can('admin') ? `<button class="btn publish" type="button" data-act="publish">${icon('check', 20, 1.5)}Freigeben – für alle sichtbar</button>` : '';
     actions = `${pub}${main}${last || del ? `<div class="foot-row"><span class="small-note">${last}</span>${del}</div>` : ''}`;
   }
 
@@ -2228,7 +2228,7 @@ function openForm(ev, opts) {
     const chip = (name, label) => {
       const color = name ? categoryColor(name) : null;
       const on = (category || '').toLowerCase() === (name || '').toLowerCase();
-      return `<button class="chip" type="button" data-cat="${esc(name)}" aria-pressed="${on}">${color ? `<span class="dot" style="background:${color}"></span>` : ''}${esc(label)}</button>`;
+      return `<button class="chip" type="button" data-cat="${esc(name)}" aria-pressed="${on}">${color ? `<span class="dot" style="background:${color}"></span>` : ''}${name ? categoryIcon(name, 16) : ''}${esc(label)}</button>`;
     };
     return `<div class="stack"><span class="label" id="catLabel">Kategorie</span>
       <div class="chips" role="group" aria-labelledby="catLabel">${opts.map(n => chip(n, n)).join('')}${chip('', 'Keine')}</div></div>`;
@@ -2442,7 +2442,7 @@ function renderMore() {
   const roleLabel = { admin: 'Admin', write: 'Schreiben', read: 'Lesen' }[state.role] || '';
   listEl.innerHTML = `
     <div class="more-brand" aria-hidden="true">
-      <div class="app-logo">${icon('calendarCheckFill', 22)}</div>
+      <div class="app-logo">${icon('calendar', 22)}</div>
       <div><span class="title-kicker">Dienstplan</span><span class="title-script">AchtzehnZwo</span></div>
     </div>
     <div class="group-box me-box">
@@ -2464,7 +2464,7 @@ function renderMore() {
       <span class="label">Verwaltung</span>
       <div class="group-box">
         <button class="opt" type="button" data-admin="Kategorien">${icon('tags', 20)}<span class="grow">Kategorien</span><span class="count">${state.categoryList.length || ''}</span>${icon('chevronRight', 18)}</button>
-        <button class="opt" type="button" data-admin="Fahrzeuge">${icon('truck', 20)}<span class="grow">Fahrzeuge</span><span class="count">${state.fz && state.fz.vehicles ? state.fz.vehicles.length : ''}</span>${icon('chevronRight', 18)}</button>
+        <button class="opt" type="button" data-admin="Fahrzeuge">${icon('navFahrzeuge', 20)}<span class="grow">Fahrzeuge</span><span class="count">${state.fz && state.fz.vehicles ? state.fz.vehicles.length : ''}</span>${icon('chevronRight', 18)}</button>
         <button class="opt" type="button" data-admin="Zugangscodes">${icon('key', 20)}<span class="grow">Zugangscodes</span><span class="count">${state.codeCount || ''}</span>${icon('chevronRight', 18)}</button>
         <button class="opt" type="button" data-admin="Import">${icon('plus', 20)}<span class="grow">Termine importieren</span>${icon('chevronRight', 18)}</button>
       </div>
@@ -2598,7 +2598,7 @@ function openCategorySheet(cat) {
   const count = cat ? cat.count : 0;
 
   const swatches = () => COLOR_ORDER.map(id => `
-      <button class="swatch-btn" type="button" data-color="${id}" aria-pressed="${id === colorId}" aria-label="${COLOR_NAMES[id]}" style="background:${realColor(id)}">${id === colorId ? icon('check', 22, 3) : ''}</button>`).join('') +
+      <button class="swatch-btn" type="button" data-color="${id}" aria-pressed="${id === colorId}" aria-label="${COLOR_NAMES[id]}" style="background:${realColor(id)}">${id === colorId ? icon('check', 22, 1.75) : ''}</button>`).join('') +
     [6, 8].map(id => `
       <button class="swatch-btn reserved" type="button" disabled aria-label="${COLOR_NAMES[id]} – reserviert für ${id === 6 ? 'Verschoben' : 'Abgesagt'}" style="--c:${realColor(id)}">${icon('ban', 18)}</button>`).join('');
 
@@ -2674,7 +2674,7 @@ function renderFleetPage() {
     <div class="group-box fleet-list">${list.map((v, i) => `
       <div class="opt fleet-row">
         <button class="fleet-main" type="button" data-fl-i="${i}">
-          <span class="v-pic">${vehicleIcon(v.pic, 44)}</span>
+          <span class="v-pic">${vehicleIcon(v.pic, 32)}</span>
           <span class="grow"><b>${esc(v.id)}</b><small>${esc([v.call, count(v.id) ? `${count(v.id)} ${count(v.id) === 1 ? 'kommende Buchung' : 'kommende Buchungen'}` : 'frei'].filter(Boolean).join(' · '))}</small></span>
         </button>
         <span class="fleet-move">
@@ -2721,7 +2721,7 @@ function openFleetSheet(v) {
   const today = todayIso();
   const busy = v ? state.fz.bookings.filter(b => fzEnd(b) >= today && b.vehicles.includes(v.id)).length : 0;
   const pics = () => Object.keys(PIC_NAMES).map(k => `
-      <button class="pic-btn" type="button" data-pic="${k}" aria-pressed="${k === pic}" aria-label="${esc(PIC_NAMES[k])}" title="${esc(PIC_NAMES[k])}">${vehicleIcon(k, 46)}</button>`).join('');
+      <button class="pic-btn" type="button" data-pic="${k}" aria-pressed="${k === pic}" aria-label="${esc(PIC_NAMES[k])}" title="${esc(PIC_NAMES[k])}">${vehicleIcon(k, 34)}</button>`).join('');
   openSheet(`${sheetBar(isNew ? 'Neues Fahrzeug' : v.id, 'flBack', 'flOk', isNew ? 'Anlegen' : 'Sichern')}
     <div class="sheet-scroll">
       <label class="field">Bezeichnung

@@ -527,7 +527,7 @@ function impStep3Html() {
       <td>${markHtml(it)}</td>
       <td class="nowrap">${esc(when)}</td>
       <td class="nowrap">${it.allDay ? '<span class="tbl-muted">Ganztägig</span>' : it.start ? esc(`${it.start}–${it.end}`) : ''}</td>
-      <td><b>${esc(it.subject)}</b>${it.recurrence ? `<span class="tbl-sub">${icon('series', 12, 2.5)} ${esc(repeatText({ recurrence: it.recurrence, date: it.date, recurring: true }))}</span>` : ''}</td>
+      <td><b>${esc(it.subject)}</b>${it.recurrence ? `<span class="tbl-sub">${icon('series', 12, 1.5)} ${esc(repeatText({ recurrence: it.recurrence, date: it.date, recurring: true }))}</span>` : ''}</td>
       <td>${esc(it.location)}</td>
       <td class="imp-catcell">${it.mark === 'error' ? (catName ? esc(catName) : '<span class="tbl-muted">–</span>') : `${color ? `<span class="dot" style="background:${color}"></span>` : ''}${catSelect(it, i)}`}</td>
       <td class="imp-reason">${esc(it.reason)}</td>

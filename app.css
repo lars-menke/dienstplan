@@ -1199,7 +1199,7 @@ html { font-size: 100%; }
 }
 .title-actions { display: flex; align-items: center; gap: 4px; flex: none; }
 .title-actions .icon-btn { border-color: transparent; background: transparent; color: var(--accent-text); }
-.add-btn .ic { width: 26px; height: 26px; stroke-width: 2.4; }
+.add-btn .ic { width: 26px; height: 26px; stroke-width: 1.5; }
 .today-btn { height: auto; min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: var(--accent-text); font-size: 1.0625rem; font-weight: 600; border-radius: 10px; }
 .today-btn:active, .title-actions .icon-btn:active { background: var(--chip); }
 /* Neu laden: am Handy reicht Herunterziehen – der Knopf zeigt sich nur während des Ziehens/Ladens */
@@ -1230,7 +1230,7 @@ html { font-size: 100%; }
 }
 .tabbar button .ic { width: 24px; height: 24px; }
 .tabbar button[aria-current="page"] { color: var(--accent-text); background: color-mix(in srgb, var(--chip) 85%, transparent); }
-.tabbar button[aria-current="page"] .ic { stroke-width: 2.4; }
+.tabbar button[aria-current="page"] .ic { stroke-width: 1.5; }
 .tabbar .tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tabbar .tab-badge { top: 2px; right: calc(50% - 26px); box-shadow: 0 0 0 2px var(--surface); }
 .list { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
@@ -1457,7 +1457,10 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
 :root[data-theme="dark"] { --vehicle: #ff5a52; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) { --vehicle: #ff5a52; } }
 .vic { flex: none; display: block; color: var(--vehicle); }
-.tabbar .vic { color: inherit; width: 32px; height: 19px; margin: 2px 0 3px; }
+.tabbar .vic, .vchip .vic, .seg .vic { color: inherit; }
+.vchip { gap: 4px; }
+.vchip .vic { margin-left: -2px; }
+.cat-ic { flex: none; }
 .fz-pick .chip { flex-direction: column; gap: 1px; height: auto; min-height: 54px; padding: 6px 4px 5px; line-height: 1.1; }
 .fz-pick .chip[aria-pressed="true"] { padding: 6px 3px 5px; }
 .fz-pick .chip .v-id { font-size: 0.8125rem; }
@@ -1467,7 +1470,7 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
 
 /* Fahrzeug wählen (Filter) */
 .v-list .v-opt { min-height: 56px; }
-.v-opt .v-pic { width: 44px; display: flex; justify-content: center; flex: none; color: var(--text); }
+.v-opt .v-pic { width: 36px; display: flex; justify-content: center; flex: none; color: var(--text); }
 .v-opt .grow { font-weight: 600; }
 .v-opt > .ic:last-child { color: var(--accent-text); }
 
@@ -1475,11 +1478,11 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
 .fleet-row { padding: 0 6px 0 0; gap: 0; }
 .fleet-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; min-height: 60px;
   background: none; border: 0; color: inherit; text-align: left; cursor: pointer; }
-.fleet-main .v-pic { width: 48px; display: flex; justify-content: center; flex: none; }
+.fleet-main .v-pic { width: 36px; display: flex; justify-content: center; flex: none; }
 .fleet-main .grow { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 1rem; min-width: 0; }
 .fleet-main .grow small { font-size: 0.8125rem; color: var(--muted); }
 .fleet-move { display: flex; gap: 2px; flex: none; }
-.fleet-move .icon-btn { width: 36px; height: 36px; }
+.fleet-move .icon-btn { width: 44px; height: 44px; }
 .fleet-move .icon-btn:disabled { opacity: .3; }
 .pic-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 @media (min-width: 520px) { .pic-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }

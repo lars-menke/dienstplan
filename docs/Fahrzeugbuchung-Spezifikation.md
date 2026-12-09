@@ -40,7 +40,25 @@ Die App bekommt einen zweiten Bereich **„Fahrzeuge“**: Belegung der Fahrzeug
 
 **Ignoriert** (vorerst): Anhänger, Bootanhänger – werden im Titel erkannt und übergangen; Einträge nur mit Anhänger erscheinen nicht. „JF“ allein (ohne „Bus“) ist kein Fahrzeug, sondern Teil des Zwecks (Jugendfeuerwehr).
 
-Die Liste liegt im Backend (`FAHRZEUGE`), Änderungen nur per Code-Änderung (selten).
+Die Liste pflegen Admins in der App (Mehr → Verwaltung → Fahrzeuge, Script-Eigenschaft `FAHRZEUGE_LISTE`); je Fahrzeug wird ein Piktogramm-Typ gewählt.
+
+**Piktogramme** (`icons.js`, `VEHICLE_ICON`; 24er-Raster, 1 px Strich, Seitenansicht mit Fahrerhaus rechts). Das Kürzel steht immer als Text daneben bzw. darunter:
+
+| Kürzel | Piktogramm | Merkmal |
+|---|---|---|
+| HLF | `fzHLF` | Kastenaufbau mit Leiter auf dem Dach |
+| LF | `fzLF` | Kastenaufbau mit zwei Geräteräumen |
+| TLF | `fzTLF` | runder Tank, Wasserwerfer |
+| DLK | `fzDLK` | Leiter mit Korb |
+| RW | `fzRW` | Kastenaufbau, Lichtmast, Seilwinde |
+| MTW | `fzMTW` | Kleinbus |
+| ELW | `fzELW` | Kleinbus mit Antennen |
+| KdoW | `fzKdoW` | Pkw |
+| GW-P | `fzGWP` | Pritsche mit Ladung |
+| GW-L | `fzGWL` | hoher Kofferaufbau |
+| JF-Bus | `fzJFBus` | Bus |
+
+Unbekannter Typ → allgemeines Fahrzeug `navFahrzeuge`.
 
 ## 4. Datenmodell
 

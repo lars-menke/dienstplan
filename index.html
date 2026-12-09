@@ -32,7 +32,7 @@
   <!-- Anmeldung (unabhängig vom Theme, V2 8.10) -->
   <section class="login" id="login" hidden aria-labelledby="loginTitle">
     <div class="login-hero">
-      <div class="login-logo" data-icon="calendarCheckFill" data-size="44"></div>
+      <div class="login-logo" data-icon="calendarCheck" data-size="44"></div>
       <h1 id="loginTitle" aria-label="Dienstplan AchtzehnZwo">
         <span class="title-kicker" aria-hidden="true">Dienstplan</span>
         <span class="title-script" aria-hidden="true">AchtzehnZwo</span>
@@ -55,7 +55,7 @@
       <div class="wrap head">
         <div class="head-row">
           <div class="brand-mark">
-            <span class="brand-logo" data-icon="calendarCheckFill" data-size="22" aria-hidden="true"></span>
+            <span class="brand-logo" data-icon="calendar" data-size="14" aria-hidden="true"></span>
             <span class="title-script" aria-hidden="true">AchtzehnZwo</span>
             <h1 class="large-title" id="pageTitle">Dienstplan</h1>
           </div>
@@ -83,9 +83,9 @@
     <!-- Ansicht, Stand, Suche: Anfang des Inhalts (scrollen mit) -->
     <section class="hero wrap" id="hero">
       <div class="seg view-seg" id="viewSeg" role="group" aria-label="Ansicht">
-        <button type="button" aria-pressed="true" id="btnList" data-view="list">Liste</button>
-        <button type="button" aria-pressed="false" id="btnWeek" data-view="week">Woche</button>
-        <button type="button" aria-pressed="false" id="btnTable" data-view="table" hidden>Tabelle</button>
+        <button type="button" aria-pressed="true" id="btnList" data-view="list"><span data-icon="viewListe" data-size="18"></span>Liste</button>
+        <button type="button" aria-pressed="false" id="btnWeek" data-view="week"><span data-icon="viewWoche" data-size="18"></span>Woche</button>
+        <button type="button" aria-pressed="false" id="btnTable" data-view="table" hidden><span data-icon="viewTabelle" data-size="18"></span>Tabelle</button>
       </div>
       <p class="sync" id="syncState" aria-live="polite"></p>
       <label class="search" id="searchBox">
@@ -99,9 +99,9 @@
     <div class="fade" aria-hidden="true"></div>
     <!-- Tab-Leiste (iOS): Bereiche der App; am Laptop oben mittig -->
     <nav class="tabbar" id="tabbar" aria-label="Bereiche">
-      <button type="button" id="tabDp" data-tab="dp" aria-current="page"><span data-icon="calendarFill" data-size="22"></span><span class="tab-label">Dienstplan</span></button>
-      <button type="button" id="btnFz" data-tab="fz"><span data-icon="truck" data-size="22"></span><span class="tab-label">Fahrzeuge</span></button>
-      <button type="button" id="btnMore" data-tab="more"><span data-icon="more" data-size="22"></span><span class="tab-label">Mehr</span></button>
+      <button type="button" id="tabDp" data-tab="dp" aria-current="page"><span data-icon="navDienstplan" data-size="24"></span><span class="tab-label">Dienstplan</span></button>
+      <button type="button" id="btnFz" data-tab="fz"><span data-icon="navFahrzeuge" data-size="24"></span><span class="tab-label">Fahrzeuge</span></button>
+      <button type="button" id="btnMore" data-tab="more"><span data-icon="navMehr" data-size="24"></span><span class="tab-label">Mehr</span></button>
     </nav>
   </div>
 

@@ -42,23 +42,17 @@ Die App bekommt einen zweiten Bereich **„Fahrzeuge“**: Belegung der Fahrzeug
 
 Die Liste pflegen Admins in der App (Mehr → Verwaltung → Fahrzeuge, Script-Eigenschaft `FAHRZEUGE_LISTE`); je Fahrzeug wird ein Piktogramm-Typ gewählt.
 
-**Piktogramme** (`icons.js`, `VEHICLE_ICON`; 24er-Raster, 1 px Strich, Seitenansicht mit Fahrerhaus rechts). Das Kürzel steht immer als Text daneben bzw. darunter:
+**Taktische Zeichen** (`tz.js`, nach Jonas Köritz, CC BY 4.0; weiß mit roten Linien und Schrift). Das Zeichen richtet sich nach dem gewählten Typ:
 
-| Kürzel | Piktogramm | Merkmal |
-|---|---|---|
-| HLF | `fzHLF` | Kastenaufbau mit Leiter auf dem Dach |
-| LF | `fzLF` | Kastenaufbau mit zwei Geräteräumen |
-| TLF | `fzTLF` | runder Tank, Wasserwerfer |
-| DLK | `fzDLK` | Leiter mit Korb |
-| RW | `fzRW` | Kastenaufbau, Lichtmast, Seilwinde |
-| MTW | `fzMTW` | Kleinbus |
-| ELW | `fzELW` | Kleinbus mit Antennen |
-| KdoW | `fzKdoW` | Pkw |
-| GW-P | `fzGWP` | Pritsche mit Ladung |
-| GW-L | `fzGWL` | hoher Kofferaufbau |
-| JF-Bus | `fzJFBus` | Bus |
+| Typ | Zeichen |
+|---|---|
+| HLF, LF, TLF | Pumpe: waagerechte Linie mit Pfeilspitze nach rechts, Kürzel oben links; drei Räder |
+| DLK | Leiter (schräge Linie mit Korb), Kürzel oben links; zwei Räder |
+| RW | Hilfeleistung (Gerät mit Seil), Kürzel oben links; drei Räder |
+| MTW, ELW, KdoW, JF-Bus | Kürzel mittig; zwei Räder |
+| GW-L, GW-P | Kürzel mittig; drei Räder (schwere Fahrzeuge) |
 
-Unbekannter Typ → allgemeines Fahrzeug `navFahrzeuge`.
+Weicht die Bezeichnung vom Typ ab (z. B. „LF 2“), steht die Bezeichnung im Zeichen. Unbekannter Typ → GW-L.
 
 ## 4. Datenmodell
 

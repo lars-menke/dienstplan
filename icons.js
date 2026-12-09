@@ -57,7 +57,7 @@ const ICON_PATHS = {
   fzGWL: '<path d="M2 16.5V4.75A.75.75 0 0 1 2.75 4h11.75V8.5h4.2a1 1 0 0 1 .8.4l2.6 3.5a1 1 0 0 1 .2.6v3.9h-2a2.5 2.5 0 0 0-5 0h-6a2.5 2.5 0 0 0-5 0z"/><path d="M15.8 9.8h2.6l1.9 2.6h-4.5z"/><path d="M16.2 8.5V7.5h1.8v1"/><path d="M2 10h12.5"/><path d="M4 6h8.5"/><path d="M4 7.8h5"/><path d="M1 9.5v5"/><circle cx="6.5" cy="17" r="2"/><circle cx="6.5" cy="17" r=".5" fill="currentColor"/><circle cx="17.5" cy="17" r="2"/><circle cx="17.5" cy="17" r=".5" fill="currentColor"/>', // GW-L – Gerätewagen Logistik
   fzJFBus: '<path d="M2 16.5V6.5A1.5 1.5 0 0 1 3.5 5h16a2 2 0 0 1 2 1.8l.5 4.2v3.9h-2a2.5 2.5 0 0 0-5 0h-6a2.5 2.5 0 0 0-5 0z"/><rect x="3.5" y="6.5" width="3.8" height="4" rx=".5"/><rect x="8.3" y="6.5" width="3.8" height="4" rx=".5"/><rect x="13.1" y="6.5" width="2.9" height="4" rx=".5"/><path d="M17.2 6.5h2.6l.6 4h-3.2z"/><path d="M2 12.5h20"/><circle cx="6.5" cy="17" r="2"/><circle cx="6.5" cy="17" r=".5" fill="currentColor"/><circle cx="17.5" cy="17" r="2"/><circle cx="17.5" cy="17" r=".5" fill="currentColor"/>', // JF-Bus – Bus der Jugendfeuerwehr
   navDienstplan: '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18"/><path d="M8 3v3"/><path d="M16 3v3"/><circle cx="6.5" cy="7" r=".5" fill="currentColor"/><path d="M8.5 15l2.3 2.3 4.7-4.6"/>', // Dienstplan (Reiter)
-  navFahrzeuge: '<path d="M2 16.5V7.75A.75.75 0 0 1 2.75 7h11.75V8.5h4.2a1 1 0 0 1 .8.4l2.6 3.5a1 1 0 0 1 .2.6v3.9h-2a2.5 2.5 0 0 0-5 0h-6a2.5 2.5 0 0 0-5 0z"/><path d="M15.8 9.8h2.6l1.9 2.6h-4.5z"/><path d="M16.2 8.5V7.5h1.8v1"/><rect x="3.2" y="8.5" width="4.8" height="4.5" rx=".5"/><path d="M3.2 10.75h4.8"/><rect x="9.2" y="8.5" width="4.1" height="4.5" rx=".5"/><path d="M9.2 10.75h4.1"/><circle cx="6.5" cy="17" r="2"/><circle cx="6.5" cy="17" r=".5" fill="currentColor"/><circle cx="17.5" cy="17" r="2"/><circle cx="17.5" cy="17" r=".5" fill="currentColor"/>', // Fahrzeuge (Reiter)
+  navFahrzeuge: '<path d="M3 5q9 3.5 18 0v11H3z"/><circle cx="6.5" cy="18.8" r="1.6"/><circle cx="12" cy="18.8" r="1.6"/><circle cx="17.5" cy="18.8" r="1.6"/><path d="M3 11h18"/><path d="M15 11l6-4.5"/><path d="M15 11l6 5"/>', // Fahrzeuge (Reiter), angelehnt an das taktische Zeichen
   navMehr: '<circle cx="12" cy="12" r="9"/><circle cx="7.8" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="16.2" cy="12" r="1.2" fill="currentColor" stroke="none"/>', // Mehr (Reiter)
   viewListe: '<rect x="3" y="3.5" width="18" height="7.5" rx="2"/><rect x="5" y="5.25" width="4" height="4" rx="1"/><path d="M11 6.2h7"/><path d="M11 8.5h4.5"/><rect x="3" y="13" width="18" height="7.5" rx="2"/><rect x="5" y="14.75" width="4" height="4" rx="1"/><path d="M11 15.7h7"/><path d="M11 18h4.5"/>', // Liste (Ansicht)
   viewWoche: '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18"/><path d="M8 3v3"/><path d="M16 3v3"/><path d="M9 9.5V21"/><path d="M15 9.5V21"/><rect x="10.6" y="12" width="2.8" height="4" rx=".7" fill="currentColor" stroke="none"/><rect x="16.6" y="14.5" width="2.8" height="3.5" rx=".7" fill="currentColor" stroke="none"/>', // Woche (Ansicht)
@@ -67,33 +67,39 @@ const ICON_PATHS = {
   katTradition: '<path d="M5 21.5V4.5"/><circle cx="5" cy="3" r="1.2"/><path d="M3 21.5h4"/><path d="M5 5.5c2.5-1.2 4.5 1.2 7 0s4.5-1.2 7 0v7c-2.5-1.2-4.5 1.2-7 0s-4.5-1.2-7 0"/><circle cx="12" cy="9" r="1.8"/>', // Kategorie Tradition
 };
 
-function icon(name, size = 20, strokeWidth = 1) {
+/** Füllung für den aktiven Zustand (leichte Fläche hinter dem Strich). */
+const ICON_FILLS = {
+  navDienstplan: '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/>',
+  navFahrzeuge: '<path d="M3 5q9 3.5 18 0v11H3z"/>',
+  navMehr: '<circle cx="12" cy="12" r="9"/>',
+  viewListe: '<rect x="3" y="3.5" width="18" height="7.5" rx="2"/><rect x="3" y="13" width="18" height="7.5" rx="2"/>',
+  viewWoche: '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/>',
+  viewTabelle: '<path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h13A2.5 2.5 0 0 1 21 6.5v2H3z"/>',
+};
+
+/** icon(name, size, opts): opts = Strichstärke (Zahl) oder { strokeWidth, filled }.
+ * filled legt die Fläche aus ICON_FILLS hinter den Strich (Klasse ic-fill; sichtbar nur bei aria-current/aria-pressed, siehe app.css). */
+function icon(name, size = 20, opts) {
+  const o = typeof opts === 'number' ? { strokeWidth: opts } : (opts || {});
+  const strokeWidth = o.strokeWidth || 1;
+  const fill = o.filled && ICON_FILLS[name] ? `<g class="ic-fill" fill="currentColor" fill-opacity=".22" stroke="none">${ICON_FILLS[name]}</g>` : '';
   const paths = ICON_PATHS[name] || '';
   return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" ` +
-    `stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
+    `stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${fill}${paths}</svg>`;
 }
 
 /** Füllt alle Elemente mit data-icon="name" (optional data-size). */
 function hydrateIcons(root = document) {
   root.querySelectorAll('[data-icon]').forEach(el => {
     const size = +el.dataset.size || 20;
-    el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon, size));
+    el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon, size, { filled: 'filled' in el.dataset }));
+    el.removeAttribute('data-filled');
     el.removeAttribute('data-icon');
   });
 }
 
-/** Piktogramm-Typ (Kürzel aus der Fahrzeugverwaltung) → Icon-Name. */
+/** Piktogramm-Typ → Strich-Icon (Reserve; in der App stehen Fahrzeuge als taktische Zeichen, tz.js). */
 const VEHICLE_ICON = { 'HLF': 'fzHLF', 'LF': 'fzLF', 'TLF': 'fzTLF', 'DLK': 'fzDLK', 'RW': 'fzRW', 'MTW': 'fzMTW', 'ELW': 'fzELW', 'KdoW': 'fzKdoW', 'GW-P': 'fzGWP', 'GW-L': 'fzGWL', 'JF-Bus': 'fzJFBus' };
 /** Kategorie → Icon-Name. Vom Admin neu angelegte Kategorien haben kein Piktogramm. */
 const CATEGORY_ICON = { 'Übung': 'katUebung', 'Besprechung': 'katBesprechung', 'Tradition': 'katTradition' };
 
-/** Piktogramm zum Fahrzeugtyp (unbekannt → allgemeines Fahrzeug). Dekorativ, das Kürzel steht daneben. */
-function vehicleIcon(pic, size = 20) {
-  return icon(VEHICLE_ICON[pic] || 'navFahrzeuge', size).replace('class="ic"', 'class="ic vic"');
-}
-
-/** Piktogramm zur Kategorie oder '' (Groß/Klein egal). */
-function categoryIcon(name, size = 16) {
-  const key = Object.keys(CATEGORY_ICON).find(k => k.toLowerCase() === String(name || '').trim().toLowerCase());
-  return key ? icon(CATEGORY_ICON[key], size).replace('class="ic"', 'class="ic cat-ic"') : '';
-}

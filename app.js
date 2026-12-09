@@ -777,7 +777,7 @@ function cardHtml(ev, isToday) {
       aria-label="${esc(`${ev.subject}, ${longDate(ev.date)}, ${timeText(ev)}${statusWord}`)}">
     <span class="tile" aria-hidden="true"><span class="wd">${esc(wdShort(ev.date))}</span><span class="d">${toDate(ev.date).getDate()}</span><span class="m">${esc(fmt(ev.date, { month: 'short' }).replace('.', ''))}</span></span>
     <span class="card-body" aria-hidden="true">
-      <span class="card-title">${esc(ev.subject)}</span>
+      <span class="card-title">${categoryBadge(ev.category, 20)}${esc(ev.subject)}</span>
       <span class="card-meta">${meta}</span>
       ${saving ? `<span class="badges"><span class="badge off saving"><span class="spin"></span>${esc(saving)}</span></span>` : badgesHtml(ev, false)}
     </span>
@@ -790,10 +790,21 @@ function cardHtml(ev, isToday) {
     </div>${card}</div>`;
 }
 
-function categoryBadge(ev, withIcon) {
+function categoryPill(ev) {
   if (!ev.category) return '';
   const color = categoryColor(ev.category);
-  return `<span class="badge">${color ? `<span class="dot" style="background:${color}"></span>` : ''}${withIcon ? categoryIcon(ev.category, 14) : ''}${esc(ev.category)}</span>`;
+  return `<span class="badge">${color ? `<span class="dot" style="background:${color}"></span>` : ''}${esc(ev.category)}</span>`;
+}
+
+/** Kategorie-Plakette: Kreis in der Kalenderfarbe mit Piktogramm (66 %), weiß – bei Banane dunkel.
+ * Kategorien ohne eigenes Piktogramm (vom Admin neu angelegt): nur der farbige Punkt. */
+function categoryBadge(name, size = 20) {
+  if (!name) return '';
+  const color = categoryColor(name);
+  const key = Object.keys(CATEGORY_ICON).find(k => k.toLowerCase() === String(name).trim().toLowerCase());
+  if (!key) return color ? `<span class="dot" style="background:${color}"></span>` : '';
+  const ink = (color || '').toLowerCase() === '#f6bf26' ? '#1b1b1b' : '#fff';
+  return `<span class="cat-badge" style="width:${size}px;height:${size}px;background:${color || 'var(--muted)'};color:${ink}" aria-hidden="true">${icon(CATEGORY_ICON[key], Math.round(size * 0.66), size < 32 ? 2 : 1.5)}</span>`;
 }
 
 function badgesHtml(ev, withStatus) {
@@ -807,7 +818,7 @@ function badgesHtml(ev, withStatus) {
   }
   if (ev.status === S.ABGESAGT && !withStatus) b.push(`<span class="badge off">${icon('x', 12, 1.5)}Abgesagt</span>`);
   if (ev.status === S.LOESCHEN && !withStatus) b.push(`<span class="badge off">Wird gelöscht</span>`);
-  b.push(categoryBadge(ev, withStatus));
+  b.push(categoryPill(ev));
   if (ev.recurring) b.push(`<span class="badge">${icon('series', 12, 1.5)}Serie</span>`);
   const from = movedFrom(ev);
   if (from) b.push(`<span class="badge plain">vom ${esc(from)} verschoben</span>`);
@@ -992,7 +1003,14 @@ const fzMine = b => b.source === 'app' && b.requestedBy === state.user;
 const fzVehicles = b => b.vehicles.join(' + ');
 /** Fahrzeug-Stammdaten (Funkrufname, Piktogramm) – von Admins gepflegt. */
 const fzInfo = id => ((state.fz && state.fz.fleet) || []).find(v => v.id === id) || { id, call: '', pic: id, alias: [] };
-const vIcon = (id, w) => vehicleIcon(fzInfo(id).pic, w);
+/** Fahrzeug als taktisches Zeichen (tz.js). Typ aus der Fahrzeugverwaltung; weicht die Bezeichnung
+ * vom Typ ab (z. B. „LF 2“), steht die Bezeichnung im Zeichen. withLabel → role="img" mit Klartext. */
+function vSign(id, w, withLabel, pic) {
+  pic = pic || fzInfo(id).pic || (PIC_NAMES[id] ? id : 'GW-L');
+  let s = tacticalSign(pic, w, withLabel ? esc(`${id} – ${PIC_NAMES[pic] || id}`) : undefined);
+  if (id !== pic) s = s.replace(`>${pic}</text>`, `>${esc(id)}</text>`);
+  return s;
+}
 
 function fzTimeText(b) {
   if (b.allDay) return b.endDate && b.endDate !== b.date ? `Ganztägig bis ${wdDayMonth(b.endDate)}` : 'Ganztägig';
@@ -1026,7 +1044,7 @@ function openFzVehiclePicker() {
     <div class="sheet-head"><div><h2 id="sheetTitle">Fahrzeug wählen</h2></div>${closeBtn()}</div>
     <div class="group-box v-list">
       ${row('', 'Alle Fahrzeuge', `${upcoming.length} ${upcoming.length === 1 ? 'Buchung' : 'Buchungen'}`, '')}
-      ${fz.vehicles.map(v => { const n = count(v); const call = fzInfo(v).call; return row(v, v, `${call ? call + ' · ' : ''}${n ? `${n} ${n === 1 ? 'Buchung' : 'Buchungen'}` : 'frei'}`, vIcon(v, 30)); }).join('')}
+      ${fz.vehicles.map(v => { const n = count(v); const call = fzInfo(v).call; return row(v, v, `${call ? call + ' · ' : ''}${n ? `${n} ${n === 1 ? 'Buchung' : 'Buchungen'}` : 'frei'}`, vSign(v, 48)); }).join('')}
     </div>
   </div>`);
   bindClose();
@@ -1038,7 +1056,7 @@ function openFzVehiclePicker() {
 }
 
 function vchips(b) {
-  return b.vehicles.map(v => `<span class="vchip">${vIcon(v, 16)}${esc(v)}</span>`).join('');
+  return b.vehicles.map(v => vSign(v, 56, true)).join('');
 }
 
 function fzCardHtml(b, isToday) {
@@ -1100,7 +1118,7 @@ function renderFz() {
     ${showOpen ? `<button type="button" data-fzf="@open" class="open" aria-pressed="${state.fzFilter === '@open'}">Offen · ${pending.length}</button>` : ''}
     ${showMine ? `<button type="button" data-fzf="@mine" aria-pressed="${state.fzFilter === '@mine'}">Meine · ${mine.length}</button>` : ''}
     <button type="button" id="fzVehicle" class="fz-select${f0 && !f0.startsWith('@') ? ' on' : ''}" aria-haspopup="dialog"
-      aria-label="Fahrzeug wählen: ${esc(f0 && !f0.startsWith('@') ? f0 : 'alle')}">${f0 && !f0.startsWith('@') ? vIcon(f0, 20) : icon('navFahrzeuge', 18)}<span>${esc(f0 && !f0.startsWith('@') ? f0 : 'Alle Fahrzeuge')}</span>${icon('chevronDown', 14, 1.5)}</button>
+      aria-label="Fahrzeug wählen: ${esc(f0 && !f0.startsWith('@') ? f0 : 'alle')}">${f0 && !f0.startsWith('@') ? vSign(f0, 36) : icon('navFahrzeuge', 18)}<span>${esc(f0 && !f0.startsWith('@') ? f0 : 'Alle Fahrzeuge')}</span>${icon('chevronDown', 14, 1.5)}</button>
   </div>`;
 
   if (isAdmin() && pending.length && state.fzFilter !== '@open') {
@@ -1224,7 +1242,7 @@ function fzPlanHtml(fz, pick) {
     <div class="fz-plan" role="region" aria-label="Belegungsplan" tabindex="0">
       <table>
         <thead><tr><th scope="col" class="corner"><span class="sr-only">Fahrzeug</span></th>${days.map(d => `<th scope="col"${d === today ? ' class="is-today"' : ''}>${esc(wdShort(d))}<small>${esc(dayMonth(d))}</small></th>`).join('')}</tr></thead>
-        <tbody>${rows.map(v => `<tr><th scope="row"><span class="v-head">${vIcon(v, 22)}${esc(v)}</span></th>${days.map(d => `<td${d === today ? ' class="is-today"' : ''}>${cell(v, d)}</td>`).join('')}</tr>`).join('')}</tbody>
+        <tbody>${rows.map(v => `<tr><th scope="row"><span class="v-head">${vSign(v, 44, true)}</span></th>${days.map(d => `<td${d === today ? ' class="is-today"' : ''}>${cell(v, d)}</td>`).join('')}</tr>`).join('')}</tbody>
       </table>
     </div>
     <p class="small-note center fz-range">Gelb = angefragt · Antippen für Details${f && f.startsWith('@') ? ' · nur gefilterte Buchungen' : ''}</p>`;
@@ -1445,7 +1463,7 @@ function openFzForm(b, draft) {
     <div class="sheet-scroll">
       <div class="stack"><span class="label" id="fzVLabel">Fahrzeuge</span>
         <div class="chips fz-pick" role="group" aria-labelledby="fzVLabel">${state.fz.vehicles.map(v =>
-          `<button class="chip" type="button" data-v="${esc(v)}" aria-pressed="${sel.has(v)}"${fzInfo(v).call ? ` title="${esc(fzInfo(v).call)}"` : ''}>${vIcon(v, 28)}<span class="v-id">${esc(v)}</span><span class="busy-dot" aria-hidden="true"></span></button>`).join('')}</div>
+          `<button class="chip" type="button" data-v="${esc(v)}" aria-pressed="${sel.has(v)}"${fzInfo(v).call ? ` title="${esc(fzInfo(v).call)}"` : ''}>${vSign(v, 64, true)}<span class="busy-dot" aria-hidden="true"></span></button>`).join('')}</div>
         <p class="small-note" id="fzFree" aria-live="polite"></p>
       </div>
       <label class="switch-row">Ganztägig
@@ -1983,7 +2001,7 @@ function openDetail(ev) {
     <div class="sheet-head">
       <div>
         ${badgesHtml(ev, true)}
-        <h2 id="sheetTitle">${esc(ev.subject)}</h2>
+        <h2 id="sheetTitle">${categoryBadge(ev.category, 20)}${esc(ev.subject)}</h2>
       </div>
       ${closeBtn()}
     </div>
@@ -2228,7 +2246,7 @@ function openForm(ev, opts) {
     const chip = (name, label) => {
       const color = name ? categoryColor(name) : null;
       const on = (category || '').toLowerCase() === (name || '').toLowerCase();
-      return `<button class="chip" type="button" data-cat="${esc(name)}" aria-pressed="${on}">${color ? `<span class="dot" style="background:${color}"></span>` : ''}${name ? categoryIcon(name, 16) : ''}${esc(label)}</button>`;
+      return `<button class="chip" type="button" data-cat="${esc(name)}" aria-pressed="${on}">${name ? categoryBadge(name, 24) : ''}${esc(label)}</button>`;
     };
     return `<div class="stack"><span class="label" id="catLabel">Kategorie</span>
       <div class="chips" role="group" aria-labelledby="catLabel">${opts.map(n => chip(n, n)).join('')}${chip('', 'Keine')}</div></div>`;
@@ -2486,6 +2504,8 @@ function renderMore() {
     <div class="group-box">
       <button class="opt danger-row" type="button" id="xLogout">${icon('logout', 20)}<span class="grow">Abmelden</span></button>
     </div>
+
+    <p class="small-note credits">Taktische Zeichen nach der Sammlung von Jonas Köritz (<a href="https://github.com/jonas-koeritz/Taktische-Zeichen" target="_blank" rel="noopener">github.com/jonas-koeritz/Taktische-Zeichen</a>), Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
 `;
 
   $('#xPdf').onclick = () => openPdfSheet();
@@ -2674,7 +2694,7 @@ function renderFleetPage() {
     <div class="group-box fleet-list">${list.map((v, i) => `
       <div class="opt fleet-row">
         <button class="fleet-main" type="button" data-fl-i="${i}">
-          <span class="v-pic">${vehicleIcon(v.pic, 32)}</span>
+          <span class="v-pic">${vSign(v.id, 48, false, v.pic)}</span>
           <span class="grow"><b>${esc(v.id)}</b><small>${esc([v.call, count(v.id) ? `${count(v.id)} ${count(v.id) === 1 ? 'kommende Buchung' : 'kommende Buchungen'}` : 'frei'].filter(Boolean).join(' · '))}</small></span>
         </button>
         <span class="fleet-move">
@@ -2721,7 +2741,7 @@ function openFleetSheet(v) {
   const today = todayIso();
   const busy = v ? state.fz.bookings.filter(b => fzEnd(b) >= today && b.vehicles.includes(v.id)).length : 0;
   const pics = () => Object.keys(PIC_NAMES).map(k => `
-      <button class="pic-btn" type="button" data-pic="${k}" aria-pressed="${k === pic}" aria-label="${esc(PIC_NAMES[k])}" title="${esc(PIC_NAMES[k])}">${vehicleIcon(k, 34)}</button>`).join('');
+      <button class="pic-btn" type="button" data-pic="${k}" aria-pressed="${k === pic}" aria-label="${esc(PIC_NAMES[k])}" title="${esc(PIC_NAMES[k])}">${tacticalSign(k, 64)}</button>`).join('');
   openSheet(`${sheetBar(isNew ? 'Neues Fahrzeug' : v.id, 'flBack', 'flOk', isNew ? 'Anlegen' : 'Sichern')}
     <div class="sheet-scroll">
       <label class="field">Bezeichnung

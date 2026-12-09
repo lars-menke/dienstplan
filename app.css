@@ -165,6 +165,13 @@
   font-style: normal;
   font-display: swap;
 }
+@font-face {
+  font-family: "Roboto Slab";
+  src: url("fonts/roboto-slab-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 
 .title-kicker {
   display: block;
@@ -1199,7 +1206,7 @@ html { font-size: 100%; }
 }
 .title-actions { display: flex; align-items: center; gap: 4px; flex: none; }
 .title-actions .icon-btn { border-color: transparent; background: transparent; color: var(--accent-text); }
-.add-btn .ic { width: 26px; height: 26px; stroke-width: 1.5; }
+.add-btn .ic { width: 26px; height: 26px; }
 .today-btn { height: auto; min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: var(--accent-text); font-size: 1.0625rem; font-weight: 600; border-radius: 10px; }
 .today-btn:active, .title-actions .icon-btn:active { background: var(--chip); }
 /* Neu laden: am Handy reicht Herunterziehen – der Knopf zeigt sich nur während des Ziehens/Ladens */
@@ -1230,7 +1237,6 @@ html { font-size: 100%; }
 }
 .tabbar button .ic { width: 24px; height: 24px; }
 .tabbar button[aria-current="page"] { color: var(--accent-text); background: color-mix(in srgb, var(--chip) 85%, transparent); }
-.tabbar button[aria-current="page"] .ic { stroke-width: 1.5; }
 .tabbar .tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tabbar .tab-badge { top: 2px; right: calc(50% - 26px); box-shadow: 0 0 0 2px var(--surface); }
 .list { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
@@ -1238,7 +1244,7 @@ html { font-size: 100%; }
 
 /* Laptop/Tablet: Tab-Leiste oben mittig (wie iPadOS), Titel darunter – ab Tabletbreite, damit die Tabellen-Aktionsleiste unten frei bleibt */
 @media (min-width: 768px) {
-  .tabbar { top: calc(10px + env(safe-area-inset-top)); bottom: auto; width: 380px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tabbar { top: calc(10px + env(safe-area-inset-top)); bottom: auto; width: 440px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tabbar button { flex-direction: row; gap: 8px; min-height: 40px; font-size: 0.875rem; }
   .tabbar button .ic { width: 20px; height: 20px; }
   .tabbar .tab-badge { top: 4px; right: 8px; }
@@ -1451,26 +1457,36 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
   background: var(--accent-soft); color: var(--accent-text);
 }
 
-/* ---------- Fahrzeug-Piktogramme ---------- */
-/* Fahrzeug-Piktogramme in Feuerwehrrot, unabhängig von der Akzentfarbe */
-:root { --vehicle: #c62828; }
-:root[data-theme="dark"] { --vehicle: #ff5a52; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --vehicle: #ff5a52; } }
-.vic { flex: none; display: block; color: var(--vehicle); }
-.tabbar .vic, .vchip .vic, .seg .vic { color: inherit; }
-.vchip { gap: 4px; }
-.vchip .vic { margin-left: -2px; }
-.cat-ic { flex: none; }
-.fz-pick .chip { flex-direction: column; gap: 1px; height: auto; min-height: 54px; padding: 6px 4px 5px; line-height: 1.1; }
-.fz-pick .chip[aria-pressed="true"] { padding: 6px 3px 5px; }
-.fz-pick .chip .v-id { font-size: 0.8125rem; }
-.fz-pick .chip .busy-dot { position: absolute; top: 5px; right: 5px; margin: 0; }
-.v-head { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.v-head .vic { opacity: 1; }
+/* ---------- Fahrzeuge als taktische Zeichen (tz.js) ---------- */
+/* Bleiben in jedem Design weiß/rot wie auf der Lagekarte – keine Theme-Farben. */
+.tz { display: block; flex: none; overflow: visible; }
+.vchips { gap: 6px; align-items: flex-end; }
+.fz-pick .chip { flex-direction: column; justify-content: center; height: 60px; min-height: 60px; padding: 0 4px; }
+.fz-pick .chip[aria-pressed="true"] { padding: 0 3px; border: 2px solid var(--accent); background: var(--accent-soft); color: var(--text); }
+.fz-pick .chip .busy-dot { position: absolute; top: 4px; right: 4px; margin: 0; }
+.v-head { display: inline-flex; }
+.fz-select .tz { margin: -4px 0; }
+
+/* Kategorie-Plakette */
+.cat-badge { display: inline-grid; place-items: center; flex: none; border-radius: 50%; }
+.cat-badge .ic { display: block; }
+.card-title .cat-badge, #sheetTitle .cat-badge { vertical-align: -3px; margin-right: 7px; }
+.card-title .dot, #sheetTitle .dot { display: inline-block; vertical-align: 2px; margin-right: 7px; }
+.tbl-cat .cat-badge { margin-right: 2px; }
+
+/* Aktiver Zustand: Füllung hinter dem Strich, Reiter mit weicher Pille */
+.ic-fill { display: none; }
+[aria-current="page"] .ic-fill, [aria-pressed="true"] .ic-fill { display: inline; }
+.tabbar button[aria-current="page"] { background: transparent; color: var(--accent-text); }
+.tab-ic { display: grid; place-items: center; width: 60px; height: 32px; border-radius: 16px; }
+.tabbar button[aria-current="page"] .tab-ic { background: var(--accent-soft); }
+@media (min-width: 720px) { .tab-ic { width: 38px; height: 30px; } }
+.credits { text-align: center; padding: 4px 12px 8px; }
+.credits a { color: inherit; }
 
 /* Fahrzeug wählen (Filter) */
 .v-list .v-opt { min-height: 56px; }
-.v-opt .v-pic { width: 36px; display: flex; justify-content: center; flex: none; color: var(--text); }
+.v-opt .v-pic { width: 52px; display: flex; justify-content: center; flex: none; color: var(--text); }
 .v-opt .grow { font-weight: 600; }
 .v-opt > .ic:last-child { color: var(--accent-text); }
 
@@ -1478,7 +1494,7 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
 .fleet-row { padding: 0 6px 0 0; gap: 0; }
 .fleet-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; min-height: 60px;
   background: none; border: 0; color: inherit; text-align: left; cursor: pointer; }
-.fleet-main .v-pic { width: 36px; display: flex; justify-content: center; flex: none; }
+.fleet-main .v-pic { width: 52px; display: flex; justify-content: center; flex: none; }
 .fleet-main .grow { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 1rem; min-width: 0; }
 .fleet-main .grow small { font-size: 0.8125rem; color: var(--muted); }
 .fleet-move { display: flex; gap: 2px; flex: none; }
@@ -1486,8 +1502,8 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
 .fleet-move .icon-btn:disabled { opacity: .3; }
 .pic-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 @media (min-width: 520px) { .pic-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-.pic-btn { height: 56px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text);
+.pic-btn { height: 60px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text);
   display: grid; place-items: center; cursor: pointer; }
-.pic-btn[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.pic-btn[aria-pressed="true"] { border: 2px solid var(--accent); background: var(--accent-soft); }
 .opt-label { font-weight: 400; color: var(--muted); }
 .fz-calls { display: flex; flex-direction: column; gap: 2px; }

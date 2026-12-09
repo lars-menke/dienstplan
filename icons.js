@@ -27,7 +27,7 @@ const ICON_PATHS = {
   list: '<path d="M9 6h11"/><path d="M9 12h11"/><path d="M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor" stroke="none"/>',
   table: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9.5h18"/><path d="M3 15h18"/><path d="M9.5 9.5V20"/>',
   // gespiegelt: fährt nach links wie die Fahrzeug-Piktogramme
-  truck: '<g transform="matrix(-1 0 0 1 24 0)"><path d="M2.5 6.5h11v9.5h-11z"/><path d="M13.5 9.5h4l3.5 3.5v3h-7.5"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></g>',
+  truck: '<path d="M4.4 16.5H3v-5.3L5.6 6.5H9"/><path d="M8.6 16.5h6.6"/><path d="M19.8 16.5h1.7v-11H9v11"/><path d="M4.8 10.8 6.3 8.5h1.3v2.3z" stroke-width="1.6"/><path d="M13 8.5v5M17.2 8.5v5"/><path d="M6 6.5V4.7h1.6v1.8"/><circle cx="6.5" cy="17.3" r="1.9"/><circle cx="17.5" cy="17.3" r="1.9"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   phone: '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5v.5"/>',

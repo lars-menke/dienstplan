@@ -560,6 +560,13 @@ function markOf(base, key, upd, end) {
 const dpMark = ev => markOf(state.curSec === 'dp' ? state.seenBase.dp : null, ev.eventId, ev.updatedAt || 0, ev.endDate || ev.date);
 const fzMark = b => markOf(state.curSec === 'fz' ? state.seenBase.fz : null, b.seriesId || b.id, b.updatedAt || 0, b.endDate || b.date);
 // Neu = kleiner blauer Punkt oben rechts an der Karte (wie ungelesene Mails), Geändert = blaue Plakette
+/** Wörter der Plaketten (Neu, Geändert, Entwurf, Serie, Kategorie …) für das aria-label der Karte –
+ *  der Kartentext selbst ist aria-hidden, sonst würde alles doppelt vorgelesen. */
+function badgeWords(html) {
+  const unesc = t => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  return (html || '').split(/<span class="(?:badge|new-dot)/).slice(1)
+    .map(p => unesc(p.replace(/^[^>]*>/, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim())).filter(Boolean);
+}
 const markBadge = m => (m === 'new' ? '<span class="new-dot"><span class="sr-only">Neu</span></span>' : m === 'changed' ? '<span class="badge chg">Geändert</span>' : '');
 
 /** Zähler für einen Bereich gegen den gespeicherten Stand (für die anderen Reiter). */
@@ -772,14 +779,15 @@ function cardHtml(ev, isToday) {
   else if (ev.status === S.VERSCHOBEN) cls.push('is-moved');
   else if (isToday) cls.push('is-today');
   const meta = [timeText(ev), ev.location].filter(Boolean).map(esc).join(' · ');
-  const statusWord = ev.status === S.ABGESAGT ? ', abgesagt' : ev.status === S.VERSCHOBEN ? ', verschoben' : '';
+  const badges = saving ? `<span class="badges"><span class="badge off saving"><span class="spin"></span>${esc(saving)}</span></span>` : badgesHtml(ev, false);
+  const label = [ev.subject, longDate(ev.date), timeText(ev), ev.location, ...badgeWords(badges)].filter(Boolean).join(', ');
   const card = `<button class="${cls.join(' ')}" type="button" data-i="${state.events.indexOf(ev)}" data-key="${esc(cardKey(ev))}"
-      aria-label="${esc(`${ev.subject}, ${longDate(ev.date)}, ${timeText(ev)}${statusWord}`)}">
+      aria-label="${esc(label)}">
     <span class="tile" aria-hidden="true"><span class="wd">${esc(wdShort(ev.date))}</span><span class="d">${toDate(ev.date).getDate()}</span><span class="m">${esc(fmt(ev.date, { month: 'short' }).replace('.', ''))}</span></span>
     <span class="card-body" aria-hidden="true">
       <span class="card-title">${esc(ev.subject)}</span>
       <span class="card-meta">${meta}</span>
-      ${saving ? `<span class="badges"><span class="badge off saving"><span class="spin"></span>${esc(saving)}</span></span>` : badgesHtml(ev, false)}
+      ${badges}
     </span>
   </button>`;
   if (!canSwipeCard(ev)) return card;
@@ -1063,7 +1071,7 @@ function fzCardHtml(b, isToday) {
   if (b.recurring) badges.push(`<span class="badge">${icon('series', 12, 1.5)}Serie</span>`);
   if (fzOverlaps(b).length) badges.push(`<span class="badge warn">${icon('info', 12, 1.5)}Doppelt belegt</span>`);
   return `<button class="${cls.join(' ')}" type="button" data-fz="${esc(b.id)}"
-      aria-label="${esc(`${fzVehicles(b)}: ${b.purpose || 'ohne Zweck'}, ${longDate(b.date)}, ${fzTimeText(b)}${b.contact ? ', reserviert durch ' + b.contact : ''}`)}">
+      aria-label="${esc([`${fzVehicles(b)}: ${b.purpose || 'ohne Zweck'}`, longDate(b.date), fzTimeText(b), b.contact ? 'reserviert durch ' + b.contact : '', ...badgeWords(badges.join(''))].filter(Boolean).join(', '))}">
     <span class="tile" aria-hidden="true"><span class="wd">${esc(wdShort(day))}</span><span class="d">${toDate(day).getDate()}</span><span class="m">${esc(fmt(day, { month: 'short' }).replace('.', ''))}</span></span>
     <span class="card-body" aria-hidden="true">
       <span class="vchips">${vchips(b)}</span>
@@ -1547,7 +1555,8 @@ function openFzForm(b, draft) {
 
 /* ---------- Gesten (V2, Kapitel 8.6) ---------- */
 
-const CARD_SWIPE_RATIO = 0.35;   // Schwelle: 35 % der Kartenbreite
+const CARD_SWIPE_RATIO = 0.35;
+const SHEET_FLICK = 0.11;        // px/ms: schneller Wisch schließt das Sheet auch mit kurzem Weg   // Schwelle: 35 % der Kartenbreite
 const AXIS_LOCK = 10;            // ab hier wird entschieden: waagerecht oder senkrecht
 
 /* --- Karte wischen: links = Absagen (sofort, mit Rückgängig), rechts = Verschieben --- */
@@ -1602,9 +1611,9 @@ function cardSwipeEnd() {
   store.set(KEY_SWIPE_HINT, '1');
   if (dx < 0) {
     // Absagen: Karte rausschieben, dann sofort speichern
-    card.style.transition = anim ? 'transform .18s ease-in' : 'none';
+    card.style.transition = anim ? 'transform .2s cubic-bezier(.23, 1, .32, 1)' : 'none';
     card.style.transform = `translateX(${-width}px)`;
-    setTimeout(() => quickStatus(ev, S.ABGESAGT), anim ? 180 : 0);
+    setTimeout(() => quickStatus(ev, S.ABGESAGT), anim ? 200 : 0);
   } else {
     reset();
     openMove(ev);
@@ -1772,7 +1781,7 @@ sheetEl.addEventListener('touchstart', e => {
   const onHandle = e.target.closest('.grip, .sheet-head, .sheet-bar, h2');
   if (!onHandle && scroller && scroller.scrollTop > 0) return;
   if (e.target.closest('input, textarea, select, .swatches, .day-strip')) return;
-  Object.assign(sheetDrag, { y: e.touches[0].clientY, x: e.touches[0].clientX, dy: 0, active: true, axis: null });
+  Object.assign(sheetDrag, { y: e.touches[0].clientY, x: e.touches[0].clientX, dy: 0, active: true, axis: null, v: 0, t: e.timeStamp });
 }, { passive: true });
 
 sheetEl.addEventListener('touchmove', e => {
@@ -1788,8 +1797,14 @@ sheetEl.addEventListener('touchmove', e => {
     sheetEl.classList.add('dragging');
   }
   if (sheetDrag.axis !== 'down') return;
-  sheetDrag.dy = Math.max(0, dy);
-  sheetEl.style.transform = `translateY(${sheetDrag.dy}px)`;
+  // Tempo (px/ms) für „schnell nach unten gewischt“ – geglättet über die letzten Bewegungen
+  const dt = Math.max(1, e.timeStamp - sheetDrag.t);
+  sheetDrag.v = 0.6 * ((dy - sheetDrag.dy) / dt) + 0.4 * sheetDrag.v;
+  sheetDrag.t = e.timeStamp;
+  sheetDrag.dy = dy;
+  // nach oben über den Anfang hinaus: gedämpft statt harter Stopp (höchstens ~12 px)
+  const shown = dy >= 0 ? dy : -Math.min(12, Math.sqrt(-dy) * 1.5);
+  sheetEl.style.transform = `translateY(${shown}px)`;
   if (e.cancelable) e.preventDefault();
 }, { passive: false });
 
@@ -1798,7 +1813,10 @@ sheetEl.addEventListener('touchend', () => {
   sheetDrag.active = false;
   sheetEl.classList.remove('dragging');
   if (sheetDrag.axis !== 'down') return;
-  if (sheetDrag.dy > Math.min(140, sheetEl.offsetHeight * 0.25)) closeSheet();
+  // schließt bei genug Weg – oder bei einem schnellen Wisch nach unten (wie iOS), auch wenn der Weg kurz ist
+  const far = sheetDrag.dy > Math.min(140, sheetEl.offsetHeight * 0.25);
+  const flick = sheetDrag.v > SHEET_FLICK && sheetDrag.dy > 24;
+  if (far || flick) closeSheet();
   else sheetEl.style.transform = '';
 });
 
@@ -3052,13 +3070,24 @@ function afterCodeChange(d) {
 
 /* ---------- Meldungen ---------- */
 
-let toastTimer;
+let toastTimer, toastLeft = 0, toastStart = 0;
+/** Meldung läuft nicht ab, während die App im Hintergrund ist – sonst verpasst man „Rückgängig“. */
+function armToast(ms) {
+  clearTimeout(toastTimer);
+  toastLeft = ms; toastStart = Date.now();
+  toastTimer = setTimeout(hideToast, ms);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!$('#toast').classList.contains('show')) return;
+  if (document.hidden) { clearTimeout(toastTimer); toastLeft = Math.max(1500, toastLeft - (Date.now() - toastStart)); }
+  else armToast(toastLeft);
+});
 /** Meldung unten. action = { label, onClick } zeigt einen Knopf (z. B. „Rückgängig“). */
 function toast(msg, isErr, action) {
   const t = $('#toast');
   clearTimeout(toastTimer);
   // immer mit Symbol: Haken bei Erfolg, Hinweis bei Fehler
-  t.innerHTML = `${icon(isErr ? 'info' : 'check', 20, 2.5)}<span class="t-msg"></span>${action ? '<button class="t-btn" type="button"></button>' : ''}`;
+  t.innerHTML = `${icon(isErr ? 'info' : 'check', 20, 1.75)}<span class="t-msg"></span>${action ? '<button class="t-btn" type="button"></button>' : ''}`;
   t.querySelector('.t-msg').textContent = msg;
   if (action) {
     const b = t.querySelector('.t-btn');
@@ -3067,7 +3096,7 @@ function toast(msg, isErr, action) {
   }
   t.className = 'toast show' + (action ? ' has-action' : '') + (isErr ? ' err' : '');
   t.setAttribute('role', isErr ? 'alert' : 'status');
-  toastTimer = setTimeout(hideToast, action ? 6000 : isErr ? 6000 : 3000);
+  armToast(action ? 6000 : isErr ? 6000 : 3000);
 }
 
 function hideToast() {

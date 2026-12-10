@@ -123,7 +123,7 @@
   --bg: #121212; --surface: #1e1e1e; --surface-2: #252525; --chip: #2a2a2a; --chip-ink: #d9d9d9;
   --segment: #232323; --text: #f2f2f2; --text-2: #c8c8c8; --muted: #a3a3a3;
   --line: #2e2e2e; --line-strong: #3c3c3c;
-  --accent: #e53935; --accent-ink: #ffffff; --accent-soft: #3a1716; --accent-soft-line: #6b2622;
+  --accent: #d32f2f; --accent-ink: #ffffff; --accent-soft: #3a1716; --accent-soft-line: #6b2622;
   --accent-text: #ff6b63; --today-line: #ff6b63; --focus: #ff6b63;
   --warn-solid-ink: #121212;
   --off: #9e9e9e; --off-bg: #262626; --off-title: #8c8c8c;
@@ -132,7 +132,7 @@
   --role-admin-bg: #f2f2f2; --role-admin-ink: #121212; --role-write-bg: #1b2c45; --role-write-ink: #9cc4ff;
   --dashed: #3c3c3c; --swipe-cancel: #4a4a4a; --undo-ink: #ffcdd2; --switch-off: #3c3c3c;
   --backdrop: rgba(0, 0, 0, .62);
-  --shadow-fab: 0 8px 24px rgba(229, 57, 53, .3);
+  --shadow-fab: 0 8px 24px rgba(211, 47, 47, .3);
   --draft: #c5b8ff; --draft-bg: #29243f; --draft-line: #9d8cf0;
 }
 :root[data-theme="dark"][data-palette="ink"] .btn.publish { color: #121212; }
@@ -144,7 +144,7 @@
     color-scheme: dark;
     --bg: #121212; --surface: #1e1e1e; --surface-2: #252525; --chip: #2a2a2a; --chip-ink: #d9d9d9;
     --segment: #232323; --text: #f2f2f2; --text-2: #c8c8c8; --muted: #a3a3a3; --line: #2e2e2e;
-    --line-strong: #3c3c3c; --accent: #e53935; --accent-ink: #ffffff; --accent-soft: #3a1716;
+    --line-strong: #3c3c3c; --accent: #d32f2f; --accent-ink: #ffffff; --accent-soft: #3a1716;
     --accent-soft-line: #6b2622; --accent-text: #ff6b63; --today-line: #ff6b63; --focus: #ff6b63;
   }
 }
@@ -318,7 +318,6 @@ body { overflow-x: hidden; }
   background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
   text-align: left; color: inherit;
 }
-.card:active { transform: scale(.99); }
 .group, .group-today, .card { scroll-margin-top: calc(var(--top-h, 180px) + 8px); }
 .card.is-today { border: 1.5px solid var(--today-line); box-shadow: var(--shadow-today); }
 .tile {
@@ -484,7 +483,7 @@ body { overflow-x: hidden; }
 
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .chip {
-  height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-strong);
+  height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-strong);
   background: var(--surface-2); color: var(--text); font-size: 0.875rem; font-weight: 500;
   display: inline-flex; align-items: center; gap: 8px;
 }
@@ -596,7 +595,7 @@ fieldset.group-set legend { padding: 0 0 8px; font-size: 0.8125rem; font-weight:
 
 /* Vorlagen im Formular */
 .tpl-chip {
-  height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong);
+  height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong);
   background: var(--surface-2); color: var(--text); font-size: 0.875rem; font-weight: 500;
 }
 .tpl-chip[aria-pressed="true"] {
@@ -722,11 +721,11 @@ fieldset.group-set legend { padding: 0 0 8px; font-size: 0.8125rem; font-weight:
   opacity: 0; transform: translateY(-16px); pointer-events: none;
   /* ausgeblendet ganz unsichtbar: iOS färbt die Statusleiste nach festen Elementen oben ein –
      ein nur durchsichtiger Hinweis färbte sie dauerhaft weiß bzw. rot */
-  visibility: hidden; transition: opacity .2s, transform .2s, visibility 0s linear .2s;
+  visibility: hidden; transition: opacity .15s ease-in, transform .15s ease-in, visibility 0s linear .15s;
 }
 .toast .ic { color: var(--toast-icon); flex: none; }
 .toast .t-msg { flex: 1; min-width: 0; }
-.toast.show { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition: opacity .2s, transform .2s, visibility 0s; }
+.toast.show { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition: opacity .2s ease-out, transform .25s cubic-bezier(.23, 1, .32, 1), visibility 0s; }
 .toast.err { background: var(--toast-err); color: var(--toast-err-ink); }
 .toast.err .ic { color: currentColor; }
 
@@ -816,7 +815,7 @@ html:has(.login:not([hidden])), body:has(.login:not([hidden])) { background: #b7
 .tbl tr:last-child td { border-bottom: 0; }
 .tbl td:focus, .tbl td:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 0; }
 .tbl td.editable { cursor: text; }
-.tbl td.editable:hover { background: var(--surface-2); }
+@media (hover: hover) and (pointer: fine) { .tbl td.editable:hover { background: var(--surface-2); } }
 .tbl td.editing { padding: 3px 4px; }
 .tbl .cell-input { width: 100%; min-width: 0; height: 38px; border: 2px solid var(--focus); padding: 0 8px; }
 .tbl .cell-input:focus { outline: 0; }
@@ -925,7 +924,8 @@ html:has(.login:not([hidden])), body:has(.login:not([hidden])) { background: #b7
   cursor: pointer;
 }
 .imp-drop b { color: var(--text); font-size: 1.0625rem; }
-.imp-drop.over, .imp-drop:hover { border-color: var(--accent); color: var(--accent-text); }
+.imp-drop.over { border-color: var(--accent); color: var(--accent-text); }
+@media (hover: hover) and (pointer: fine) { .imp-drop:hover { border-color: var(--accent); color: var(--accent-text); } }
 .imp-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .imp-drop:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
 .imp-map { display: flex; flex-direction: column; gap: 8px; }
@@ -960,7 +960,7 @@ html:has(.login:not([hidden])), body:has(.login:not([hidden])) { background: #b7
 .imp-done h2 { margin: 0; font-size: 1.25rem; }
 .imp-done .ic { color: var(--ok); }
 .imp-bar { width: 100%; max-width: 420px; height: 10px; border-radius: 999px; background: var(--chip); overflow: hidden; }
-.imp-bar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width .2s; }
+.imp-bar i { display: block; width: 100%; height: 100%; background: var(--accent); border-radius: 999px; transform: scaleX(var(--p, 0)); transform-origin: left; transition: transform .2s ease-out; }
 .imp-errors .opt { min-height: 56px; }
 .tbl-export { min-height: 40px; font-size: 0.875rem; padding: 0 12px; margin-bottom: 2px; }
 .tbl-filters .tbl-count { margin-left: auto; }
@@ -979,7 +979,7 @@ html:has(.login:not([hidden])), body:has(.login:not([hidden])) { background: #b7
   background: var(--draft-bg); color: var(--draft); border: 1px dashed var(--draft-line); font-size: 0.875rem;
 }
 .draft-bar .grow { flex: 1; min-width: 0; }
-.draft-bar .btn { min-height: 40px; font-size: 0.875rem; padding: 0 12px; background: var(--surface); color: var(--draft); border-color: var(--draft-line); }
+.draft-bar .btn { min-height: 44px; font-size: 0.875rem; padding: 0 12px; background: var(--surface); color: var(--draft); border-color: var(--draft-line); }
 .btn.publish { background: var(--draft); color: #fff; border: 0; }
 :root[data-theme="dark"] .btn.publish { color: #0b1530; }
 .tbl tr.is-draft td.c-subject .tbl-title::after { content: ""; }
@@ -1169,6 +1169,9 @@ html:has(.login:not([hidden])), body:has(.login:not([hidden])) { background: #b7
  * HIG accessibility › Mobility: Bedienelemente mindestens 44 × 44 pt.
  */
 html { font-size: 100%; }
+/* Fokus per Tastatur nie unter Kopf- oder Tab-Leiste (WCAG 2.4.11) */
+html { scroll-padding-top: calc(var(--top-h, 120px) + 8px); scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+@media (min-width: 768px) { html { scroll-padding-bottom: 24px; } }
 @supports (font: -apple-system-body) {
   html { font: -apple-system-body; }
 }
@@ -1245,7 +1248,7 @@ html { font-size: 100%; }
 /* Laptop/Tablet: Tab-Leiste oben mittig (wie iPadOS), Titel darunter – ab Tabletbreite, damit die Tabellen-Aktionsleiste unten frei bleibt */
 @media (min-width: 768px) {
   .tabbar { top: calc(10px + env(safe-area-inset-top)); bottom: auto; width: 440px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .tabbar button { flex-direction: row; gap: 8px; min-height: 40px; font-size: 0.875rem; }
+  .tabbar button { flex-direction: row; gap: 8px; min-height: 44px; font-size: 0.875rem; }
   .tabbar button .ic { width: 20px; height: 20px; }
   .tabbar .tab-badge { top: 4px; right: 8px; }
   .top { padding-top: calc(70px + env(safe-area-inset-top)); }
@@ -1367,24 +1370,32 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
 .sheet-foot.actions { gap: 10px; }
 .sheet-foot .foot-row { padding-top: 0; }
 /* Halbe Höhe beim Öffnen; ganz offen nach Hochziehen oder Scrollen */
-.sheet { transition: transform .45s cubic-bezier(.32, .72, 0, 1), max-height .4s cubic-bezier(.32, .72, 0, 1); }
+.sheet { transition: transform .38s cubic-bezier(.32, .72, 0, 1), max-height .25s cubic-bezier(.32, .72, 0, 1); }
+/* gedämpftes Hochziehen: Fläche unter dem Sheet, damit keine Lücke am unteren Rand aufgeht */
+.sheet.open { box-shadow: 0 24px 0 var(--surface); }
 .sheet.medium { max-height: 70vh; max-height: 70dvh; }
 .sheet.medium .sheet-scroll { -webkit-mask-image: linear-gradient(#000 calc(100% - 48px), transparent); mask-image: linear-gradient(#000 calc(100% - 48px), transparent); }
 
-/* Federnde Übergänge (iOS-Kurve) – beim Schließen etwas schneller */
-.sheet:not(.open) { transition-duration: .28s; transition-timing-function: cubic-bezier(.4, 0, 1, 1); }
+/* Federnde Übergänge (iOS-Kurve) – auch beim Schließen; schließen ist kürzer als öffnen */
+.sheet:not(.open) { transition-duration: .22s; }
 .backdrop { transition: opacity .3s ease; }
 .tabbar button, .seg button, .today-btn, .title-actions .icon-btn, .chip, .btn, .tile-btn {
   transition: transform .18s cubic-bezier(.32, .72, 0, 1), background-color .2s, color .2s, border-color .2s;
 }
-.tabbar button:active, .btn:active, .tile-btn:active, .chip:active { transform: scale(.96); }
-/* Bereichs- und Ansichtswechsel: Inhalt blendet kurz ein */
+.icon-btn, .bar-btn, .tpl-chip, .card { transition: transform .16s cubic-bezier(.23, 1, .32, 1), background-color .2s, color .2s, border-color .2s; }
+.tabbar button:active, .btn:active, .tile-btn:active, .chip:active, .tpl-chip:active { transform: scale(.96); }
+.icon-btn:active:not(:disabled), .bar-btn:active { transform: scale(.94); }
+.card:active { transform: scale(.985); }
+.swipe-wrap.dragging .card { transition: none; }
+/* Bereichs- und Ansichtswechsel: Inhalt blendet kurz ein (kurz – häufige Aktion) */
 @keyframes dp-in { from { opacity: 0; } to { opacity: 1; } }
-.list.view-in { animation: dp-in .28s cubic-bezier(.32, .72, 0, 1); }
+.list.view-in { animation: dp-in .14s ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .sheet, .sheet:not(.open), .backdrop, .tabbar button, .seg button, .btn, .tile-btn, .chip { transition: none; }
+  .sheet, .sheet:not(.open), .backdrop, .tabbar button, .seg button, .btn, .tile-btn, .chip,
+  .icon-btn, .bar-btn, .tpl-chip, .card { transition: none; }
   .list.view-in { animation: none; }
-  .tabbar button:active, .btn:active, .tile-btn:active, .chip:active { transform: none; }
+  .tabbar button:active, .btn:active, .tile-btn:active, .chip:active, .tpl-chip:active,
+  .icon-btn:active:not(:disabled), .bar-btn:active, .card:active { transform: none; }
 }
 .sheet-scroll { flex: 1 1 auto; min-height: 0; }
 .sheet-foot, .sheet-bar { flex: none; }

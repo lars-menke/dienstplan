@@ -562,7 +562,7 @@ function impStep4Html() {
   if (!imp.result) {
     return `<div class="imp-progress" role="status" aria-live="polite">
       <b>Termine werden importiert…</b>
-      <div class="imp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${imp.total}" aria-valuenow="${imp.progress}"><i style="width:${pct}%"></i></div>
+      <div class="imp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${imp.total}" aria-valuenow="${imp.progress}"><i style="--p:${pct / 100}"></i></div>
       <span class="small-note">${imp.progress} von ${imp.total} · bitte die Seite offen lassen</span>
     </div>`;
   }

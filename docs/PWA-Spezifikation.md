@@ -413,7 +413,7 @@ Datumsformate `TT.MM.JJJJ` (auch `T.M.JJ`), `JJJJ-MM-TT`, Excel-Seriennummern, D
 | Karte **nach rechts** wischen | wie oben | **Verschieben**-Dialog | – |
 | Waagerecht wischen | Wochenansicht (Streifen und Tagesliste) | Woche vor/zurück | ab 60 px; Inhalt folgt dem Finger, federt sonst zurück |
 | **Nach unten ziehen** | ganz oben in Liste und Woche | neu laden | Inhalt rutscht mit (45 % Widerstand); auslösen erst ab ≈ 210 px Fingerweg **und** 0,25 s Halten; schnelles Wischen löst nie aus; Anzeige am ↻-Knopf (hell → voll gefärbt → dreht beim Laden) |
-| Sheet nach unten ziehen | alle Sheets | schließen | ab ca. 25 % der Sheet-Höhe bzw. 140 px |
+| Sheet nach unten ziehen | alle Sheets | schließen | ab ca. 25 % der Sheet-Höhe bzw. 140 px **oder** schneller Wisch (> 0,11 px/ms, ab 24 px); nach oben über den Anfang hinaus gedämpft (höchstens ≈ 12 px) statt harter Stopp |
 | Zurück-Taste / Zurück-Geste | Android, Browser | schließt Sheet bzw. Verwaltungsseite | History API (`pushState`/`popstate`); während des Speicherns bleibt das Sheet offen |
 
 - Achsensperre bei 10 px: senkrechtes Scrollen wird nie blockiert.
@@ -478,6 +478,8 @@ Der Titel ist ein zweizeiliger Schriftzug – auf der Anmeldung und in der Kopfz
 | `--off` / `--off-bg` / `--off-title` | `#616161` / `#ececea` / `#6b6b6b` | `#9aa5c4` / `#1b2547` / `#8d98b8` | Abgesagt |
 | `--danger` | `#b3261e` | `#ff7b72` | Löschen |
 | `--ok` / `--ok-bg` / `--ok-ink` | `#2e7d32` / `#e8f5e9` / `#1b5e20` | `#5fd38a` / `#123a26` / `#8fe3a8` | „Im Kalender“, „Aktiv“ |
+
+Design **„Dunkel“** (`data-palette="ink"`, invertiertes Hell) nutzt Grau statt Nachtblau und als Akzent `#d32f2f` (weiße Schrift darauf 4,98:1; das frühere `#e53935` lag mit 4,2:1 unter dem Ziel), Akzent als Text `#ff6b63`.
 | `--toast` / `--toast-ink` | `#1b1b1b` / `#ffffff` | `#eef1f8` / `#0b1530` | Toast: im hellen Schema dunkel, im dunklen hell (Kontrast zur Seite ≥ 15:1) |
 | `--toast-icon` | `#8fe3a8` | `#1b7a3d` | Haken im Erfolgs-Toast |
 | `--toast-err` / `--toast-err-ink` | `#b3261e` / `#ffffff` | `#ff7b72` / `#0b1530` | Fehler-Toast |
@@ -513,10 +515,27 @@ Alle Text-/Hintergrund-Paare erreichen mindestens **4,5:1**.
 | Buttons | primär (Akzent), Warnung (Verschieben), Standard, Text/Gefahr, Kacheln 72 px, Icon 44×44, FAB 56 px; alle ≥ 44 px |
 | Formularfelder | 46 px, Radius 10 px, 16 px Schrift, Fokus mit 2-px-Rahmen in Akzentfarbe |
 | Schalter | 46×28 px, Rolle `switch` |
-| Chips | Kategorie: 40 px, Radius 10, Farbpunkt; Vorlage: Pille, Auswahl in Akzent |
-| Toast | **oben** mittig (unter der Statusleiste, max. 520 px), immer mit Symbol (Haken bzw. Hinweis), 15 px/600, Schatten; 3 s (Erfolg) bzw. 6 s (Fehler, Rückgängig), optional mit Aktionsknopf; Fehler mit `role="alert"` |
+| Chips | Kategorie: 44 px, Radius 10, Farbpunkt; Vorlage: 44 px, Pille, Auswahl in Akzent |
+| Toast | **oben** mittig (unter der Statusleiste, max. 520 px), immer mit Symbol (Haken bzw. Hinweis), 15 px/600, Schatten; 3 s (Erfolg) bzw. 6 s (Fehler, Rückgängig), optional mit Aktionsknopf; Fehler mit `role="alert"`; die Zeit läuft nicht weiter, solange die App im Hintergrund ist |
 
 Seitenrand 16 px, Inhalt max. 680 px breit (Sheets 640 px).
+
+### 13.1 Leitlinien: Bewegung, Gesten und Barrierefreiheit
+
+Baut auf dem Design-Review (Schritte 1–4) auf und ersetzt nichts davon – iOS-Federkurve, Druck-Feedback, Einblenden beim Bereichswechsel, Milchglas und „Bewegung reduzieren = aus“ bleiben. Neue Bewegung richtet sich nach diesen Regeln:
+
+| Regel | Umsetzung |
+|---|---|
+| Häufige Aktionen schnell | Bereichs-/Ansichtswechsel blendet in 140 ms ein; Druck-Feedback 160–180 ms |
+| Öffnen ruhig, Schließen kürzer | Sheet öffnet in 380 ms, schließt in 220 ms – beides mit der iOS-Kurve `cubic-bezier(.32,.72,0,1)`, nie mit Ease-in |
+| Was den Bildschirm verlässt, startet schnell | Karte beim Absagen: 200 ms `cubic-bezier(.23,1,.32,1)`; Toast geht in 150 ms, kommt in 200–250 ms |
+| Halbhoch → ganz | Höhenwechsel des Sheets in 250 ms |
+| Druck-Feedback überall, wo getippt wird | Knöpfe, Chips, Vorlagen `scale(.96)`, Icon-Knöpfe `scale(.94)`, Karten `scale(.985)` |
+| Gesten mit Tempo | Sheet schließt auch bei schnellem Wisch; Grenzen werden gedämpft statt hart gestoppt |
+| Hover nur mit Maus | Hover-Effekte nur unter `@media (hover: hover) and (pointer: fine)` |
+| Nur `transform`/`opacity` animieren | Fortschrittsbalken über `scaleX` statt Breite |
+| Unverändert | Karten-Wischen ab 35 %, Ziehen-zum-Aktualisieren (schnelles Wischen löst nie aus), Woche wischen ab 60 px |
+| Barrierefreiheit | Kontrast ≥ 4,5:1 in allen Designs (axe-core), Tippziele ≥ 44 px, Karten-Label nennt alle Plaketten, Landmarken für alle Inhalte, Toast läuft im Hintergrund nicht ab |
 
 ---
 
@@ -630,11 +649,12 @@ Das Sheet (dieselbe Datei wie früher) ist seit V3 **nur noch Rückfallebene**:
 ---
 
 ## 20. Barrierefreiheit
-- Echte Buttons, `aria-label` an Icon-Buttons und Karten (Titel, Datum, Zeit, Status), `aria-pressed` an Umschaltern und Chips, `role="dialog"` + `aria-modal` an Sheets, `aria-live` für Toast und Sync-Stand.
+- Echte Buttons, `aria-label` an Icon-Buttons und Karten (Titel, Datum, Zeit, Ort und alle Plaketten: Neu, Geändert, Entwurf, Abgesagt/Verschoben, Kategorie, Serie, Angefragt, Abgelehnt, Doppelt belegt), `aria-pressed` an Umschaltern und Chips, `role="dialog"` + `aria-modal` an Sheets, `aria-live` für Toast und Sync-Stand.
 - Fokus wandert ins Sheet (Titel bzw. erstes Feld) und beim Schließen zurück zur auslösenden Karte; Fokusfalle im Sheet; Hintergrund `inert`.
 - Sichtbarer Fokusrahmen (3 px) in Akzentfarbe.
 - Kontraste ≥ 4,5:1 in Hell und Dunkel; Status nie nur über Farbe.
-- Tippziele ≥ 44 px; 16 px Grundschrift (kein Zoom auf iOS).
+- Tippziele ≥ 44 px (auch Chips, Reiter im Querformat, „Ansehen“); 16 px Grundschrift (kein Zoom auf iOS).
+- Landmarken: Kopf, „Ansicht und Suche“, Inhalt, Tab-Leiste. `scroll-padding` hält per Tastatur fokussierte Elemente frei von Kopf- und Tab-Leiste.
 - „Bewegung reduzieren“ wird berücksichtigt.
 - Wischgesten haben immer einen Weg ohne Geste (Details, Pfeile, ↻).
 
@@ -750,3 +770,4 @@ Das Sheet (dieselbe Datei wie früher) ist seit V3 **nur noch Rückfallebene**:
 | 09.12.2026 | Fahrzeuge als taktische Zeichen (`tz.js`, nach Jonas Köritz, CC BY 4.0; Schrift Roboto Slab), neue Navigations-Icons mit aktivem Zustand (Pille + Füllung statt dickerem Strich), Kategorie-Plaketten; Quellenhinweis unter „Mehr“ (Cache `dienstplan-v52`) |
 | 09.12.2026 | Icons etwas kräftiger: Strich 1,5 px statt 1 px, weil sie auf dunklem Hintergrund kaum zu sehen waren (Cache `dienstplan-v53`) |
 | 09.12.2026 | Kategorien ohne Piktogramm: Plaketten und Kategorie-Icons wieder entfernt, Kategorien nur mit Farbpunkt (Cache `dienstplan-v54`) |
+| 10.12.2026 | Feinschliff Bewegung und Barrierefreiheit (Leitlinien Kapitel 13.1): Sheets schließen mit der iOS-Kurve in 220 ms (öffnen 380 ms, halbhoch → ganz 250 ms), schneller Wisch schließt, Hochziehen gedämpft; Karte beim Absagen mit Ease-out; Einblenden 140 ms; Druck-Feedback auch für Icon-Knöpfe, Vorlagen und Karten; Toast geht schneller und pausiert im Hintergrund; Hover nur mit Maus; Import-Balken über `scaleX`. Akzent „Dunkel“ `#d32f2f` (Kontrast), Chips, Reiter im Querformat und „Ansehen“ 44 px, vollständige Karten-Labels, Landmarken, `scroll-padding` (Cache `dienstplan-v55`) |

@@ -47,10 +47,10 @@ Die Liste pflegen Admins in der App (Mehr → Verwaltung → Fahrzeuge, Script-E
 | Typ | Zeichen |
 |---|---|
 | HLF, LF, TLF | Pumpe: waagerechte Linie mit Pfeilspitze nach rechts, Kürzel oben links; drei Räder |
-| DLK | Leiter (schräge Linie mit Korb), Kürzel oben links; zwei Räder |
+| DLK | Leiter (schräge Linie mit Korb), Kürzel oben links; drei Räder (schweres Fahrzeug) |
 | RW | Hilfeleistung (Gerät mit Seil), Kürzel oben links; drei Räder |
-| MTW, ELW, KdoW, JF-Bus | Kürzel mittig; zwei Räder |
-| GW-L, GW-P | Kürzel mittig; drei Räder (schwere Fahrzeuge) |
+| MTW, ELW, KdoW, JF-Bus, GW-P | Kürzel mittig; zwei Räder (leichte Fahrzeuge) |
+| GW-L | Kürzel mittig; drei Räder (schweres Fahrzeug) |
 
 Weicht die Bezeichnung vom Typ ab (z. B. „LF 2“), steht die Bezeichnung im Zeichen. Unbekannter Typ → GW-L.
 

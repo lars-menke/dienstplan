@@ -8,7 +8,7 @@
   const FRAME = 'M10,64 L10,192 L246,192 L246,64 Q128,100 10,64 Z';
   const RED = '#c62828';
   const PUMP = new Set(['HLF', 'LF', 'TLF']);
-  const THREE = new Set(['HLF', 'LF', 'TLF', 'RW', 'GW-L', 'GW-P']);
+  const THREE = new Set(['HLF', 'LF', 'TLF', 'DLK', 'RW', 'GW-L']);
   const FONT = "font-family:'Roboto Slab',Georgia,serif;font-weight:700";
   let uid = 0;
   const n = (x) => Math.round(x * 10) / 10;

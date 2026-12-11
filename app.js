@@ -73,8 +73,10 @@ const UNITS = [
 ];
 const UNIT_IDS = UNITS.map(u => u.id);
 const UNIT_NAME = Object.fromEntries(UNITS.map(u => [u.id, u.name]));
-/** Zug 1 = 1. + 2. Gruppe, Zug 2 = 3. + 4. Gruppe (in beide Richtungen). */
-const UNIT_LINKS = { g1: ['z1'], g2: ['z1'], g3: ['z2'], g4: ['z2'], z1: ['g1', 'g2'], z2: ['g3', 'g4'] };
+/** Zug 1 = 1. + 2. Gruppe, Zug 2 = 3. + 4. Gruppe: wer seine Gruppe antippt, bekommt den Zug
+ *  gleich mit ausgewählt (abwählbar). Gefiltert wird nur nach dem, was ausgewählt ist –
+ *  die andere Gruppe im Zug bleibt außen vor, Termine nur für den Zug sind dabei. */
+const UNIT_ZUG = { g1: 'z1', g2: 'z1', g3: 'z2', g4: 'z2' };
 const UNIT_GROUPS = [['Gruppen', ['g1', 'g2', 'g3', 'g4']], ['Züge', ['z1', 'z2']], ['Weitere', ['elw', 'hyg', 'ue50', 'aea']]];
 
 function unitsFromTitle(title) {
@@ -111,9 +113,7 @@ function myUnits() {
 
 function unitsVisible(units, mine) {
   if (!mine.length || !units.length) return true;
-  const set = new Set(mine);
-  mine.forEach(id => (UNIT_LINKS[id] || []).forEach(x => set.add(x)));
-  return units.some(id => set.has(id));
+  return units.some(id => mine.includes(id));
 }
 
 /** Gehört der Termin zu meinen Einheiten (bzw. ist er für alle)? */
@@ -141,7 +141,7 @@ function openUnitsSheet() {
       <div class="chips" role="group" aria-labelledby="ul-${label}">${ids.map(id =>
         `<button class="chip" type="button" data-unit="${id}" aria-pressed="${state.myUnits.includes(id)}">${esc(UNIT_NAME[id])}</button>`).join('')}</div></div>`).join('');
   const hint = () => state.myUnits.length
-    ? `Du siehst Termine für <b>${esc(unitsLabel(state.myUnits))}</b>${state.myUnits.some(id => UNIT_LINKS[id]) ? ' (mit deinem Zug bzw. seinen Gruppen)' : ''} und alle Termine für die ganze Wehr.`
+    ? `Du siehst Termine für <b>${esc(state.myUnits.map(id => UNIT_NAME[id]).join(', '))}</b> und alle Termine für die ganze Wehr.`
     : 'Du siehst alle Termine. Wähle deine Gruppe, um nur noch ihre Termine und die für alle zu sehen.';
   openSheet(`<div class="sheet-scroll">
       ${grip}
@@ -149,7 +149,7 @@ function openUnitsSheet() {
       <p class="small-note" id="uHint" aria-live="polite">${hint()}</p>
       <div id="uChips">${chipsHtml()}</div>
       <button class="btn" type="button" id="uAll">Alle Termine zeigen</button>
-      <p class="small-note">Gilt nur auf diesem Gerät – für Liste, Woche und Mitteilungen. Wer eine Gruppe wählt, sieht auch die Termine seines Zuges (Zug 1 = 1. + 2. Gruppe, Zug 2 = 3. + 4. Gruppe).</p>
+      <p class="small-note">Gilt nur auf diesem Gerät – für Liste, Woche und Mitteilungen. Mit deiner Gruppe wird ihr Zug gleich mit ausgewählt (Zug 1 = 1. + 2. Gruppe, Zug 2 = 3. + 4. Gruppe); abwählen geht jederzeit.</p>
     </div>
     <div class="sheet-foot column"><button class="btn primary" type="button" data-close>Fertig</button></div>`);
   bindClose();
@@ -163,7 +163,8 @@ function openUnitsSheet() {
     const b = e.target.closest('[data-unit]');
     if (!b) return;
     const id = b.dataset.unit;
-    setMyUnits(state.myUnits.includes(id) ? state.myUnits.filter(x => x !== id) : state.myUnits.concat(id));
+    if (state.myUnits.includes(id)) setMyUnits(state.myUnits.filter(x => x !== id));
+    else setMyUnits(state.myUnits.concat(id, UNIT_ZUG[id] || [])); // Gruppe → ihr Zug gleich mit
     refresh();
   });
   $('#uAll').onclick = () => { setMyUnits([]); refresh(); };

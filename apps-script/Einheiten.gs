@@ -16,8 +16,6 @@ const UNITS = [
   { id: 'ue50', name: 'Ü50-Gruppe' }, { id: 'aea', name: 'Alters- und Ehrenabteilung' },
 ];
 const UNIT_IDS = UNITS.map(u => u.id);
-/** Zug 1 = 1. + 2. Gruppe, Zug 2 = 3. + 4. Gruppe (gilt in beide Richtungen). */
-const UNIT_LINKS = { g1: ['z1'], g2: ['z1'], g3: ['z2'], g4: ['z2'], z1: ['g1', 'g2'], z2: ['g3', 'g4'] };
 
 /** Einheiten aus dem Titel. → ['g1', 'z1', …] */
 function unitsFromTitle_(title) {
@@ -55,10 +53,9 @@ function unitsOf_(subject, explicit) {
   return unitsFromTitle_(subject);
 }
 
-/** Sieht jemand mit den gewählten Einheiten (mine; leer = alle) diesen Termin? */
+/** Sieht jemand mit den gewählten Einheiten (mine; leer = alle) diesen Termin?
+ *  Nur ausgewählte Einheiten zählen (Gruppe und Zug wählt man getrennt). */
 function unitsVisible_(evUnits, mine) {
   if (!mine || !mine.length || !evUnits || !evUnits.length) return true;
-  const set = new Set(mine);
-  mine.forEach(id => (UNIT_LINKS[id] || []).forEach(x => set.add(x)));
-  return evUnits.some(id => set.has(id));
+  return evUnits.some(id => mine.includes(id));
 }

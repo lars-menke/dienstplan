@@ -419,6 +419,7 @@ function v3SaveOne_(id, input, cats, userName, opts) {
     changed: v3Stamp_(userName),
   };
   if (input.recurrence !== undefined) values.recurrence = input.recurrence;
+  if (input.units !== undefined) values.units = input.units; // fehlt das Feld (z. B. Tabelle), bleibt es
   if (id) {
     const ev = v3GetEvent_(id);
     if (!ev) throw new Error('Termin nicht gefunden – er wurde inzwischen gelöscht. Bitte neu laden.');
@@ -556,7 +557,7 @@ function v3SaveEvents_(data, userName) {
           const f = {
             subject: input.subject, desc: input.description, cat: input.category, location: input.location,
             date: input.date, endDate: input.endDate, allDay: input.allDay, start: input.start, end: input.end,
-            recurrence: input.recurrence || '', status: CONFIG.STATUS.AKTIV,
+            recurrence: input.recurrence || '', status: CONFIG.STATUS.AKTIV, units: input.units || '',
             movedTo: '', movedToText: '', movedFrom: '', changed: stamp,
           };
           creates.push({ index, body: v3InsertBody_(f, cats) });
@@ -802,6 +803,7 @@ function v3Fields_(ev, cats) {
       movedTo: priv.movedTo || '',
       movedToText: priv.movedToText || '',
       movedFrom: priv.movedFrom || '',
+      units: cleanUnits_(priv.units) || '',
       changed: priv.changed || '',
     });
   }
@@ -820,6 +822,7 @@ function v3Fields_(ev, cats) {
     movedTo: '',
     movedToText: '',
     movedFrom: '',
+    units: '',
     changed: '',
   });
 }
@@ -882,6 +885,7 @@ function v3ToApp_(ev, f) {
     folgetermin: !!f.movedTo,
     movedTo: f.movedTo || '',     // verschoben: ID des neuen Termins (der alte hängt daran)
     movedFrom: f.movedFrom || '', // neuer Termin: ID des ursprünglichen Termins
+    units: f.units || '',         // ausdrücklich gewählte Einheiten ('g1,z1' / 'alle'); leer = aus dem Titel
     draft: !!ev.__cal, // liegt im Entwurfs-Kalender
     synced: true,
     recurrence: f.recurrence || '',
@@ -938,6 +942,7 @@ function v3Resource_(f, cats) {
     // Zeitpunkt, zu dem das Script zuletzt geschrieben hat – spätere Änderungen kamen direkt aus Google
     sync: new Date().toISOString(),
   };
+  if (f.units) priv.units = f.units;
   // Google erlaubt höchstens 1024 Zeichen pro Wert; lange Beschreibungen werden aus dem sichtbaren Text rekonstruiert
   Object.keys(priv).forEach(k => {
     if (String(priv[k]).length > V3.MAX_PRIVATE_VALUE) {
@@ -1202,7 +1207,7 @@ function v3FollowUpFields_(f, newDate, newTime, originId, stamp) {
   const vom = `(verschoben vom ${Utilities.formatDate(isoToDate_(f.date), CONFIG.TIMEZONE, 'dd.MM.yyyy')})`;
   const baseDesc = (f.desc || '').replace(/^\(verschoben vom \d{2}\.\d{2}\.\d{4}\)\s*/, '');
   const out = {
-    subject: f.subject, cat: f.cat, location: f.location, recurrence: '',
+    subject: f.subject, cat: f.cat, location: f.location, recurrence: '', units: f.units || '',
     desc: baseDesc ? `${vom}\n\n${baseDesc}` : vom,
     status: CONFIG.STATUS.AKTIV, movedTo: '', movedToText: '', movedFrom: originId, changed: stamp,
   };

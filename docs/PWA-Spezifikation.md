@@ -197,6 +197,7 @@ Die **Dienstplan-PWA** ist eine Handy-App, mit der die Termine einer freiwillige
 | `synced` | Ja/Nein | `true` | immer `true` (Termine stehen direkt im Kalender) |
 | `draft` | Ja/Nein | `false` | Entwurf (liegt im privaten Entwurfs-Kalender); wird an Lesen nie geliefert |
 | `lastChange` | Text | `"06.11.2026 18:12 · Lars"` | letzte Änderung über die App mit Name; sonst Zeit von Google, ggf. „· direkt im Kalender“ |
+| `units` | Text | `"g1,z1"` · `"alle"` · `""` | im Formular gewählte Einheiten (Kapitel 9.14); leer = aus dem Titel erkennen. Beim Speichern: fehlt das Feld, bleibt der gespeicherte Wert |
 
 Geliefert werden alle Termine ab **1. Januar des Vorjahres**, ein Eintrag pro Serie. Typische Mengen: 150–300 Termine/Jahr, 3 Kategorien.
 
@@ -217,6 +218,7 @@ Geliefert werden alle Termine ab **1. Januar des Vorjahres**, ein Eintrag pro Se
 | `changed` | `05.11.2026 18:12 · Lars` | letzte Änderung über die App |
 | `sync` | ISO-Zeit | wann das Script zuletzt geschrieben hat (spätere Änderung kam direkt aus Google) |
 | `rem` | `{"useDefault":true}` | gemerkte Erinnerungen, solange der Termin abgesagt/verschoben ist |
+| `units` | `g1,z1` · `alle` | ausdrücklich gewählte Einheiten (fehlt = aus dem Titel erkennen) |
 
 Titel und Beschreibung werden **immer aus den Zusatzfeldern neu gebaut**.
 
@@ -350,11 +352,14 @@ Schnellwahl **+1 Woche** (vorgewählt, mit Zieldatum) · **+2 Wochen** · **Ande
   | Leer | – | 19:00–21:00 | – | – |
 
   \* Gibt es die Kategorie nicht (mehr), bleibt sie leer.
-- Titel, Schalter „Ganztägig“, Datum/Bis, Beginn/Ende, **Wiederholung**, Ort, **Kategorie als Farb-Chips** (aus `categoryList`, plus „Keine“), Beschreibung.
+- Titel, Schalter „Ganztägig“, Datum/Bis, Beginn/Ende, **Wiederholung**, Ort, **Kategorie als Farb-Chips** (aus `categoryList`, plus „Keine“), **Für** (Einheiten, Kapitel 9.14), Beschreibung.
+- **Für:** Chips „Alle“, 1.–4. Gruppe, Zug 1/2, ELW-Gruppe, Hygienegruppe, Ü50-Gruppe, Alters- und Ehrenabteilung (mehrere möglich). Zuerst automatisch aus dem Titel erkannt und beim Tippen nachgeführt („Aus dem Titel erkannt.“); wer einen Chip antippt, legt die Auswahl fest („Selbst gewählt. Wieder aus dem Titel erkennen“). Gespeichert wird nur eine selbst gewählte Auswahl (`units`, „Alle“ = `alle`).
 - **Wiederholung** (Baukasten, ergibt eine RRULE): Keine · Täglich · Wöchentlich (Wochentage Mo–So wählbar, mehrere) · Monatlich („am 1./2./3./4./letzten <Wochentag>“, auch mehrere wie „2. + 4. Dienstag“, oder „am Tag X“) · Jährlich – jeweils „alle n …“. Ende: ohne · endet am Datum · endet nach n Terminen. Darunter eine Vorschau in Klartext („Jeden Monat am 1. Samstag“). Passt das Startdatum nicht zur Regel, wird es auf den ersten passenden Tag gelegt („Erster Termin: Sa 05.12.2026 (Datum wird angepasst)“). Regeln, die im Google Kalender anders eingestellt wurden, bleiben als „Eigene Regel (aus Google Kalender)“ unverändert, solange nichts anderes gewählt wird.
 - [Abbrechen] und [Anlegen]/[Speichern] fest am unteren Rand.
 
 ### 9.7 Weitere Aktionen (`Aktionen`)
+Bereich **Anzeige** (oben): **Meine Einheiten** › mit der aktuellen Auswahl (Kapitel 9.14).
+
 Avatar mit Initiale, „Angemeldet als **Lars**“ (+ „ADMIN“); **Darstellung** Hell · Dunkel · Systemeinstellung („Gilt nur auf diesem Gerät.“); **Verwaltung** (Admin): Kategorien (Anzahl) ›, Zugangscodes (Anzahl) ›; [Abmelden] mit Bestätigung.
 
 ### 9.8 Kategorien (`Kategorien`, `KategorieBearbeiten`)
@@ -402,6 +407,17 @@ Datumsformate `TT.MM.JJJJ` (auch `T.M.JJ`), `JJJJ-MM-TT`, Excel-Seriennummern, D
 - **Tabelle:** Status-Filter „Entwürfe“, Aktionsleiste „Freigeben (n)“ (Admin).
 - **Import:** Schalter „Als Entwurf importieren“ (Standard: an).
 - **Backup / Gelöscht / Export:** Status mit Zusatz „(ENTWURF)“ bzw. „(Entwurf)“; Wiederherstellen legt solche Zeilen wieder als Entwurf an.
+
+### 9.14 Meine Einheiten (Gruppen, Züge)
+Jeder stellt auf seinem Gerät ein, welche Termine ihn interessieren – z. B. nur die 1. Gruppe und alles, was für die ganze Wehr ist.
+
+- **Einheiten:** 1.–4. Gruppe, Zug 1, Zug 2, ELW-Gruppe, Hygienegruppe, Ü50-Gruppe, Alters- und Ehrenabteilung (`UNITS` in `app.js` und `apps-script/Einheiten.gs`, Kürzel `g1`–`g4`, `z1`, `z2`, `elw`, `hyg`, `ue50`, `aea`).
+- **Für wen ein Termin ist:** im Formular gewählt (`units`), sonst **aus dem Titel erkannt**: „1. Gruppe“, „Gruppe 1“, „1. & 2. Gruppe“ (auch „und“, „+“, „,“, „/“), „Zug 1“/„1. Zug“ (auch „Kleine Schleife - Zug 1“, „Sicherheitsunterweisung (Zug 2)“), „ELW Gruppe“, „Hygienegruppe“ (auch „Sonderdienst Hygienegruppe“), „Ü50-Gruppe“, Titel beginnend mit „Alters- und Ehrenabteilung“. Alles andere – auch „Kameradschaftsabend (Aktive + Altersabteilung)“, „Ortskommando“, „Gruppenführerdienstbesprechung“ – gilt **für alle**.
+- **Züge:** Zug 1 = 1. + 2. Gruppe, Zug 2 = 3. + 4. Gruppe – in beide Richtungen: Wer die 1. Gruppe wählt, sieht auch die Termine von Zug 1; wer Zug 1 wählt, auch die der 1. und 2. Gruppe.
+- **Einstellen:** Mehr → Anzeige → Meine Einheiten (Sheet mit Chips „Gruppen“, „Züge“, „Weitere“, mehrere wählbar, wirkt sofort; [Alle Termine zeigen]; [Fertig]). Gespeichert in `localStorage` `dienstplan.units` – nur dieses Gerät. Ohne Auswahl: alle Termine (Standard).
+- **Wirkung:** Liste, Woche, Suche und die Zähler „neu/geändert“ zeigen nur Termine der gewählten Einheiten und Termine für alle. Über der Liste steht dann die Pille „Nur **1. Gruppe** + Termine für alle · Ändern“ (öffnet das Sheet). **Nicht** gefiltert: Tabellenansicht (Pflege-Werkzeug), Entwürfe-Hinweis, PDF, Fahrzeuge.
+- **Mitteilungen:** Die Auswahl wird mit dem Push-Abo gespeichert (`prefs.units`) und beim Ändern bzw. beim Öffnen von „Mehr“ nachgezogen. Änderungen am Dienstplan und Erinnerungen kommen nur für die gewählten Einheiten und Termine für alle.
+- **Details:** Zeile „Für 1. Gruppe“ (Personen-Symbol), wenn der Termin Einheiten hat.
 
 ---
 
@@ -714,6 +730,7 @@ Das Sheet (dieselbe Datei wie früher) ist seit V3 **nur noch Rückfallebene**:
 | `apps-script/Dienstplan-Sync.gs` | Konfiguration, Sheet-Menü, Hilfsfunktionen (Titel/Beschreibung bauen, Datum) |
 | `apps-script/Kalender.gs` | Termine und Kategorien im Google Kalender, Backup, Wiederherstellen |
 | `apps-script/WebApp.gs` | Schnittstelle, Rollen, Zugangscodes |
+| `apps-script/Einheiten.gs` | Einheiten (Gruppen, Züge): aus dem Titel erkennen, Sichtbarkeit für Mitteilungen – gleiche Regeln wie in `app.js` |
 | `apps-script/Fahrzeuge.gs` | Fahrzeugbuchung: Kalender „Fahrzeuge 18-2“ lesen, Fahrzeuge im Titel erkennen (`docs/Fahrzeugbuchung-Spezifikation.md`) |
 | `apps-script/appsscript.json` | Manifest (Zeitzone, Calendar v3, Web-App-Einstellungen) |
 | `.claspignore`, `.clasp.json.example` | clasp-Einstellungen; `.clasp.json` selbst steht nicht im Repo |
@@ -772,3 +789,4 @@ Das Sheet (dieselbe Datei wie früher) ist seit V3 **nur noch Rückfallebene**:
 | 09.12.2026 | Kategorien ohne Piktogramm: Plaketten und Kategorie-Icons wieder entfernt, Kategorien nur mit Farbpunkt (Cache `dienstplan-v54`) |
 | 10.12.2026 | Feinschliff Bewegung und Barrierefreiheit (Leitlinien Kapitel 13.1): Sheets schließen mit der iOS-Kurve in 220 ms (öffnen 380 ms, halbhoch → ganz 250 ms), schneller Wisch schließt, Hochziehen gedämpft; Karte beim Absagen mit Ease-out; Einblenden 140 ms; Druck-Feedback auch für Icon-Knöpfe, Vorlagen und Karten; Toast geht schneller und pausiert im Hintergrund; Hover nur mit Maus; Import-Balken über `scaleX`. Akzent „Dunkel“ `#d32f2f` (Kontrast), Chips, Reiter im Querformat und „Ansehen“ 44 px, vollständige Karten-Labels, Landmarken, `scroll-padding` (Cache `dienstplan-v55`) |
 | 10.12.2026 | Taktische Zeichen: DLK mit drei Rädern (schwer), GW-P mit zwei Rädern (leicht) (Cache `dienstplan-v56`) |
+| 11.12.2026 | Meine Einheiten (Schnittstelle 7.9, `Einheiten.gs`): je Gerät unter Mehr wählbar (1.–4. Gruppe, Zug 1/2, ELW-Gruppe, Hygienegruppe, Ü50-Gruppe, Alters- und Ehrenabteilung); Liste, Woche und Mitteilungen zeigen nur deren Termine und die für alle; Zug 1 = 1. + 2. Gruppe, Zug 2 = 3. + 4. Gruppe. Einheit eines Termins aus dem Titel erkannt oder im Formular unter „Für“ gewählt (Zusatzfeld `units`); Details zeigen „Für …“ (Cache `dienstplan-v57`) |

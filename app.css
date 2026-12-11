@@ -1511,3 +1511,18 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
 .pic-btn[aria-pressed="true"] { border: 2px solid var(--accent); background: var(--accent-soft); }
 .opt-label { font-weight: 400; color: var(--muted); }
 .fz-calls { display: flex; flex-direction: column; gap: 2px; }
+
+/* ---------- Meine Einheiten ---------- */
+.unit-note {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; margin: 0;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text-2);
+  font-size: 0.8125rem; text-align: left; max-width: 100%;
+}
+.unit-note > span:not(.un-edit) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unit-note b { color: var(--text); font-weight: 600; }
+.unit-note .un-edit { color: var(--accent-text); font-weight: 600; flex: none; }
+.unit-note .ic { flex: none; color: var(--muted); }
+.unit-note[hidden] { display: none; }
+.link-btn { border: 0; background: none; padding: 0; color: var(--accent-text); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; min-height: 24px; }
+#fUnitNote { margin-top: 2px; }
+#uChips { display: flex; flex-direction: column; gap: 18px; }

@@ -101,7 +101,8 @@ async function pushEnable(prefs) {
     let sub = await reg.pushManager.getSubscription();
     if (sub && !sameKey(sub, key)) { await sub.unsubscribe().catch(() => {}); sub = null; }
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64UrlToBytes(key) });
-    const res = await api('pushSubscribe', { subscription: sub.toJSON(), prefs: prefs || pushState.prefs || PUSH_DEFAULTS });
+    const res = await api('pushSubscribe', { subscription: sub.toJSON(),
+      prefs: Object.assign({}, prefs || pushState.prefs || PUSH_DEFAULTS, { units: myUnits() }) });
     pushState.sub = sub;
     pushState.prefs = res.push.prefs;
     pushState.checkedAt = Date.now();
@@ -190,8 +191,17 @@ async function pushCheck(force) {
     }
     pushSave();
     if (keyChanged && sub && pushState.prefs) pushEnable(pushState.prefs);
+    else pushSyncUnits();
   } catch (e) { /* offline – später nochmal */ }
   refreshPushSection();
+}
+
+/** Meine Einheiten auch am Server hinterlegen, damit Mitteilungen nur für sie kommen. */
+function pushSyncUnits() {
+  if (!pushState.sub || !pushState.prefs) return;
+  const mine = myUnits();
+  if ((pushState.prefs.units || []).join() === mine.join()) return;
+  pushSetPref('units', mine);
 }
 
 /* ---------- Bereich „Mitteilungen“ in Mehr ---------- */
@@ -230,7 +240,8 @@ function pushSectionHtml() {
         </div>
         <button class="opt sub-opt" type="button" id="pTest" ${busy ? 'disabled' : ''}><span class="grow">Test-Mitteilung senden</span>${icon('send', 18)}</button>` : ''}
       </div>
-      ${on && p.remind !== 'off' ? `<p class="small-note">${p.remind === 'evening' ? 'Am Vorabend gegen 18 Uhr' : 'Etwa 2 Stunden vor Beginn'}. Serientermine sind davon ausgenommen.</p>` : ''}`;
+      ${on && p.remind !== 'off' ? `<p class="small-note">${p.remind === 'evening' ? 'Am Vorabend gegen 18 Uhr' : 'Etwa 2 Stunden vor Beginn'}. Serientermine sind davon ausgenommen.</p>` : ''}
+      ${on && state.myUnits.length ? `<p class="small-note">Änderungen und Erinnerungen nur für ${esc(unitsLabel(state.myUnits))} und Termine für alle (Meine Einheiten).</p>` : ''}`;
   }
   return `<div class="stack" id="pushSec"><span class="label">Mitteilungen</span>${body}</div>`;
 }

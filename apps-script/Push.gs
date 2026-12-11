@@ -341,11 +341,18 @@ function pushRun_(opts) {
       const actors = new Set(diffQueued.map(q => q.actor).filter(Boolean));
       const changes = pushDiff_(opts.cached);
       if (changes.length) {
-        const msg = pushChangeMessage_(changes);
+        // je Gerät nur die Änderungen seiner Einheiten; gleiche Auswahl → gleiche Mitteilung
+        const msgs = {};
         subs.forEach(s => {
           if (!(s.prefs || {}).changes) return;
           if (actors.has(s.userName)) return;
-          add(s, msg);
+          const mine = (s.prefs || {}).units || [];
+          const key = mine.join(',');
+          if (!(key in msgs)) {
+            const own = changes.filter(c => unitsVisible_(pushUnitsOf_(c.e), mine));
+            msgs[key] = own.length ? pushChangeMessage_(own) : null;
+          }
+          if (msgs[key]) add(s, msgs[key]);
         });
       }
     }
@@ -383,9 +390,14 @@ function pushDropRevoked_(subs) {
 
 function pushInfo_(e) {
   const o = { s: e.subject || '', d: e.date || '', de: e.endDate || '', a: e.allDay ? 1 : 0, st: e.start || '', en: e.end || '',
-    l: e.location || '', x: e.status || '', r: e.recurring ? 1 : 0 };
+    l: e.location || '', x: e.status || '', r: e.recurring ? 1 : 0, u: e.units || '' };
   o.g = JSON.stringify([o.s, o.d, o.de, o.a, o.st, o.en, o.l, o.x, e.recurrence || '']);
   return o;
+}
+
+/** Einheiten eines gemerkten Termins (ältere Stände ohne `u`: aus dem Titel). */
+function pushUnitsOf_(i) {
+  return unitsOf_(i.s, i.u);
 }
 
 /** Vergleicht den Dienstplan mit dem zuletzt gemerkten Stand und merkt sich den neuen. */
@@ -472,11 +484,12 @@ function pushReminders_(subs, add) {
     const tomorrow = dateToIso_(new Date(now.getTime() + 86400000));
     const list = events.filter(e => e.date === tomorrow);
     if (list.length) {
-      const msg = list.length === 1
-        ? { title: 'Morgen: ' + list[0].subject, body: pushWhen_(pushInfo_(list[0]), true), tag: 'remind-' + tomorrow }
-        : { title: `Morgen ${list.length} Termine`,
-          body: list.slice(0, 5).map(e => (e.allDay ? 'ganztags' : e.start) + ' ' + e.subject).join('\n'), tag: 'remind-' + tomorrow };
-      wantEvening.forEach(s => add(s, msg));
+      const msg = pushEveningMessage_(list, tomorrow);
+      wantEvening.forEach(s => {
+        const own = list.filter(e => unitsVisible_(unitsOf_(e.subject, e.units), (s.prefs || {}).units));
+        if (!own.length) return;
+        add(s, own.length === list.length ? msg : pushEveningMessage_(own, tomorrow));
+      });
     }
   }
 
@@ -493,7 +506,8 @@ function pushReminders_(subs, add) {
       if (at <= from || at > to || sent[key]) return;
       sent[key] = e.date;
       const msg = { title: `Um ${e.start} Uhr: ${e.subject}`, body: pushWhen_(pushInfo_(e), true), tag: 'remind-' + e.eventId };
-      want2h.forEach(s => add(s, msg));
+      const eu = unitsOf_(e.subject, e.units);
+      want2h.forEach(s => { if (unitsVisible_(eu, (s.prefs || {}).units)) add(s, msg); });
     });
     Object.keys(sent).forEach(k => { if (sent[k] < today) delete sent[k]; });
     props.setProperty(PUSH.PROP_SENT, JSON.stringify(sent));
@@ -634,7 +648,17 @@ function pushCleanPrefs_(p) {
     changes: p.changes === undefined ? d.changes : !!p.changes,
     remind: ['off', 'evening', '2h'].includes(p.remind) ? p.remind : d.remind,
     vehicles: p.vehicles === undefined ? d.vehicles : !!p.vehicles,
+    // Einheiten dieses Geräts (Mehr → Meine Einheiten); leer = alle Termine
+    units: Array.isArray(p.units) ? UNIT_IDS.filter(id => p.units.includes(id)) : [],
   };
+}
+
+/** Vorabend-Mitteilung für eine Liste von Terminen. */
+function pushEveningMessage_(list, tomorrow) {
+  return list.length === 1
+    ? { title: 'Morgen: ' + list[0].subject, body: pushWhen_(pushInfo_(list[0]), true), tag: 'remind-' + tomorrow }
+    : { title: `Morgen ${list.length} Termine`,
+      body: list.slice(0, 5).map(e => (e.allDay ? 'ganztags' : e.start) + ' ' + e.subject).join('\n'), tag: 'remind-' + tomorrow };
 }
 
 /* =========================

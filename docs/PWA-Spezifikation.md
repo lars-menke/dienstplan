@@ -353,7 +353,7 @@ Schnellwahl **+1 Woche** (vorgewählt, mit Zieldatum) · **+2 Wochen** · **Ande
 
   \* Gibt es die Kategorie nicht (mehr), bleibt sie leer.
 - Titel, Schalter „Ganztägig“, Datum/Bis, Beginn/Ende, **Wiederholung**, Ort, **Kategorie als Farb-Chips** (aus `categoryList`, plus „Keine“), **Für** (Einheiten, Kapitel 9.14), Beschreibung.
-- **Für:** Chips „Alle“, 1.–4. Gruppe, Zug 1/2, ELW-Gruppe, Hygienegruppe, Ü50-Gruppe, Alters- und Ehrenabteilung (mehrere möglich). Zuerst automatisch aus dem Titel erkannt und beim Tippen nachgeführt („Aus dem Titel erkannt.“); wer einen Chip antippt, legt die Auswahl fest („Selbst gewählt. Wieder aus dem Titel erkennen“). Gespeichert wird nur eine selbst gewählte Auswahl (`units`, „Alle“ = `alle`).
+- **Für:** Chips „Alle“ und alle Einheiten aus Kapitel 9.14 (mehrere möglich). Zuerst automatisch aus dem Titel erkannt und beim Tippen nachgeführt („Aus dem Titel erkannt.“); wer einen Chip antippt, legt die Auswahl fest („Selbst gewählt. Wieder aus dem Titel erkennen“). Gespeichert wird nur eine selbst gewählte Auswahl (`units`, „Alle“ = `alle`).
 - **Wiederholung** (Baukasten, ergibt eine RRULE): Keine · Täglich · Wöchentlich (Wochentage Mo–So wählbar, mehrere) · Monatlich („am 1./2./3./4./letzten <Wochentag>“, auch mehrere wie „2. + 4. Dienstag“, oder „am Tag X“) · Jährlich – jeweils „alle n …“. Ende: ohne · endet am Datum · endet nach n Terminen. Darunter eine Vorschau in Klartext („Jeden Monat am 1. Samstag“). Passt das Startdatum nicht zur Regel, wird es auf den ersten passenden Tag gelegt („Erster Termin: Sa 05.12.2026 (Datum wird angepasst)“). Regeln, die im Google Kalender anders eingestellt wurden, bleiben als „Eigene Regel (aus Google Kalender)“ unverändert, solange nichts anderes gewählt wird.
 - [Abbrechen] und [Anlegen]/[Speichern] fest am unteren Rand.
 
@@ -411,8 +411,23 @@ Datumsformate `TT.MM.JJJJ` (auch `T.M.JJ`), `JJJJ-MM-TT`, Excel-Seriennummern, D
 ### 9.14 Meine Einheiten (Gruppen, Züge)
 Jeder stellt auf seinem Gerät ein, welche Termine ihn interessieren – z. B. nur die 1. Gruppe und alles, was für die ganze Wehr ist.
 
-- **Einheiten:** 1.–4. Gruppe, Zug 1, Zug 2, ELW-Gruppe, Hygienegruppe, Ü50-Gruppe, Alters- und Ehrenabteilung (`UNITS` in `app.js` und `apps-script/Einheiten.gs`, Kürzel `g1`–`g4`, `z1`, `z2`, `elw`, `hyg`, `ue50`, `aea`).
-- **Für wen ein Termin ist:** im Formular gewählt (`units`), sonst **aus dem Titel erkannt**: „1. Gruppe“, „Gruppe 1“, „1. & 2. Gruppe“ (auch „und“, „+“, „,“, „/“), „Zug 1“/„1. Zug“ (auch „Kleine Schleife - Zug 1“, „Sicherheitsunterweisung (Zug 2)“), „ELW Gruppe“, „Hygienegruppe“ (auch „Sonderdienst Hygienegruppe“), „Ü50-Gruppe“, Titel beginnend mit „Alters- und Ehrenabteilung“. Alles andere – auch „Kameradschaftsabend (Aktive + Altersabteilung)“, „Ortskommando“, „Gruppenführerdienstbesprechung“ – gilt **für alle**.
+- **Einheiten** (`UNITS` in `app.js` und `apps-script/Einheiten.gs`), im Sheet in vier Abschnitten:
+  - Gruppen: 1.–4. Gruppe (`g1`–`g4`) · Züge: Zug 1, Zug 2 (`z1`, `z2`)
+  - Ausbildung: Atemschutz (AGT) (`agt`), MGA – Modulare Grundausbildung (`mga`), Lehrgänge / Einteilung (`lg`)
+  - Weitere: ELW-Gruppe (`elw`), Hygienegruppe (`hyg`), Ü50-Gruppe (`ue50`), Alters- und Ehrenabteilung (`aea`), Ortskommando (`ok`)
+- **Für wen ein Termin ist:** im Formular gewählt (`units`), sonst **aus dem Titel erkannt** (geprüft an allen Terminen 2023–2027):
+
+  | Einheit | erkannt an |
+  |---|---|
+  | Gruppe | „1. Gruppe“, „Gruppe 1“, „Gruppe I“–„Gruppe IV“, „1. & 2. Gruppe“ (auch „und“, „+“, „,“, „/“) |
+  | Zug | „Zug 1“, „Zug I“, „1. Zug“ (auch „Kleine Schleife - Zug 1“, „Sicherheitsunterweisung (Zug 2)“) |
+  | Atemschutz (AGT) | „Atemschutz…“ (auch „Stadtatemschutzübung“), „AGT“, „G26“, „ASÜ“ |
+  | MGA | „MGA“, „Modulare Grundausbildung“ |
+  | Lehrgänge / Einteilung | „Lehrgang“, „LKO“, „nach Einteilung“, „nach Anmeldung“, „Erste Hilfe“ |
+  | ELW-Gruppe · Hygienegruppe · Ü50-Gruppe | „ELW Gruppe“/„ELW-Gruppe“ · „Hygienegruppe“ · „Ü50“ |
+  | Alters- und Ehrenabteilung · Ortskommando | Titel beginnt mit „Alters- und Ehrenabteilung“/„Altersabteilung“ · mit „Ortskommando“ |
+
+  Ein Termin kann mehrere Einheiten haben („nach Einteilung: G26 LKO“ = AGT + Lehrgänge). Titel, die mit **„alle:“** beginnen, gelten immer für alle. Ohne Treffer gilt ein Termin **für alle** – z. B. Probealarm, Sonderdienst, Stadtkommando, TM2-Gruppe, JF, „Kameradschaftsabend (Aktive + Altersabteilung)“, „Gruppenführerdienstbesprechung“.
 - **Gruppe und Zug getrennt:** Gefiltert wird nur nach dem, was ausgewählt ist. Wer „1. Gruppe“ und „Zug 1“ gewählt hat, sieht die Termine der 1. Gruppe und die Termine nur für Zug 1 – nicht die der 2. Gruppe. Zuordnung Zug 1 = 1. + 2. Gruppe, Zug 2 = 3. + 4. Gruppe: Beim Antippen einer Gruppe wird ihr Zug gleich mit ausgewählt (abwählbar).
 - **Einstellen:** Mehr → Anzeige → Meine Einheiten (Sheet mit Chips „Gruppen“, „Züge“, „Weitere“, mehrere wählbar, wirkt sofort; [Alle Termine zeigen]; [Fertig]). Gespeichert in `localStorage` `dienstplan.units` – nur dieses Gerät. Ohne Auswahl: alle Termine (Standard).
 - **Wirkung:** Liste, Woche, Suche und die Zähler „neu/geändert“ zeigen nur Termine der gewählten Einheiten und Termine für alle. Über der Liste steht dann die Pille „Nur **1. Gruppe** + Termine für alle · Ändern“ (öffnet das Sheet). **Nicht** gefiltert: Tabellenansicht (Pflege-Werkzeug), Entwürfe-Hinweis, PDF, Fahrzeuge.
@@ -789,4 +804,4 @@ Das Sheet (dieselbe Datei wie früher) ist seit V3 **nur noch Rückfallebene**:
 | 09.12.2026 | Kategorien ohne Piktogramm: Plaketten und Kategorie-Icons wieder entfernt, Kategorien nur mit Farbpunkt (Cache `dienstplan-v54`) |
 | 10.12.2026 | Feinschliff Bewegung und Barrierefreiheit (Leitlinien Kapitel 13.1): Sheets schließen mit der iOS-Kurve in 220 ms (öffnen 380 ms, halbhoch → ganz 250 ms), schneller Wisch schließt, Hochziehen gedämpft; Karte beim Absagen mit Ease-out; Einblenden 140 ms; Druck-Feedback auch für Icon-Knöpfe, Vorlagen und Karten; Toast geht schneller und pausiert im Hintergrund; Hover nur mit Maus; Import-Balken über `scaleX`. Akzent „Dunkel“ `#d32f2f` (Kontrast), Chips, Reiter im Querformat und „Ansehen“ 44 px, vollständige Karten-Labels, Landmarken, `scroll-padding` (Cache `dienstplan-v55`) |
 | 10.12.2026 | Taktische Zeichen: DLK mit drei Rädern (schwer), GW-P mit zwei Rädern (leicht) (Cache `dienstplan-v56`) |
-| 11.12.2026 | Meine Einheiten (Schnittstelle 7.9, `Einheiten.gs`): je Gerät unter Mehr wählbar (1.–4. Gruppe, Zug 1/2, ELW-Gruppe, Hygienegruppe, Ü50-Gruppe, Alters- und Ehrenabteilung); Liste, Woche und Mitteilungen zeigen nur deren Termine und die für alle; Gruppe und Zug getrennt wählbar (mit der Gruppe wird ihr Zug vorausgewählt: Zug 1 = 1. + 2. Gruppe, Zug 2 = 3. + 4. Gruppe). Einheit eines Termins aus dem Titel erkannt oder im Formular unter „Für“ gewählt (Zusatzfeld `units`); Details zeigen „Für …“ (Cache `dienstplan-v57`) |
+| 11.12.2026 | Meine Einheiten (Schnittstelle 7.9, `Einheiten.gs`): je Gerät unter Mehr wählbar (1.–4. Gruppe, Zug 1/2, Atemschutz (AGT), MGA, Lehrgänge / Einteilung, ELW-Gruppe, Hygienegruppe, Ü50-Gruppe, Alters- und Ehrenabteilung, Ortskommando; Erkennung auch „Gruppe I–IV“, „alle:“ = für alle); Liste, Woche und Mitteilungen zeigen nur deren Termine und die für alle; Gruppe und Zug getrennt wählbar (mit der Gruppe wird ihr Zug vorausgewählt: Zug 1 = 1. + 2. Gruppe, Zug 2 = 3. + 4. Gruppe). Einheit eines Termins aus dem Titel erkannt oder im Formular unter „Für“ gewählt (Zusatzfeld `units`); Details zeigen „Für …“ (Cache `dienstplan-v57`) |

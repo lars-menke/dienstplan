@@ -89,7 +89,7 @@ function aufraeumenEtappe3() {
    ========================= */
 
 /** Aktionen der App, die diese Datei beantwortet. */
-const V3_ACTIONS = ['getData', 'saveEvent', 'setStatus', 'syncAll', 'saveCategory', 'deleteCategory', 'saveEvents', 'setStatusBulk', 'publishEvents', 'deleteEvents'];
+const V3_ACTIONS = ['getData', 'saveEvent', 'setStatus', 'syncAll', 'saveCategory', 'deleteCategory', 'saveUnits', 'saveEvents', 'setStatusBulk', 'publishEvents', 'deleteEvents'];
 
 function handleActionV3_(action, data, user) {
   v3IsKnownDraft_.ids = null; // Merkliste je Anfrage neu
@@ -103,6 +103,8 @@ function handleActionV3_(action, data, user) {
   if (action !== 'getData' && action !== 'syncAll') pushMarkChanged_(user);
   // Lesen-Rolle sieht keine Entwürfe
   if (out && out.events && user.role !== 'admin' && user.role !== 'write') out.events = out.events.filter(e => !e.draft);
+  // Einheiten (Obergruppen mit Einträgen und Suchbegriffen) – für Filter und Formular
+  if (out && out.events) out.unitGroups = unitsConfig_();
   return out;
 }
 
@@ -118,6 +120,7 @@ function v3HandleAction_(action, data, user) {
     case 'syncAll': return Object.assign({ message: V3.MSG_SYNC_OBSOLETE }, v3GetAppData_(user.name));
     case 'saveCategory': return withAdminInfo_(v3SaveCategory_(data, user.name), user);
     case 'deleteCategory': return withAdminInfo_(v3DeleteCategory_(data, user.name), user);
+    case 'saveUnits': return withAdminInfo_(v3SaveUnits_(data, user.name), user);
     case 'saveEvents': return v3SaveEvents_(data, user.name);
     case 'setStatusBulk': return v3SetStatusBulk_(data, user.name);
     default: throw new Error(`Unbekannte Aktion: ${action}`);
@@ -1341,7 +1344,7 @@ function v3FieldsFromRow_(r, movedFromMap, isEventId) {
 
 /**
  * Schreibt alle Termine aus dem Kalender nach DataSheet (Zeile 1 Hinweis, Zeile 2 Kopfzeile)
- * und die Kategorien nach Categories. Läuft nachts per Trigger (enableNightlyBackup).
+ * die Kategorien nach Categories und die Einheiten nach Einheiten. Läuft nachts per Trigger (enableNightlyBackup).
  */
 function backupToSheet() {
   const now = new Date();
@@ -1359,9 +1362,11 @@ function backupToSheet() {
   if (!catSheet) catSheet = ss.insertSheet(CONFIG.CATEGORY_SHEET_NAME);
   v3WriteCategorySheet_(catSheet, cats.list);
 
-  [sheet, catSheet, ss.getSheetByName(V3.DELETED_SHEET)].forEach(v3Protect_);
+  const unitSheet = unitsBackup_(ss);
 
-  const msg = `Backup fertig: ${rows.length} Termine, ${cats.list.length} Kategorien.`;
+  [sheet, catSheet, unitSheet, ss.getSheetByName(V3.DELETED_SHEET)].forEach(v3Protect_);
+
+  const msg = `Backup fertig: ${rows.length} Termine, ${cats.list.length} Kategorien, Einheiten.`;
   Logger.log(msg);
   toast_(msg, 8);
   return msg;

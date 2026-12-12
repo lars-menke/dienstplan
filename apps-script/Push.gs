@@ -649,7 +649,7 @@ function pushCleanPrefs_(p) {
     remind: ['off', 'evening', '2h'].includes(p.remind) ? p.remind : d.remind,
     vehicles: p.vehicles === undefined ? d.vehicles : !!p.vehicles,
     // Einheiten dieses Geräts (Mehr → Meine Einheiten); leer = alle Termine
-    units: Array.isArray(p.units) ? UNIT_IDS.filter(id => p.units.includes(id)) : [],
+    units: Array.isArray(p.units) ? unitIds_().filter(id => p.units.includes(id)) : [],
   };
 }
 

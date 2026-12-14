@@ -3,7 +3,7 @@
  *
  * Der Admin pflegt Obergruppen (z. B. „Einheiten“, „Führung“, „Lehrgänge“) mit Einträgen
  * („1. Gruppe“, „Zug 1“, „Ortskommando“ …). Jeder Eintrag hat Suchbegriffe, an denen er im
- * Titel erkannt wird. Gespeichert in der Script-Eigenschaft EINHEITEN_V1, nachts ins Sheet
+ * Titel erkannt wird, auf Wunsch auch an der Kategorie des Termins. Gespeichert in der Script-Eigenschaft EINHEITEN_V1, nachts ins Sheet
  * „Einheiten“ gesichert. Fehlt die Eigenschaft, gelten die Vorgaben unten.
  *
  * Ausdrücklich gesetzt im Formular: Zusatzfeld `units` (Eintrags-IDs 'g1,z1' oder 'alle').
@@ -15,7 +15,8 @@ const PROP_UNITS = 'EINHEITEN_V1';
 const UNITS_SHEET = 'Einheiten';
 const UNITS_LIMITS = { groups: 12, items: 60, keys: 20, name: 40, key: 40 };
 
-/** Vorgabe, bis der Admin zum ersten Mal speichert. start: nur erkennen, wenn der Titel so beginnt. */
+/** Vorgabe, bis der Admin zum ersten Mal speichert. start: nur erkennen, wenn der Titel so beginnt;
+ *  cats: Termine dieser Kategorien gehören ebenfalls dazu. */
 const UNITS_DEFAULT = [
   { id: 'einheiten', name: 'Einheiten', items: [
     { id: 'z1', name: 'Zug 1', keys: ['Zug 1', '1. Zug', 'Zug I'] },
@@ -30,14 +31,10 @@ const UNITS_DEFAULT = [
   { id: 'fuehrung', name: 'Führung', items: [
     { id: 'ok', name: 'Ortskommando', keys: ['Ortskommando'], start: true },
     { id: 'sk', name: 'Stadtkommando', keys: ['Stadtkommando'], start: true },
-    { id: 'fk', name: 'Führungskräfte', keys: ['OrtsBM', 'OrtsBMs', 'StadtBM', 'ZFs', 'GFs', 'Gruppenführer*', 'Zugführer*'] },
   ] },
   { id: 'lehrgaenge', name: 'Lehrgänge', items: [
     { id: 'mga', name: 'MGA', keys: ['MGA', 'Modulare Grundausbildung'] },
-    { id: 'tm2', name: 'TM2', keys: ['TM2'] },
-    { id: 'em', name: 'EM-Lehrgänge', keys: ['EM'] },
-    { id: 'lko', name: 'Lehrgänge LKO', keys: ['LKO', 'Sprechfunk*', 'Lehrgang', 'Lehrgänge'] },
-    { id: 'eh', name: 'Erste Hilfe', keys: ['Erste Hilfe'] },
+    { id: 'em07', name: 'EM 07', keys: ['EM 07', 'EM 7'] },
   ] },
   { id: 'atemschutz', name: 'Atemschutz', items: [
     { id: 'agt', name: 'Atemschutz', keys: ['Atemschutz*', 'Stadtatemschutz*', 'AGT', 'G26', 'ASÜ'] },
@@ -46,6 +43,9 @@ const UNITS_DEFAULT = [
     { id: 'aea', name: 'Alters- und Ehrenabteilung', keys: ['Alters- und Ehrenabteilung', 'Altersabteilung', 'Ehrenabteilung'], start: true },
     { id: 'ue50', name: 'Ü50-Gruppe', keys: ['Ü50'] },
     { id: 'jf', name: 'Jugendfeuerwehr', keys: ['JF', 'Jugendfeuerwehr'], start: true },
+  ] },
+  { id: 'veranstaltungen', name: 'Veranstaltungen', items: [
+    { id: 'trad', name: 'Tradition', keys: [], cats: ['Tradition'] },
   ] },
 ];
 
@@ -103,7 +103,8 @@ function unitsItems_() {
   if (unitsItems_.cfg === cfg) return unitsItems_.list;
   const list = [];
   cfg.forEach(g => (g.items || []).forEach(it =>
-    list.push({ id: it.id, name: it.name, start: !!it.start, keys: (it.keys || []).map(unitsKey_) })));
+    list.push({ id: it.id, name: it.name, start: !!it.start, keys: (it.keys || []).map(unitsKey_),
+      cats: (it.cats || []).map(c => String(c).trim().toLowerCase()) })));
   unitsItems_.cfg = cfg;
   unitsItems_.list = list;
   return list;
@@ -111,12 +112,13 @@ function unitsItems_() {
 
 function unitIds_() { return unitsItems_().map(it => it.id); }
 
-/** Einheiten aus dem Titel. → ['g1', 'z1', …] */
-function unitsFromTitle_(title) {
+/** Einheiten aus Titel und Kategorie. → ['g1', 'z1', …] */
+function unitsFromTitle_(title, category) {
   // „alle: …“ steht ausdrücklich für alle – auch wenn danach z. B. „Atemschutz“ kommt
   if (/^\s*alle\s*:/i.test(String(title || ''))) return [];
   const t = unitsNorm_(title);
-  return unitsItems_().filter(it => it.keys.some(k => unitsHit_(t, k, it.start))).map(it => it.id);
+  const cat = String(category || '').trim().toLowerCase();
+  return unitsItems_().filter(it => (cat && it.cats.includes(cat)) || it.keys.some(k => unitsHit_(t, k, it.start))).map(it => it.id);
 }
 
 /** Wert fürs Zusatzfeld prüfen: '' (automatisch), 'alle' oder bekannte IDs. */
@@ -130,15 +132,15 @@ function cleanUnits_(v) {
   return known.length ? known.join(',') : '';
 }
 
-/** Einheiten eines Termins: ausdrücklich gesetzt, sonst aus dem Titel. [] = für alle.
+/** Einheiten eines Termins: ausdrücklich gesetzt, sonst aus Titel und Kategorie. [] = für alle.
  *  Gelöschte Einträge zählen nicht mehr (bleibt keiner übrig, gilt der Termin für alle). */
-function unitsOf_(subject, explicit) {
+function unitsOf_(subject, explicit, category) {
   if (explicit === 'alle') return [];
   if (explicit) {
     const known = unitIds_();
     return String(explicit).split(',').filter(id => known.includes(id));
   }
-  return unitsFromTitle_(subject);
+  return unitsFromTitle_(subject, category);
 }
 
 /** Sieht jemand mit den gewählten Einträgen (mine; leer = alle) diesen Termin? */
@@ -176,8 +178,14 @@ function unitsClean_(input) {
         if (s && unitsKey_(s).k && !keys.some(x => x.toLowerCase() === s.toLowerCase())) keys.push(s);
       });
       if (keys.length > UNITS_LIMITS.keys) throw new Error(`Höchstens ${UNITS_LIMITS.keys} Suchbegriffe je Eintrag („${iname}“).`);
+      const cats = [];
+      (Array.isArray(it.cats) ? it.cats : []).forEach(c => {
+        const n = String(c || '').trim().slice(0, MAX_CATEGORY_NAME);
+        if (n && !cats.some(x => x.toLowerCase() === n.toLowerCase())) cats.push(n);
+      });
       const out = { id: it.id, name: iname, keys };
       if (it.start) out.start = true;
+      if (cats.length) out.cats = cats;
       return out;
     });
     count += items.length;
@@ -212,12 +220,26 @@ function v3SaveUnits_(data, userName) {
 function unitsBackup_(ss) {
   let sh = ss.getSheetByName(UNITS_SHEET);
   if (!sh) sh = ss.insertSheet(UNITS_SHEET);
-  const rows = [['Obergruppe', 'Eintrag', 'ID', 'Nur Titelanfang', 'Suchbegriffe']];
+  const rows = [['Obergruppe', 'Eintrag', 'ID', 'Nur Titelanfang', 'Suchbegriffe', 'Kategorien']];
   unitsConfig_().forEach(g => (g.items || []).forEach(it =>
-    rows.push([g.name, it.name, it.id, it.start ? 'ja' : '', (it.keys || []).join(' | ')])));
+    rows.push([g.name, it.name, it.id, it.start ? 'ja' : '', (it.keys || []).join(' | '), (it.cats || []).join(' | ')])));
   sh.clear();
   sh.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
   sh.getRange(1, 1, 1, rows[0].length).setFontWeight('bold');
   sh.setFrozenRows(1);
   return sh;
+}
+
+/** Kategorie umbenannt (Kalender.gs): Einträge, die an ihr hängen, ziehen mit. */
+function unitsRenameCategory_(oldName, newName) {
+  const lo = String(oldName || '').toLowerCase();
+  const cfg = JSON.parse(JSON.stringify(unitsConfig_()));
+  let hit = false;
+  cfg.forEach(g => (g.items || []).forEach(it => {
+    if (!it.cats) return;
+    it.cats = it.cats.map(c => { if (String(c).toLowerCase() === lo) { hit = true; return newName; } return c; });
+  }));
+  if (!hit) return;
+  PropertiesService.getScriptProperties().setProperty(PROP_UNITS, JSON.stringify(cfg));
+  unitsConfig_.cache = null;
 }

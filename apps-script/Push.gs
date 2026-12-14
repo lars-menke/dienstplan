@@ -390,14 +390,14 @@ function pushDropRevoked_(subs) {
 
 function pushInfo_(e) {
   const o = { s: e.subject || '', d: e.date || '', de: e.endDate || '', a: e.allDay ? 1 : 0, st: e.start || '', en: e.end || '',
-    l: e.location || '', x: e.status || '', r: e.recurring ? 1 : 0, u: e.units || '' };
+    l: e.location || '', x: e.status || '', r: e.recurring ? 1 : 0, u: e.units || '', c: e.category || '' };
   o.g = JSON.stringify([o.s, o.d, o.de, o.a, o.st, o.en, o.l, o.x, e.recurrence || '']);
   return o;
 }
 
 /** Einheiten eines gemerkten Termins (ältere Stände ohne `u`: aus dem Titel). */
 function pushUnitsOf_(i) {
-  return unitsOf_(i.s, i.u);
+  return unitsOf_(i.s, i.u, i.c);
 }
 
 /** Vergleicht den Dienstplan mit dem zuletzt gemerkten Stand und merkt sich den neuen. */
@@ -486,7 +486,7 @@ function pushReminders_(subs, add) {
     if (list.length) {
       const msg = pushEveningMessage_(list, tomorrow);
       wantEvening.forEach(s => {
-        const own = list.filter(e => unitsVisible_(unitsOf_(e.subject, e.units), (s.prefs || {}).units));
+        const own = list.filter(e => unitsVisible_(unitsOf_(e.subject, e.units, e.category), (s.prefs || {}).units));
         if (!own.length) return;
         add(s, own.length === list.length ? msg : pushEveningMessage_(own, tomorrow));
       });
@@ -506,7 +506,7 @@ function pushReminders_(subs, add) {
       if (at <= from || at > to || sent[key]) return;
       sent[key] = e.date;
       const msg = { title: `Um ${e.start} Uhr: ${e.subject}`, body: pushWhen_(pushInfo_(e), true), tag: 'remind-' + e.eventId };
-      const eu = unitsOf_(e.subject, e.units);
+      const eu = unitsOf_(e.subject, e.units, e.category);
       want2h.forEach(s => { if (unitsVisible_(eu, (s.prefs || {}).units)) add(s, msg); });
     });
     Object.keys(sent).forEach(k => { if (sent[k] < today) delete sent[k]; });

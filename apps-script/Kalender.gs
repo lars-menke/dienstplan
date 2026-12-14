@@ -699,6 +699,7 @@ function v3SaveCategory_(data, userName) {
         Object.keys(renames).forEach(k => { if (renames[k].toLowerCase() === existing.name.toLowerCase()) renames[k] = name; });
         renames[existing.name.toLowerCase()] = name;
         PropertiesService.getScriptProperties().setProperty(V3.PROP_RENAMES, JSON.stringify(renames));
+        unitsRenameCategory_(existing.name, name);
       }
       existing.name = name;
       existing.colorId = Number(colorId);

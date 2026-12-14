@@ -108,7 +108,8 @@ function unitsIndex() {
   if (unitsIndex.src === groups) return unitsIndex.val;
   const items = [];
   groups.forEach(g => (g.items || []).forEach(it =>
-    items.push({ id: it.id, name: it.name, group: g.id, start: !!it.start, keys: (it.keys || []).map(unitsKey) })));
+    items.push({ id: it.id, name: it.name, group: g.id, start: !!it.start, keys: (it.keys || []).map(unitsKey),
+      cats: (it.cats || []).map(c => String(c).trim().toLowerCase()) })));
   unitsIndex.src = groups;
   unitsIndex.val = { items, ids: items.map(it => it.id), name: Object.fromEntries(items.map(it => [it.id, it.name])) };
   return unitsIndex.val;
@@ -116,19 +117,20 @@ function unitsIndex() {
 const unitIds = () => unitsIndex().ids;
 const unitName = id => unitsIndex().name[id] || id;
 
-/** Einträge aus dem Titel. items: andere Liste (Vorschau in der Verwaltung). */
-function unitsFromTitle(title, items) {
+/** Einträge aus Titel und Kategorie. items: andere Liste (Vorschau in der Verwaltung). */
+function unitsFromTitle(title, category, items) {
   // „alle: …“ steht ausdrücklich für alle – auch wenn danach z. B. „Atemschutz“ kommt
   if (/^\s*alle\s*:/i.test(String(title || ''))) return [];
   const t = unitsNorm(title);
-  return (items || unitsIndex().items).filter(it => it.keys.some(k => unitsHit(t, k, it.start))).map(it => it.id);
+  const cat = String(category || '').trim().toLowerCase();
+  return (items || unitsIndex().items).filter(it => (cat && it.cats.includes(cat)) || it.keys.some(k => unitsHit(t, k, it.start))).map(it => it.id);
 }
 
 /** Einheiten eines Termins ([] = für alle). Gelöschte Einträge zählen nicht mehr. */
 function evUnits(ev) {
   if (ev.units === 'alle') return [];
   if (ev.units) { const ids = unitIds(); return String(ev.units).split(',').filter(id => ids.includes(id)); }
-  return unitsFromTitle(ev.subject);
+  return unitsFromTitle(ev.subject, ev.category);
 }
 
 /** Gespeicherte Auswahl; ohne geladene Konfiguration unverändert, sonst nur bekannte Einträge. */
@@ -2420,15 +2422,15 @@ function openForm(ev, opts) {
   let category = e.category || '';
   // Einheiten: automatisch aus dem Titel, bis man selbst wählt
   let unitsAuto = !e.units;
-  let unitsSel = e.units === 'alle' ? [] : e.units ? String(e.units).split(',').filter(id => unitIds().includes(id)) : unitsFromTitle(e.subject);
+  let unitsSel = e.units === 'alle' ? [] : e.units ? String(e.units).split(',').filter(id => unitIds().includes(id)) : unitsFromTitle(e.subject, e.category);
   const unitChips = () => unitIds().length ? `<div class="stack"><span class="label" id="unitLabel">Für</span>
       <div class="chips" role="group" aria-labelledby="unitLabel">
         <button class="chip" type="button" data-funit="" aria-pressed="${!unitsSel.length}">Alle</button>
       </div>
       <div class="unit-form-groups">${unitChipGroups(unitsSel, 'funit', false)}</div>
       <p class="small-note" id="fUnitNote">${unitsAuto
-        ? (unitsSel.length ? 'Aus dem Titel erkannt.' : 'Im Titel ist keine Einheit erkennbar – der Termin gilt für alle.')
-        : 'Selbst gewählt. <button class="link-btn" type="button" id="fUnitAuto">Wieder aus dem Titel erkennen</button>'}</p></div>` : '';
+        ? (unitsSel.length ? 'Aus Titel bzw. Kategorie erkannt.' : 'Weder Titel noch Kategorie passen zu einer Einheit – der Termin gilt für alle.')
+        : 'Selbst gewählt. <button class="link-btn" type="button" id="fUnitAuto">Wieder automatisch erkennen</button>'}</p></div>` : '';
   const rep = parseRule(e.recurrence || '', e.date);
   const wasCustom = rep.freq === 'CUSTOM';
 
@@ -2522,7 +2524,7 @@ function openForm(ev, opts) {
     $('#fStop').value = t.end || '';
     $('#fLoc').value = t.location || '';
     $('#fCats').innerHTML = chips();
-    if (unitsAuto) { unitsSel = unitsFromTitle($('#fSub').value); drawUnits(); }
+    if (unitsAuto) { unitsSel = unitsFromTitle($('#fSub').value, category); drawUnits(); }
     sheetEl.querySelectorAll('[data-tpl]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
     const sub = $('#fSub');
     sub.focus();
@@ -2605,13 +2607,13 @@ function openForm(ev, opts) {
   const drawUnits = () => { $('#fUnits').innerHTML = unitChips(); };
   $('#fSub').addEventListener('input', () => {
     if (!unitsAuto) return;
-    const found = unitsFromTitle($('#fSub').value);
+    const found = unitsFromTitle($('#fSub').value, category);
     if (found.join() !== unitsSel.join()) { unitsSel = found; drawUnits(); }
   });
   $('#fUnits').addEventListener('click', ev2 => {
     if (ev2.target.closest('#fUnitAuto')) {
       unitsAuto = true;
-      unitsSel = unitsFromTitle($('#fSub').value);
+      unitsSel = unitsFromTitle($('#fSub').value, category);
       return drawUnits();
     }
     const b = ev2.target.closest('[data-funit]');
@@ -2627,6 +2629,7 @@ function openForm(ev, opts) {
     if (!b) return;
     category = b.dataset.cat;
     $('#fCats').querySelectorAll('[data-cat]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    if (unitsAuto) { unitsSel = unitsFromTitle($('#fSub').value, category); drawUnits(); }
   });
 
   $('#fBack').onclick = () => (isNew ? closeSheet() : openDetail(ev));
@@ -2903,13 +2906,13 @@ function openCategorySheet(cat) {
 /** Tiefe Kopie der Konfiguration zum Bearbeiten. */
 const unitsDraft = () => JSON.parse(JSON.stringify(state.unitGroups || []));
 
-/** Termine, die zu einem Eintrag gehören (mit Suchbegriffen keys/start statt der gespeicherten). */
-function unitMatches(id, keys, start) {
-  const probe = keys ? [{ id: '__probe', start: !!start, keys: keys.map(unitsKey) }] : null;
+/** Termine, die zu einem Eintrag gehören (mit Suchbegriffen keys/start/cats statt der gespeicherten). */
+function unitMatches(id, keys, start, cats) {
+  const probe = keys ? [{ id: '__probe', start: !!start, keys: keys.map(unitsKey), cats: (cats || []).map(c => c.toLowerCase()) }] : null;
   return state.events.filter(ev => {
     if (ev.units === 'alle') return false;
     if (ev.units) return String(ev.units).split(',').includes(id);
-    return probe ? unitsFromTitle(ev.subject, probe).length > 0 : evUnits(ev).includes(id);
+    return probe ? unitsFromTitle(ev.subject, ev.category, probe).length > 0 : evUnits(ev).includes(id);
   });
 }
 
@@ -2924,7 +2927,7 @@ function renderUnitsPage() {
       ${(g.items || []).length ? `<div class="group-box" role="group" aria-labelledby="ua-${gi}">${g.items.map((it, ii) => {
         const n = unitMatches(it.id).length;
         return `<button class="opt" type="button" data-uitem="${gi}:${ii}">
-          <span class="grow"><b>${esc(it.name)}</b><small>${esc((it.keys || []).join(' · ') || 'keine Suchbegriffe')}${it.start ? ' · nur am Titelanfang' : ''}</small></span>
+          <span class="grow"><b>${esc(it.name)}</b><small>${esc([(it.keys || []).join(' · '), (it.cats || []).length ? `Kategorie ${it.cats.join(', ')}` : ''].filter(Boolean).join(' · ') || 'keine Suchbegriffe')}${it.start ? ' · nur am Titelanfang' : ''}</small></span>
           <span class="count">${n || ''}</span>${icon('chevronRight', 18)}
         </button>`;
       }).join('')}</div>` : '<p class="small-note">Noch keine Einträge.</p>'}
@@ -2934,7 +2937,7 @@ function renderUnitsPage() {
   pageEl.innerHTML = pageShell('Einheiten', `
     ${sections || '<p class="empty" style="padding:24px 0">Noch keine Obergruppen.</p>'}
     <button class="btn dashed" type="button" id="ugAdd">${icon('plus', 20)}Obergruppe hinzufügen</button>
-    <div class="note">${icon('info', 18)}<span>Die Mannschaft wählt unter „Meine Einheiten“, was sie betrifft, und sieht dann nur diese Termine und die für alle. Erkannt wird am Titel über die Suchbegriffe – ganze Wörter, Groß- und Kleinschreibung egal. Steht „alle:“ vorn im Titel, gilt der Termin immer für alle. Im Termin-Formular lässt sich die Auswahl auch von Hand setzen.</span></div>`);
+    <div class="note">${icon('info', 18)}<span>Die Mannschaft wählt unter „Meine Einheiten“, was sie betrifft, und sieht dann nur diese Termine und die für alle. Erkannt wird am Titel über die Suchbegriffe – ganze Wörter, Groß- und Kleinschreibung egal – und auf Wunsch an der Kategorie. Steht „alle:“ vorn im Titel, gilt der Termin immer für alle. Im Termin-Formular lässt sich die Auswahl auch von Hand setzen.</span></div>`);
 
   pageEl.querySelectorAll('[data-uitem]').forEach(b => (b.onclick = () => {
     const [gi, ii] = b.dataset.uitem.split(':').map(Number);
@@ -2949,9 +2952,14 @@ function openUnitItemSheet(gi, ii) {
   const groups = state.unitGroups || [];
   const isNew = ii < 0;
   const it = isNew ? { id: '', name: '', keys: [], start: false } : groups[gi].items[ii];
+  // Kategorien: vorhandene plus solche, die am Eintrag hängen, aber nicht mehr existieren
+  let cats = (it.cats || []).slice();
+  const catNames = state.categoryList.map(c => c.name);
+  cats.forEach(c => { if (!catNames.some(n => n.toLowerCase() === c.toLowerCase())) catNames.push(c); });
+  const catChips = () => catNames.map(n => `<button class="chip" type="button" data-ucat="${esc(n)}" aria-pressed="${cats.some(c => c.toLowerCase() === n.toLowerCase())}">${esc(n)}</button>`).join('');
   const preview = () => {
     const keys = $('#uiKeys').value.split('\n').map(x => x.trim()).filter(Boolean);
-    const list = unitMatches(it.id || '__new', keys, $('#uiStart').checked);
+    const list = unitMatches(it.id || '__new', keys, $('#uiStart').checked, cats);
     const titles = [...new Set(list.map(ev => ev.subject))].slice(0, 6);
     $('#uiPreview').innerHTML = list.length
       ? `<b>${list.length} ${list.length === 1 ? 'Termin' : 'Termine'}</b> ${list.length === 1 ? 'gehört' : 'gehören'} dazu, z. B.:<ul>${titles.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`
@@ -2968,6 +2976,8 @@ function openUnitItemSheet(gi, ii) {
         <span class="switch"><input type="checkbox" id="uiStart" role="switch" ${it.start ? 'checked' : ''}><span class="track"></span><span class="knob"></span></span>
       </label>
       <p class="small-note">Sinnvoll, wenn der Begriff auch in Terminen für alle vorkommt – z. B. „Himmelfahrt (Aktive + Altersabteilung)“.</p>
+      ${catNames.length ? `<div class="stack"><span class="label" id="uiCatLabel">Außerdem alle Termine der Kategorie</span>
+        <div class="chips" role="group" aria-labelledby="uiCatLabel" id="uiCats">${catChips()}</div></div>` : ''}
       <div class="note unit-preview" aria-live="polite">${icon('info', 18)}<span id="uiPreview"></span></div>
     </div>
     <div class="sheet-foot column">
@@ -2980,6 +2990,14 @@ function openUnitItemSheet(gi, ii) {
   preview();
   $('#uiKeys').addEventListener('input', preview);
   $('#uiStart').addEventListener('change', preview);
+  if ($('#uiCats')) $('#uiCats').addEventListener('click', ev2 => {
+    const b = ev2.target.closest('[data-ucat]');
+    if (!b) return;
+    const n = b.dataset.ucat;
+    cats = cats.some(c => c.toLowerCase() === n.toLowerCase()) ? cats.filter(c => c.toLowerCase() !== n.toLowerCase()) : cats.concat(n);
+    b.setAttribute('aria-pressed', String(cats.includes(n)));
+    preview();
+  });
   $('#uiCancel').onclick = () => closeSheet();
   $('#uiSave').onclick = e => {
     const name = $('#uiName').value.trim();
@@ -2988,6 +3006,7 @@ function openUnitItemSheet(gi, ii) {
     const draft = unitsDraft();
     const item = { id: it.id, name, keys };
     if ($('#uiStart').checked) item.start = true;
+    if (cats.length) item.cats = cats;
     if (!isNew) draft[gi].items.splice(ii, 1);
     const target = draft[+$('#uiGroup').value];
     if (!isNew && +$('#uiGroup').value === gi) target.items.splice(ii, 0, item);

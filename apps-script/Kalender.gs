@@ -104,7 +104,10 @@ function handleActionV3_(action, data, user) {
   // Lesen-Rolle sieht keine Entwürfe
   if (out && out.events && user.role !== 'admin' && user.role !== 'write') out.events = out.events.filter(e => !e.draft);
   // Einheiten (Obergruppen mit Einträgen und Suchbegriffen) – für Filter und Formular
-  if (out && out.events) out.unitGroups = unitsConfig_();
+  if (out && out.events) {
+    out.unitGroups = unitsConfig_();
+    if (user.role === 'admin') out.unitIgnored = unitsIgnored_();
+  }
   return out;
 }
 

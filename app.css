@@ -1532,3 +1532,14 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
 .unit-form-groups .label { font-size: 0.75rem; }
 .unit-preview ul { margin: 6px 0 0; padding-left: 18px; }
 .unit-preview li { margin: 2px 0; }
+/* Einheiten: Vorschläge aus dem Kalender */
+.sug-list { display: flex; flex-direction: column; gap: 10px; }
+.sug-card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.sug-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sug-main small { color: var(--text-2); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.sug-main .sug-ex { color: var(--muted); }
+.sug-btns { display: flex; gap: 8px; justify-content: flex-end; }
+.sug-btns .btn { flex: 0 1 auto; min-width: 120px; }
+.sug-more { margin-top: 4px; }
+.sug-more > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--accent-text); }
+.sug-more[open] > summary { margin-bottom: 8px; }

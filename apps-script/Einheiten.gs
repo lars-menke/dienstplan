@@ -4,7 +4,8 @@
  * Der Admin pflegt Obergruppen (z. B. „Einheiten“, „Führung“, „Lehrgänge“) mit Einträgen
  * („1. Gruppe“, „Zug 1“, „Ortskommando“ …). Jeder Eintrag hat Suchbegriffe, an denen er im
  * Titel erkannt wird, auf Wunsch auch an der Kategorie des Termins. Gespeichert in der Script-Eigenschaft EINHEITEN_V1, nachts ins Sheet
- * „Einheiten“ gesichert. Fehlt die Eigenschaft, gelten die Vorgaben unten.
+ * „Einheiten“ gesichert. Im Code steht keine Vorgabe: Die App schlägt dem Admin vor, was sie
+ * im Kalender findet (Gruppen, Züge, wiederkehrende Titelanfänge, Kategorien), er übernimmt es.
  *
  * Ausdrücklich gesetzt im Formular: Zusatzfeld `units` (Eintrags-IDs 'g1,z1' oder 'alle').
  * Sonst aus dem Titel erkannt. Ohne Einheit gilt ein Termin für alle.
@@ -15,39 +16,8 @@ const PROP_UNITS = 'EINHEITEN_V1';
 const UNITS_SHEET = 'Einheiten';
 const UNITS_LIMITS = { groups: 12, items: 60, keys: 20, name: 40, key: 40 };
 
-/** Vorgabe, bis der Admin zum ersten Mal speichert. start: nur erkennen, wenn der Titel so beginnt;
- *  cats: Termine dieser Kategorien gehören ebenfalls dazu. */
-const UNITS_DEFAULT = [
-  { id: 'einheiten', name: 'Einheiten', items: [
-    { id: 'z1', name: 'Zug 1', keys: ['Zug 1', '1. Zug', 'Zug I'] },
-    { id: 'z2', name: 'Zug 2', keys: ['Zug 2', '2. Zug', 'Zug II'] },
-    { id: 'g1', name: '1. Gruppe', keys: ['1. Gruppe', 'Gruppe 1', 'Gruppe I'] },
-    { id: 'g2', name: '2. Gruppe', keys: ['2. Gruppe', 'Gruppe 2', 'Gruppe II'] },
-    { id: 'g3', name: '3. Gruppe', keys: ['3. Gruppe', 'Gruppe 3', 'Gruppe III'] },
-    { id: 'g4', name: '4. Gruppe', keys: ['4. Gruppe', 'Gruppe 4', 'Gruppe IV'] },
-    { id: 'elw', name: 'ELW-Gruppe', keys: ['ELW-Gruppe'] },
-    { id: 'hyg', name: 'Hygienegruppe', keys: ['Hygienegruppe', 'Hygiene-Gruppe'] },
-  ] },
-  { id: 'fuehrung', name: 'Führung', items: [
-    { id: 'ok', name: 'Ortskommando', keys: ['Ortskommando'], start: true },
-    { id: 'sk', name: 'Stadtkommando', keys: ['Stadtkommando'], start: true },
-  ] },
-  { id: 'lehrgaenge', name: 'Lehrgänge', items: [
-    { id: 'mga', name: 'MGA', keys: ['MGA', 'Modulare Grundausbildung'] },
-    { id: 'em07', name: 'EM 07', keys: ['EM 07', 'EM 7'] },
-  ] },
-  { id: 'atemschutz', name: 'Atemschutz', items: [
-    { id: 'agt', name: 'Atemschutz', keys: ['Atemschutz*', 'Stadtatemschutz*', 'AGT', 'G26', 'ASÜ'] },
-  ] },
-  { id: 'abteilungen', name: 'Abteilungen', items: [
-    { id: 'aea', name: 'Alters- und Ehrenabteilung', keys: ['Alters- und Ehrenabteilung', 'Altersabteilung', 'Ehrenabteilung'], start: true },
-    { id: 'ue50', name: 'Ü50-Gruppe', keys: ['Ü50'] },
-    { id: 'jf', name: 'Jugendfeuerwehr', keys: ['JF', 'Jugendfeuerwehr'], start: true },
-  ] },
-  { id: 'veranstaltungen', name: 'Veranstaltungen', items: [
-    { id: 'trad', name: 'Tradition', keys: [], cats: ['Tradition'] },
-  ] },
-];
+/** Ignorierte Vorschläge aus dem Kalender (Schlüssel aus app.js, unitSuggestions). */
+const PROP_UNITS_IGNORED = 'EINHEITEN_V1_IGNORIERT';
 
 /* --- Erkennung (gleich in app.js) --- */
 
@@ -87,13 +57,13 @@ function unitsHit_(text, key, atStart) {
   return false;
 }
 
-/** Konfiguration (Script-Eigenschaft oder Vorgabe), je Ausführung einmal gelesen. */
+/** Konfiguration aus der Script-Eigenschaft (fehlt = noch nichts eingerichtet), je Ausführung einmal gelesen. */
 function unitsConfig_() {
   if (unitsConfig_.cache) return unitsConfig_.cache;
   let list = null;
   const raw = PropertiesService.getScriptProperties().getProperty(PROP_UNITS);
   if (raw) { try { list = JSON.parse(raw); } catch (e) { list = null; } }
-  unitsConfig_.cache = Array.isArray(list) ? list : UNITS_DEFAULT;
+  unitsConfig_.cache = Array.isArray(list) ? list : [];
   return unitsConfig_.cache;
 }
 
@@ -206,10 +176,22 @@ function unitsClean_(input) {
   return list;
 }
 
+/** Ignorierte Vorschläge. */
+function unitsIgnored_() {
+  const raw = PropertiesService.getScriptProperties().getProperty(PROP_UNITS_IGNORED);
+  try { const a = raw ? JSON.parse(raw) : []; return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+
 function v3SaveUnits_(data, userName) {
   return withWebLock_(() => {
     const list = unitsClean_(data && data.groups);
-    PropertiesService.getScriptProperties().setProperty(PROP_UNITS, JSON.stringify(list));
+    const props = PropertiesService.getScriptProperties();
+    if (Array.isArray(data.ignored)) {
+      const ign = [];
+      data.ignored.forEach(k => { const s = String(k || '').trim().slice(0, 80); if (s && !ign.includes(s)) ign.push(s); });
+      props.setProperty(PROP_UNITS_IGNORED, JSON.stringify(ign.slice(-300)));
+    }
+    props.setProperty(PROP_UNITS, JSON.stringify(list));
     unitsConfig_.cache = null;
     v3CacheClear_();
     return Object.assign({ message: 'Einheiten gespeichert.' }, v3GetAppData_(userName));

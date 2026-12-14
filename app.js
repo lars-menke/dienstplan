@@ -2922,7 +2922,8 @@ function unitMatches(id, keys, start, cats) {
  *  - nummerierte Einheiten („1. Gruppe“, „Gruppe II“, „Zug 1“; ein Wort mit mindestens zwei Nummern)
  *  - gleicher Titelanfang vor „:“ („Ortskommando: …“, mindestens zweimal)
  *  - Wörter auf -gruppe, -abteilung, -kommando („Hygienegruppe“, „ELW Gruppe“, „Stadtkommando“)
- *  - weitere Titel, die mehrmals vorkommen, und Kategorien (zweite Liste)
+ *  - weitere Titel, die mehrmals vorkommen (zweite Liste)
+ * Kategorien werden nicht vorgeschlagen: Sie sagen, WAS ein Termin ist (Farbe), Einheiten, für WEN.
  * Titel mit „alle:“, „nach Einteilung:“, „Info:“ usw. zählen nicht. Was ein Eintrag schon abdeckt,
  * wird nicht noch einmal vorgeschlagen. Ignorierte Vorschläge merkt sich der Server (unitIgnored). */
 const UNITS_SKIP = /^\s*(alle|nach\s+einteilung|nach\s+anmeldung|info|hinweis|blocker|abgesagt|geändert|verschoben)\b[^:]{0,30}:/i;
@@ -3008,14 +3009,7 @@ function unitSuggestions(extra) {
     push({ key: `word:${k}`, name: w.name, keys: [w.name], start: w.start, group: unitsGroupFor(w.name), kind: 'main' });
   });
 
-  // 4) Kategorien, die noch an keinem Eintrag hängen
-  const usedCats = new Set(unitsIndex().items.flatMap(it => it.cats));
-  const catNames = state.categoryList.filter(c => c.count).map(c => c.name);
-  (extra || []).forEach(x => { if (x.category && !catNames.some(n => n.toLowerCase() === x.category.toLowerCase())) catNames.push(x.category); });
-  catNames.map(name => ({ name })).filter(c => !usedCats.has(c.name.toLowerCase())).forEach(c =>
-    push({ key: `cat:${c.name}`, name: c.name, keys: [], cats: [c.name], group: 'Veranstaltungen', kind: 'more', isCat: true }));
-
-  // 5) weitere Titel, die mehrmals vorkommen (ohne Klammerzusatz und ohne Teil nach „:“)
+  // 4) weitere Titel, die mehrmals vorkommen (ohne Klammerzusatz und ohne Teil nach „:“)
   const titles = {};
   evs.forEach(e => {
     const base = e.raw.replace(/\([^)]*\)/g, ' ').split(':')[0].replace(/\s+/g, ' ').trim();
@@ -3033,20 +3027,20 @@ function unitSuggestions(extra) {
   const byKey = {};
   const merged = [];
   out.forEach(c => {
-    const k = c.isCat ? c.key : unitsKey(c.keys[0]).k;
+    const k = unitsKey(c.keys[0]).k;
     if (byKey[k]) { byKey[k].start = byKey[k].start && c.start; byKey[k].min = Math.min(byKey[k].min || 1, c.min || 1); return; }
     byKey[k] = c;
     merged.push(c);
   });
   // je Art die mit den meisten Treffern zuerst – so schlägt „TM2“ „TM2-Gruppe“
-  const kindOrder = c => (c.key.startsWith('num:') ? 0 : c.kind === 'main' ? 1 : c.isCat ? 2 : 3);
+  const kindOrder = c => (c.key.startsWith('num:') ? 0 : c.kind === 'main' ? 1 : 2);
   merged.forEach(c => { c.n0 = hits(c).length; });
   merged.sort((x, y) => kindOrder(x) - kindOrder(y) || (kindOrder(x) === 0 ? 0 : y.n0 - x.n0));
   const taken = new Set();
   const result = [];
   merged.forEach(c => {
     if (ignored.has(c.key)) return;
-    if (!c.isCat && (known.has(unitsNorm(c.name)) || c.keys.some(k => known.has(unitsKey(k).k)))) return;
+    if (known.has(unitsNorm(c.name)) || c.keys.some(k => known.has(unitsKey(k).k))) return;
     const list = hits(c);
     if (list.length < (c.min || 1)) return;
     if (extra && !list.some(e => e.imp)) return;
@@ -3070,7 +3064,7 @@ function unitsUnassigned() {
 }
 
 function unitSuggestionCard(c, i) {
-  const what = c.isCat ? `alle Termine der Kategorie „${c.name}“` : `${c.keys.map(k => `„${k}“`).join(', ')}${c.start ? ', nur am Titelanfang' : ''}`;
+  const what = `${c.keys.map(k => `„${k}“`).join(', ')}${c.start ? ', nur am Titelanfang' : ''}`;
   return `<div class="sug-card">
       <div class="sug-main"><b>${esc(c.name)}</b>
         <small>${c.count} ${c.count === 1 ? 'Termin' : 'Termine'} · ${esc(what)}</small>
@@ -3091,7 +3085,7 @@ function unitSuggestionsHtml(sugs, intro, label) {
       <p class="small-note">${esc(intro)}</p>
       ${main.length ? `<div class="sug-list" role="group" aria-labelledby="usLabel">${main.map(c => unitSuggestionCard(c, sugs.indexOf(c))).join('')}</div>
       ${main.length > 1 ? `<button class="btn" type="button" id="usAll">${icon('plus', 20)}Alle ${main.length} übernehmen</button>` : ''}` : ''}
-      ${more.length ? `<details class="sug-more"${main.length ? '' : ' open'}><summary>Weitere wiederkehrende Titel und Kategorien (${more.length})</summary>
+      ${more.length ? `<details class="sug-more"${main.length ? '' : ' open'}><summary>Weitere wiederkehrende Titel (${more.length})</summary>
         <div class="sug-list">${more.map(c => unitSuggestionCard(c, sugs.indexOf(c))).join('')}</div></details>` : ''}
     </div>`;
 }

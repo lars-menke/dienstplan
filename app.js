@@ -2933,10 +2933,13 @@ const unitsCap = w => w.charAt(0).toUpperCase() + w.slice(1);
 /** Vorgeschlagene Obergruppe nach dem Wortende. */
 const unitsGroupFor = w => /kommando$/i.test(w) ? 'Führung' : /abteilung$/i.test(w) ? 'Abteilungen' : /gruppe$/i.test(w) ? 'Einheiten' : 'Weitere';
 
-function unitSuggestions() {
+/** extra: Termine aus einer Import-Datei ({ subject, category }) – dann zählen sie mit, und es bleiben
+ *  nur Vorschläge, die mindestens einen davon betreffen. */
+function unitSuggestions(extra) {
   const ignored = new Set(state.unitIgnored || []);
-  const evs = state.events.filter(ev => ev.subject && !UNITS_SKIP.test(ev.subject))
-    .map(ev => ({ ev, raw: ev.subject.trim(), t: unitsNorm(ev.subject), cat: String(ev.category || '').toLowerCase(), has: evUnits(ev).length > 0 }));
+  const evs = state.events.concat((extra || []).map(x => Object.assign({}, x, { imp: true })))
+    .filter(ev => ev.subject && !UNITS_SKIP.test(ev.subject))
+    .map(ev => ({ ev, raw: ev.subject.trim(), t: unitsNorm(ev.subject), cat: String(ev.category || '').toLowerCase(), has: evUnits(ev).length > 0, imp: !!ev.imp }));
   const hits = c => {
     const keys = c.keys.map(unitsKey);
     const cats = (c.cats || []).map(x => x.toLowerCase());
@@ -3007,7 +3010,9 @@ function unitSuggestions() {
 
   // 4) Kategorien, die noch an keinem Eintrag hängen
   const usedCats = new Set(unitsIndex().items.flatMap(it => it.cats));
-  state.categoryList.filter(c => c.count && !usedCats.has(c.name.toLowerCase())).forEach(c =>
+  const catNames = state.categoryList.filter(c => c.count).map(c => c.name);
+  (extra || []).forEach(x => { if (x.category && !catNames.some(n => n.toLowerCase() === x.category.toLowerCase())) catNames.push(x.category); });
+  catNames.map(name => ({ name })).filter(c => !usedCats.has(c.name.toLowerCase())).forEach(c =>
     push({ key: `cat:${c.name}`, name: c.name, keys: [], cats: [c.name], group: 'Veranstaltungen', kind: 'more', isCat: true }));
 
   // 5) weitere Titel, die mehrmals vorkommen (ohne Klammerzusatz und ohne Teil nach „:“)
@@ -3016,7 +3021,7 @@ function unitSuggestions() {
     const base = e.raw.replace(/\([^)]*\)/g, ' ').split(':')[0].replace(/\s+/g, ' ').trim();
     if (base.length < 2 || base.length > 40) return;
     const k = unitsNorm(base);
-    (titles[k] = titles[k] || { name: base, ids: new Set() }).ids.add(e.ev.eventId || e.raw + e.ev.date);
+    (titles[k] = titles[k] || { name: base, ids: new Set() }).ids.add(e.ev.eventId || `${e.raw}|${e.ev.date}|${e.imp}`);
   });
   Object.keys(titles).filter(k => titles[k].ids.size >= 2).forEach(k =>
     push({ key: `title:${k}`, name: titles[k].name, keys: [titles[k].name], group: 'Weitere', kind: 'more' }));
@@ -3044,6 +3049,7 @@ function unitSuggestions() {
     if (!c.isCat && (known.has(unitsNorm(c.name)) || c.keys.some(k => known.has(unitsKey(k).k)))) return;
     const list = hits(c);
     if (list.length < (c.min || 1)) return;
+    if (extra && !list.some(e => e.imp)) return;
     if (list.every(e => e.has || taken.has(e))) return;
     list.forEach(e => taken.add(e));
     c.count = list.length;
@@ -3076,24 +3082,65 @@ function unitSuggestionCard(c, i) {
     </div>`;
 }
 
-function renderUnitsPage() {
-  const groups = state.unitGroups || [];
-  const sugs = unitSuggestions();
+/** Block „Im Kalender gefunden“ (Verwaltung) bzw. „Einheiten in dieser Datei“ (Import). */
+function unitSuggestionsHtml(sugs, intro, label) {
   const main = sugs.filter(c => c.kind === 'main');
   const more = sugs.filter(c => c.kind === 'more');
-  const open = unitsUnassigned();
-  const openCount = open.reduce((n, x) => n + x[1], 0);
-  const ignoredN = (state.unitIgnored || []).length;
-
-  const sugHtml = sugs.length ? `
-    <div class="stack">
-      <span class="label" id="usLabel">Im Kalender gefunden</span>
-      <p class="small-note">${groups.length ? 'Diese Muster kommen in den Terminen vor, gehören aber noch zu keinem Eintrag.' : 'Noch ist nichts eingerichtet. Diese Muster kommen in den Terminen vor – übernimm, was die Mannschaft auswählen können soll.'}</p>
+  return `<div class="stack unit-sugs">
+      <span class="label" id="usLabel">${esc(label || 'Im Kalender gefunden')}</span>
+      <p class="small-note">${esc(intro)}</p>
       ${main.length ? `<div class="sug-list" role="group" aria-labelledby="usLabel">${main.map(c => unitSuggestionCard(c, sugs.indexOf(c))).join('')}</div>
       ${main.length > 1 ? `<button class="btn" type="button" id="usAll">${icon('plus', 20)}Alle ${main.length} übernehmen</button>` : ''}` : ''}
       ${more.length ? `<details class="sug-more"${main.length ? '' : ' open'}><summary>Weitere wiederkehrende Titel und Kategorien (${more.length})</summary>
         <div class="sug-list">${more.map(c => unitSuggestionCard(c, sugs.indexOf(c))).join('')}</div></details>` : ''}
-    </div>` : '';
+    </div>`;
+}
+
+/** Knöpfe der Vorschlagskarten: Übernehmen (Sheet), Ignorieren, Alle übernehmen. */
+function bindUnitSuggestions(root, sugs) {
+  const main = sugs.filter(c => c.kind === 'main');
+  root.querySelectorAll('[data-sug-add]').forEach(b => (b.onclick = () => {
+    const c = sugs[+b.dataset.sugAdd];
+    openUnitItemSheet(-1, -1, { name: c.name, keys: c.keys, start: !!c.start, cats: c.cats || [], group: c.group });
+  }));
+  root.querySelectorAll('[data-sug-ign]').forEach(b => (b.onclick = e => {
+    const c = sugs[+b.dataset.sugIgn];
+    mutate(e.currentTarget, 'saveUnits', { groups: unitsDraft(), ignored: (state.unitIgnored || []).concat(c.key) },
+      () => { render(); toast(`„${c.name}“ wird nicht mehr vorgeschlagen.`); });
+  }));
+  const all = root.querySelector('#usAll');
+  if (all) all.onclick = () => confirmAct({
+    title: `${main.length} Einträge übernehmen?`,
+    text: `${main.map(c => c.name).join(', ')}. Sie landen in den vorgeschlagenen Obergruppen (${[...new Set(main.map(c => c.group))].join(', ')}); fehlende werden angelegt. Umbenennen und verschieben geht danach jederzeit unter Verwaltung → Einheiten.`,
+    label: 'Übernehmen', cls: 'primary',
+    onYes: btn => {
+      const draft = unitsDraft();
+      main.forEach(c => {
+        let g = draft.find(x => x.name.toLowerCase() === c.group.toLowerCase());
+        if (!g) { g = { id: '', name: c.group, items: [] }; draft.push(g); }
+        let name = c.name;
+        for (let n = 2; g.items.some(it => it.name.toLowerCase() === name.toLowerCase()); n++) name = `${c.name} (${n})`;
+        const item = { id: '', name, keys: c.keys };
+        if (c.start) item.start = true;
+        if (c.cats && c.cats.length) item.cats = c.cats;
+        g.items.push(item);
+      });
+      mutate(btn, 'saveUnits', { groups: draft });
+    },
+    back: () => closeSheet(),
+  });
+}
+
+function renderUnitsPage() {
+  const groups = state.unitGroups || [];
+  const sugs = unitSuggestions();
+  const open = unitsUnassigned();
+  const openCount = open.reduce((n, x) => n + x[1], 0);
+  const ignoredN = (state.unitIgnored || []).length;
+
+  const sugHtml = sugs.length ? unitSuggestionsHtml(sugs, groups.length
+    ? 'Diese Muster kommen in den Terminen vor, gehören aber noch zu keinem Eintrag.'
+    : 'Noch ist nichts eingerichtet. Diese Muster kommen in den Terminen vor – übernimm, was die Mannschaft auswählen können soll.') : '';
 
   const sections = groups.map((g, gi) => `
     <div class="stack">
@@ -3128,36 +3175,7 @@ function renderUnitsPage() {
   pageEl.querySelectorAll('[data-uadd]').forEach(b => (b.onclick = () => openUnitItemSheet(+b.dataset.uadd, -1)));
   pageEl.querySelectorAll('[data-ugi]').forEach(b => (b.onclick = () => openUnitGroupSheet(+b.dataset.ugi)));
   $('#ugAdd').onclick = () => openUnitGroupSheet(-1);
-  pageEl.querySelectorAll('[data-sug-add]').forEach(b => (b.onclick = () => {
-    const c = sugs[+b.dataset.sugAdd];
-    openUnitItemSheet(-1, -1, { name: c.name, keys: c.keys, start: !!c.start, cats: c.cats || [], group: c.group });
-  }));
-  pageEl.querySelectorAll('[data-sug-ign]').forEach(b => (b.onclick = e => {
-    const c = sugs[+b.dataset.sugIgn];
-    mutate(e.currentTarget, 'saveUnits', { groups: unitsDraft(), ignored: (state.unitIgnored || []).concat(c.key) },
-      () => { render(); toast(`„${c.name}“ wird nicht mehr vorgeschlagen.`); });
-  }));
-  const all = $('#usAll');
-  if (all) all.onclick = () => confirmAct({
-    title: `${main.length} Einträge übernehmen?`,
-    text: `${main.map(c => c.name).join(', ')}. Sie landen in den vorgeschlagenen Obergruppen (${[...new Set(main.map(c => c.group))].join(', ')}); fehlende werden angelegt. Umbenennen und verschieben geht danach jederzeit.`,
-    label: 'Übernehmen', cls: 'primary',
-    onYes: btn => {
-      const draft = unitsDraft();
-      main.forEach(c => {
-        let g = draft.find(x => x.name.toLowerCase() === c.group.toLowerCase());
-        if (!g) { g = { id: '', name: c.group, items: [] }; draft.push(g); }
-        let name = c.name;
-        for (let n = 2; g.items.some(it => it.name.toLowerCase() === name.toLowerCase()); n++) name = `${c.name} (${n})`;
-        const item = { id: '', name, keys: c.keys };
-        if (c.start) item.start = true;
-        if (c.cats && c.cats.length) item.cats = c.cats;
-        g.items.push(item);
-      });
-      mutate(btn, 'saveUnits', { groups: draft });
-    },
-    back: () => closeSheet(),
-  });
+  bindUnitSuggestions(pageEl, sugs);
   const reset = $('#uIgnReset');
   if (reset) reset.onclick = e => mutate(e.currentTarget, 'saveUnits', { groups: unitsDraft(), ignored: [] },
     () => { render(); toast('Ignorierte Vorschläge werden wieder gezeigt.'); });

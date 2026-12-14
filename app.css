@@ -1543,3 +1543,4 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
 .sug-more { margin-top: 4px; }
 .sug-more > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--accent-text); }
 .sug-more[open] > summary { margin-bottom: 8px; }
+.imp-for { font-size: 0.8125rem; min-width: 110px; }

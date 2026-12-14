@@ -395,6 +395,7 @@ body { overflow-x: hidden; }
   border-top: 1px solid var(--line); background: var(--surface);
 }
 .sheet-scroll:last-child { padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
+.sheet-scroll > * { flex-shrink: 0; } /* lange Inhalte (z. B. Listen mit overflow: hidden) nicht stauchen, sondern scrollen */
 .grip { align-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--line-strong); flex: none; }
 .sheet h2 { margin: 0; font-size: 1.375rem; font-weight: 700; letter-spacing: -.01em; line-height: 1.25; overflow-wrap: anywhere; }
 .sheet-head { display: flex; align-items: flex-start; gap: 12px; }

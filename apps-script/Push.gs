@@ -397,7 +397,7 @@ function pushInfo_(e) {
 
 /** Einheiten eines gemerkten Termins (ältere Stände ohne `u`: aus dem Titel). */
 function pushUnitsOf_(i) {
-  return unitsOf_(i.s, i.u, i.c);
+  return unitsOf_(i.s, i.u);
 }
 
 /** Vergleicht den Dienstplan mit dem zuletzt gemerkten Stand und merkt sich den neuen. */
@@ -486,7 +486,7 @@ function pushReminders_(subs, add) {
     if (list.length) {
       const msg = pushEveningMessage_(list, tomorrow);
       wantEvening.forEach(s => {
-        const own = list.filter(e => unitsVisible_(unitsOf_(e.subject, e.units, e.category), (s.prefs || {}).units));
+        const own = list.filter(e => unitsVisible_(unitsOf_(e.subject, e.units), (s.prefs || {}).units));
         if (!own.length) return;
         add(s, own.length === list.length ? msg : pushEveningMessage_(own, tomorrow));
       });
@@ -506,7 +506,7 @@ function pushReminders_(subs, add) {
       if (at <= from || at > to || sent[key]) return;
       sent[key] = e.date;
       const msg = { title: `Um ${e.start} Uhr: ${e.subject}`, body: pushWhen_(pushInfo_(e), true), tag: 'remind-' + e.eventId };
-      const eu = unitsOf_(e.subject, e.units, e.category);
+      const eu = unitsOf_(e.subject, e.units);
       want2h.forEach(s => { if (unitsVisible_(eu, (s.prefs || {}).units)) add(s, msg); });
     });
     Object.keys(sent).forEach(k => { if (sent[k] < today) delete sent[k]; });

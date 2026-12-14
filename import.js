@@ -489,7 +489,7 @@ function impStep3Html() {
     'Einheiten in dieser Datei') : '';
   const forCell = it => {
     if (!hasUnits) return '';
-    const ids = unitsFromTitle(it.subject, it.category);
+    const ids = unitsFromTitle(it.subject);
     return `<td class="imp-for">${ids.length ? esc(ids.map(unitName).join(', ')) : '<span class="tbl-muted">alle</span>'}</td>`;
   };
   const n = { new: 0, dup: 0, error: 0 };

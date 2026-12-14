@@ -98,6 +98,10 @@ function handleActionV3_(action, data, user) {
   if ((action === 'saveEvent' || action === 'saveEvents') && data && data.draft) requireRole_(user, 'admin');
   // Verschieben rückgängig entfernt den neuen Termin → wie Löschen nur Admin
   if (action === 'setStatus' && data && data.undoMove) requireRole_(user, 'admin');
+  // Einmalig beim ersten Laden durch einen Admin: Kategorien werden zu Obergruppen (Einheiten.gs)
+  if (action === 'getData' && user.role === 'admin' && !unitsAsCategories_()) {
+    try { withWebLock_(() => unitsMigrateToCategories_()); } catch (e) { Logger.log(`Umstellung Kategorien → Obergruppen: ${errMsg_(e)}`); }
+  }
   const out = v3HandleAction_(action, data, user);
   // Push-Mitteilungen: Änderung vormerken, wird wenige Sekunden später gemeldet (Push.gs)
   if (action !== 'getData' && action !== 'syncAll') pushMarkChanged_(user);
@@ -106,6 +110,7 @@ function handleActionV3_(action, data, user) {
   // Einheiten (Obergruppen mit Einträgen und Suchbegriffen) – für Filter und Formular
   if (out && out.events) {
     out.unitGroups = unitsConfig_();
+    out.catsFromUnits = unitsAsCategories_();
     if (user.role === 'admin') out.unitIgnored = unitsIgnored_();
   }
   return out;
@@ -637,6 +642,7 @@ function v3SetStatusBulk_(data, userName) {
 
 /** [{ name, colorId }] aus der Script-Eigenschaft KATEGORIEN_V3. */
 function v3LoadCategoryList_() {
+  if (unitsAsCategories_()) return unitsCategoryList_(); // Obergruppen sind die Kategorien (Einheiten.gs)
   const raw = PropertiesService.getScriptProperties().getProperty(V3.PROP_CATEGORIES);
   if (raw == null) return [];
   try {
@@ -664,7 +670,9 @@ function v3Categories_(list) {
     result.canonical[name.toLowerCase()] = name;
     result.names.push(name);
     result.list.push({ name, colorId: Number(colorId) || colorId });
-    if (colorId) {
+    // Obergruppen = Kategorien: Termine mit Einheit bekommen ihre Kategorie über den Titel;
+    // über die Farbe allein werden nur Obergruppen „für alle“ (ohne Einträge) erkannt
+    if (colorId && c.forAll !== false) {
       colorCount[colorId] = (colorCount[colorId] || 0) + 1;
       result.byColor[colorId] = colorCount[colorId] === 1 ? name : null; // nur eindeutige Farben zählen
     }
@@ -678,6 +686,7 @@ function v3Renames_() {
 }
 
 function v3SaveCategory_(data, userName) {
+  if (unitsAsCategories_()) return unitsSaveCategory_(data, userName);
   return withWebLock_(() => {
     const name = (data.name || '').toString().trim();
     const colorId = String(data.colorId || '').trim();
@@ -702,7 +711,6 @@ function v3SaveCategory_(data, userName) {
         Object.keys(renames).forEach(k => { if (renames[k].toLowerCase() === existing.name.toLowerCase()) renames[k] = name; });
         renames[existing.name.toLowerCase()] = name;
         PropertiesService.getScriptProperties().setProperty(V3.PROP_RENAMES, JSON.stringify(renames));
-        unitsRenameCategory_(existing.name, name);
       }
       existing.name = name;
       existing.colorId = Number(colorId);
@@ -724,6 +732,7 @@ function v3SaveCategory_(data, userName) {
 }
 
 function v3DeleteCategory_(data, userName) {
+  if (unitsAsCategories_()) return unitsDeleteCategory_(data, userName); // sperrt selbst (v3SaveUnits_)
   return withWebLock_(() => {
     const name = (data.name || '').toString().trim();
     const list = v3LoadCategoryList_();
@@ -786,7 +795,14 @@ function v3RefreshCalendar_() {
  * Felder eines Kalendertermins: aus den privaten Zusatzfeldern,
  * sonst aus Titel/Beschreibung/Farbe abgeleitet (V3 2.4).
  */
+/** Felder eines Kalendertermins. Nach der Umstellung bestimmt die Einheit die Kategorie (Einheiten.gs). */
 function v3Fields_(ev, cats) {
+  const f = v3FieldsRaw_(ev, cats);
+  f.cat = unitsDeriveCat_(f.subject, f.units, f.cat);
+  return f;
+}
+
+function v3FieldsRaw_(ev, cats) {
   const S = CONFIG.STATUS;
   const priv = (ev.extendedProperties && ev.extendedProperties.private) || {};
   const times = v3Times_(ev);
@@ -919,6 +935,9 @@ function v3LastChange_(ev, f) {
 
 /** Sichtbarer Termin (wie bisher über buildEventResource_, ohne Marker) + private Zusatzfelder. */
 function v3Resource_(f, cats) {
+  // Einheit bestimmt die Kategorie (nach der Umstellung, Einheiten.gs)
+  const derived = unitsDeriveCat_(f.subject, f.units, f.cat);
+  if (derived !== f.cat) f = Object.assign({}, f, { cat: derived });
   const rec = {
     subject: f.subject,
     description: f.desc,

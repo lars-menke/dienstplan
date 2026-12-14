@@ -431,6 +431,7 @@ function v3SaveOne_(id, input, cats, userName, opts) {
   };
   if (input.recurrence !== undefined) values.recurrence = input.recurrence;
   if (input.units !== undefined) values.units = input.units; // fehlt das Feld (z. B. Tabelle), bleibt es
+  if (input.categorySet !== undefined) values.catSet = input.categorySet;
   if (id) {
     const ev = v3GetEvent_(id);
     if (!ev) throw new Error('Termin nicht gefunden – er wurde inzwischen gelöscht. Bitte neu laden.');
@@ -568,7 +569,7 @@ function v3SaveEvents_(data, userName) {
           const f = {
             subject: input.subject, desc: input.description, cat: input.category, location: input.location,
             date: input.date, endDate: input.endDate, allDay: input.allDay, start: input.start, end: input.end,
-            recurrence: input.recurrence || '', status: CONFIG.STATUS.AKTIV, units: input.units || '',
+            recurrence: input.recurrence || '', status: CONFIG.STATUS.AKTIV, units: input.units || '', catSet: !!input.categorySet,
             movedTo: '', movedToText: '', movedFrom: '', changed: stamp,
           };
           creates.push({ index, body: v3InsertBody_(f, cats) });
@@ -798,7 +799,8 @@ function v3RefreshCalendar_() {
 /** Felder eines Kalendertermins. Nach der Umstellung bestimmt die Einheit die Kategorie (Einheiten.gs). */
 function v3Fields_(ev, cats) {
   const f = v3FieldsRaw_(ev, cats);
-  f.cat = unitsDeriveCat_(f.subject, f.units, f.cat);
+  // selbst gewählte Kategorie (catSet) geht vor – so kann ein Termin der 1. Gruppe trotzdem „Übung“ sein
+  if (!f.catSet) f.cat = unitsDeriveCat_(f.subject, f.units, f.cat);
   return f;
 }
 
@@ -827,6 +829,7 @@ function v3FieldsRaw_(ev, cats) {
       movedToText: priv.movedToText || '',
       movedFrom: priv.movedFrom || '',
       units: cleanUnits_(priv.units) || '',
+      catSet: priv.catSet === '1',
       changed: priv.changed || '',
     });
   }
@@ -908,6 +911,7 @@ function v3ToApp_(ev, f) {
     folgetermin: !!f.movedTo,
     movedTo: f.movedTo || '',     // verschoben: ID des neuen Termins (der alte hängt daran)
     movedFrom: f.movedFrom || '', // neuer Termin: ID des ursprünglichen Termins
+    categorySet: !!f.catSet,      // Kategorie selbst gewählt (sonst aus der Einheit abgeleitet)
     units: f.units || '',         // ausdrücklich gewählte Einheiten ('g1,z1' / 'alle'); leer = aus dem Titel
     draft: !!ev.__cal, // liegt im Entwurfs-Kalender
     synced: true,
@@ -936,7 +940,7 @@ function v3LastChange_(ev, f) {
 /** Sichtbarer Termin (wie bisher über buildEventResource_, ohne Marker) + private Zusatzfelder. */
 function v3Resource_(f, cats) {
   // Einheit bestimmt die Kategorie (nach der Umstellung, Einheiten.gs)
-  const derived = unitsDeriveCat_(f.subject, f.units, f.cat);
+  const derived = f.catSet ? f.cat : unitsDeriveCat_(f.subject, f.units, f.cat);
   if (derived !== f.cat) f = Object.assign({}, f, { cat: derived });
   const rec = {
     subject: f.subject,
@@ -969,6 +973,7 @@ function v3Resource_(f, cats) {
     sync: new Date().toISOString(),
   };
   if (f.units) priv.units = f.units;
+  if (f.catSet) priv.catSet = '1';
   // Google erlaubt höchstens 1024 Zeichen pro Wert; lange Beschreibungen werden aus dem sichtbaren Text rekonstruiert
   Object.keys(priv).forEach(k => {
     if (String(priv[k]).length > V3.MAX_PRIVATE_VALUE) {

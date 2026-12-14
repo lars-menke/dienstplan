@@ -21,7 +21,7 @@
 const WEBAPP = {
   // Stand der Schnittstelle – erscheint beim Aufruf der /exec-Adresse im Browser.
   // So lässt sich prüfen, ob die neue Version wirklich bereitgestellt ist.
-  VERSION: '8.0 (Obergruppen = Kategorien)',
+  VERSION: '8.1 (Kategorie selbst wählbar)',
 
   // Adresse der App auf GitHub Pages (für die Anmelde-Links)
   APP_URL: 'https://lars-menke.github.io/dienstplan/',
@@ -967,6 +967,8 @@ function validateEventInput_(d) {
     category: (d.category || '').toString().trim(),
     recurrence,
     units: cleanUnits_(d.units), // undefined = unverändert lassen
+    // true = Kategorie selbst gewählt (geht vor der Ableitung aus der Einheit), false = wieder ableiten, undefined = unverändert
+    categorySet: d.categorySet === undefined || d.categorySet === null ? undefined : d.categorySet === true || d.categorySet === 'true',
   };
 }
 

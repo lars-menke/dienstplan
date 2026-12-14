@@ -803,6 +803,7 @@ async function impRun() {
       return {
         subject: it.subject, date: it.date, endDate: it.endDate, allDay: it.allDay, start: it.start, end: it.end,
         location: it.location, description: it.description, category: c && c.mode === 'none' ? '' : it.category,
+        categorySet: !!(it.category && !(c && c.mode === 'none')), // Kategorie aus der Datei geht vor der Einheit
         recurrence: it.recurrence,
       };
     });

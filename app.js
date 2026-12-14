@@ -2423,30 +2423,22 @@ function openForm(ev, opts) {
   // Einheiten: automatisch aus dem Titel, bis man selbst wählt
   let unitsAuto = !e.units;
   let unitsSel = e.units === 'alle' ? [] : e.units ? String(e.units).split(',').filter(id => unitIds().includes(id)) : unitsFromTitle(e.subject);
-  // Obergruppen sind die Kategorien (state.catsFromUnits): „Für“ ersetzt die Kategorie-Auswahl.
-  // Einheit gewählt/erkannt → Kategorie = ihre Obergruppe; sonst eine Obergruppe ohne Einträge („für alle“).
+  // Obergruppen sind die Kategorien (state.catsFromUnits): Die Art (Kategorie) kommt automatisch aus der
+  // Obergruppe der ersten Einheit – wer selbst eine Art wählt (catSet), behält sie, z. B. „1. Gruppe“ + „Übung“.
   const unified = !!state.catsFromUnits;
-  const allGroups = () => (state.unitGroups || []).filter(g => !(g.items || []).length);
+  let catSet = !!e.categorySet;
   const groupOfUnit = id => (state.unitGroups || []).find(g => (g.items || []).some(it => it.id === id));
-  const artOf = () => {
-    if (unitsSel.length) return (groupOfUnit(unitsSel[0]) || {}).name || '';
-    // ohne Einheit nur eine Obergruppe ohne Einträge („für alle“) – keine Einheiten-Obergruppe
-    const g = (state.unitGroups || []).find(x => x.name.toLowerCase() === (category || '').toLowerCase());
-    return g && (g.items || []).length ? '' : category;
+  const derivedArt = () => {
+    const g = unitsSel.length ? groupOfUnit(unitsSel[0]) : null;
+    return g && g.colorId ? g.name : category;
   };
+  const artOf = () => (catSet ? category : derivedArt());
+  const dot = name => { const c = name ? categoryColor(name) : null; return c ? `<span class="dot" style="background:${c}"></span>` : ''; };
   const unitChips = () => {
-    if (!unitIds().length && !(unified && allGroups().length)) return '';
-    const dot = name => { const c = name ? categoryColor(name) : null; return c ? `<span class="dot" style="background:${c}"></span>` : ''; };
-    const forAll = unified && allGroups().length
-      ? `<div class="stack unit-grp"><span class="label" id="ul-fall">Für alle</span>
-          <div class="chips" role="group" aria-labelledby="ul-fall">${allGroups().map(g =>
-            `<button class="chip" type="button" data-fall="${esc(g.name)}" aria-pressed="${!unitsSel.length && category.toLowerCase() === g.name.toLowerCase()}">${dot(g.name)}${esc(g.name)}</button>`).join('')}
-            <button class="chip" type="button" data-fall="" aria-pressed="${!unitsSel.length && !category}">Ohne Art</button></div></div>`
-      : `<div class="chips"><button class="chip" type="button" data-funit="" aria-pressed="${!unitsSel.length}">Alle</button></div>`;
-    const art = artOf();
-    return `<div class="stack"><span class="label" id="unitLabel">${unified ? 'Für wen / Art' : 'Für'}</span>
-      <div class="unit-form-groups">${unitChipGroups(unitsSel, 'funit', false)}${forAll}</div>
-      <p class="small-note" id="fUnitNote">${unified ? `${art ? `${dot(art)}Art: <b>${esc(art)}</b>${unitsSel.length ? ' (aus der Einheit)' : ' · für alle'}` : 'Ohne Art · für alle'} · ` : ''}${unitsAuto
+    if (!unitIds().length) return '';
+    return `<div class="stack"><span class="label" id="unitLabel">Für</span>
+      <div class="unit-form-groups">${unitChipGroups(unitsSel, 'funit', false)}<div class="chips"><button class="chip" type="button" data-funit="" aria-pressed="${!unitsSel.length}">Alle</button></div></div>
+      <p class="small-note" id="fUnitNote">${unitsAuto
         ? (unitsSel.length ? 'Aus dem Titel erkannt.' : 'Im Titel ist keine Einheit erkennbar.')
         : 'Selbst gewählt. <button class="link-btn" type="button" id="fUnitAuto">Wieder aus dem Titel erkennen</button>'}</p></div>`;
   };
@@ -2455,14 +2447,20 @@ function openForm(ev, opts) {
 
   const chips = () => {
     const opts = categoryOptions();
-    if (!opts.length || unified) return ''; // nach der Umstellung wählt man die Art über „Für“
+    if (!opts.length) return '';
+    const cur = unified ? artOf() : category;
     const chip = (name, label) => {
       const color = name ? categoryColor(name) : null;
-      const on = (category || '').toLowerCase() === (name || '').toLowerCase();
+      const on = (cur || '').toLowerCase() === (name || '').toLowerCase();
       return `<button class="chip" type="button" data-cat="${esc(name)}" aria-pressed="${on}">${color ? `<span class="dot" style="background:${color}"></span>` : ''}${esc(label)}</button>`;
     };
-    return `<div class="stack"><span class="label" id="catLabel">Kategorie</span>
-      <div class="chips" role="group" aria-labelledby="catLabel">${opts.map(n => chip(n, n)).join('')}${chip('', 'Keine')}</div></div>`;
+    const fromUnit = unified && unitsSel.length && groupOfUnit(unitsSel[0]) && groupOfUnit(unitsSel[0]).colorId;
+    const src = fromUnit && !catSet ? `Aus der Einheit ${esc(unitName(unitsSel[0]))}.` : '';
+    const note = !fromUnit ? '' : catSet
+      ? `<p class="small-note">Selbst gewählt. <button class="link-btn" type="button" id="fCatAuto">Wieder aus der Einheit</button></p>`
+      : src ? `<p class="small-note">${src}</p>` : '';
+    return `<div class="stack"><span class="label" id="catLabel">${unified ? 'Art' : 'Kategorie'}</span>
+      <div class="chips" role="group" aria-labelledby="catLabel">${opts.map(n => chip(n, n)).join('')}${chip('', 'Keine')}</div>${note}</div>`;
   };
 
   openSheet(`${sheetBar(isNew ? 'Neuer Termin' : 'Termin bearbeiten', 'fBack', 'fOk', isNew ? 'Anlegen' : 'Sichern')}
@@ -2623,7 +2621,8 @@ function openForm(ev, opts) {
     showRep(); // Vorschau „Erster Termin“ hängt vom Datum ab
   };
 
-  const drawUnits = () => { $('#fUnits').innerHTML = unitChips(); };
+  const drawCats = () => { $('#fCats').innerHTML = chips(); };
+  const drawUnits = () => { $('#fUnits').innerHTML = unitChips(); if (unified) drawCats(); };
   $('#fSub').addEventListener('input', () => {
     if (!unitsAuto) return;
     const found = unitsFromTitle($('#fSub').value);
@@ -2635,8 +2634,6 @@ function openForm(ev, opts) {
       unitsSel = unitsFromTitle($('#fSub').value);
       return drawUnits();
     }
-    const fa = ev2.target.closest('[data-fall]');
-    if (fa) { unitsAuto = false; unitsSel = []; category = fa.dataset.fall; return drawUnits(); }
     const b = ev2.target.closest('[data-funit]');
     if (!b) return;
     const id = b.dataset.funit;
@@ -2646,10 +2643,12 @@ function openForm(ev, opts) {
   });
 
   $('#fCats').addEventListener('click', ev2 => {
+    if (ev2.target.closest('#fCatAuto')) { catSet = false; return drawCats(); }
     const b = ev2.target.closest('[data-cat]');
     if (!b) return;
     category = b.dataset.cat;
-    $('#fCats').querySelectorAll('[data-cat]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    if (unified) { catSet = true; drawCats(); const f = $(`#fCats [data-cat="${CSS.escape(category)}"]`); if (f) f.focus(); }
+    else $('#fCats').querySelectorAll('[data-cat]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
     if (unitsAuto) { unitsSel = unitsFromTitle($('#fSub').value); drawUnits(); }
   });
 
@@ -2667,6 +2666,7 @@ function openForm(ev, opts) {
       location: $('#fLoc').value.trim(),
       description: $('#fDesc').value.trim(),
       category: unified ? artOf() : category,
+      ...(unified ? { categorySet: catSet } : {}),
       recurrence: buildRule(rep, $('#fAll').checked),
       // '' = aus dem Titel erkennen, 'alle' = ausdrücklich für alle, sonst die gewählten Einheiten
       units: unitsAuto ? '' : (unitsSel.length ? unitsSel.join(',') : 'alle'),
@@ -3199,7 +3199,7 @@ function renderUnitsPage() {
       <button class="opt" type="button" id="uOpen">${icon('calendar', 20)}<span class="grow">Termine ohne Einheit<small>gelten für alle – zum Durchsehen</small></span><span class="count">${openCount || ''}</span>${icon('chevronRight', 18)}</button>
     </div>
     ${ignoredN ? `<button class="link-btn" type="button" id="uIgnReset">Ignorierte Vorschläge wieder zeigen (${ignoredN})</button>` : ''}
-    <div class="note">${icon('info', 18)}<span>Die Mannschaft wählt unter „Meine Einheiten“, was sie betrifft, und sieht dann nur diese Termine und die für alle. ${state.catsFromUnits ? 'Die Obergruppe legt fest, was ein Termin ist (Kategorie und Farbe), der Eintrag darunter, für wen. ' : ''}Erkannt wird am Titel über die Suchbegriffe – ganze Wörter, Groß- und Kleinschreibung egal. Steht „alle:“ vorn im Titel, gilt der Termin immer für alle. Im Termin-Formular lässt sich die Auswahl auch von Hand setzen.</span></div>`);
+    <div class="note">${icon('info', 18)}<span>Die Mannschaft wählt unter „Meine Einheiten“, was sie betrifft, und sieht dann nur diese Termine und die für alle. ${state.catsFromUnits ? 'Die Obergruppe gibt vor, was ein Termin ist (Kategorie und Farbe), der Eintrag darunter, für wen. Im Termin und in der Tabelle lässt sich die Kategorie trotzdem selbst wählen – z. B. 1. Gruppe + Übung. ' : ''}Erkannt wird am Titel über die Suchbegriffe – ganze Wörter, Groß- und Kleinschreibung egal. Steht „alle:“ vorn im Titel, gilt der Termin immer für alle. Im Termin-Formular lässt sich die Auswahl auch von Hand setzen.</span></div>`);
 
   pageEl.querySelectorAll('[data-uitem]').forEach(b => (b.onclick = () => {
     const [gi, ii] = b.dataset.uitem.split(':').map(Number);

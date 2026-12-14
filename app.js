@@ -2969,8 +2969,9 @@ const unitsGroupFor = w => /kommando$/i.test(w) ? 'Führung' : /abteilung$/i.tes
  *  nur Vorschläge, die mindestens einen davon betreffen. */
 function unitSuggestions(extra) {
   const ignored = new Set(state.unitIgnored || []);
+  const hidden = unitsHiddenTitles();
   const evs = state.events.concat((extra || []).map(x => Object.assign({}, x, { imp: true })))
-    .filter(ev => ev.subject && !UNITS_SKIP.test(ev.subject))
+    .filter(ev => ev.subject && !UNITS_SKIP.test(ev.subject) && !unitsTitleHidden(ev.subject, hidden))
     .map(ev => ({ ev, raw: ev.subject.trim(), t: unitsNorm(ev.subject), cat: String(ev.category || '').toLowerCase(), has: evUnits(ev).length > 0, imp: !!ev.imp }));
   const hits = c => {
     const keys = c.keys.map(unitsKey);
@@ -3085,9 +3086,15 @@ function unitSuggestions(extra) {
 }
 
 /** Termine, die zu keinem Eintrag gehören (gelten für alle) – Titel mit Anzahl. */
+/** Ausgeblendete Titel aus „Termine ohne Einheit“: liegen mit „titel:“ in unitIgnored (Server-Grenze 80 Zeichen). */
+const unitsTitleKey = t => ('titel:' + String(t || '').trim().toLowerCase()).slice(0, 80);
+const unitsHiddenTitles = () => new Set((state.unitIgnored || []).filter(k => k.startsWith('titel:')));
+const unitsTitleHidden = (t, hidden) => (hidden || unitsHiddenTitles()).has(unitsTitleKey(t));
+
 function unitsUnassigned() {
   const map = {};
-  state.events.filter(ev => ev.subject && !evUnits(ev).length).forEach(ev => {
+  const hidden = unitsHiddenTitles();
+  state.events.filter(ev => ev.subject && !evUnits(ev).length && !unitsTitleHidden(ev.subject, hidden)).forEach(ev => {
     const k = ev.subject.trim();
     map[k] = (map[k] || 0) + 1;
   });
@@ -3160,7 +3167,7 @@ function renderUnitsPage() {
   const sugs = unitSuggestions();
   const open = unitsUnassigned();
   const openCount = open.reduce((n, x) => n + x[1], 0);
-  const ignoredN = (state.unitIgnored || []).length;
+  const ignoredN = (state.unitIgnored || []).filter(k => !k.startsWith('titel:')).length;
 
   const sugHtml = sugs.length ? unitSuggestionsHtml(sugs, groups.length
     ? 'Diese Muster kommen in den Terminen vor, gehören aber noch zu keinem Eintrag.'
@@ -3203,21 +3210,34 @@ function renderUnitsPage() {
   $('#ugAdd').onclick = () => openUnitGroupSheet(-1);
   bindUnitSuggestions(pageEl, sugs);
   const reset = $('#uIgnReset');
-  if (reset) reset.onclick = e => mutate(e.currentTarget, 'saveUnits', { groups: unitsDraft(), ignored: [] },
+  if (reset) reset.onclick = e => mutate(e.currentTarget, 'saveUnits', { groups: unitsDraft(), ignored: (state.unitIgnored || []).filter(k => k.startsWith('titel:')) },
     () => { render(); toast('Ignorierte Vorschläge werden wieder gezeigt.'); });
   $('#uOpen').onclick = () => openUnassignedSheet();
 }
 
-/** Sheet „Termine ohne Einheit“: Titel mit Anzahl; ein Titel lässt sich direkt als Eintrag anlegen. */
-function openUnassignedSheet() {
+/** Sheet „Termine ohne Einheit“: Titel mit Anzahl; ein Titel lässt sich direkt als Eintrag anlegen
+ *  oder ausblenden (passt zu keiner Einheit – taucht dann weder hier noch in den Vorschlägen auf). */
+function openUnassignedSheet(focusIdx, scrollTop) {
   const list = unitsUnassigned();
+  const hiddenN = unitsHiddenTitles().size;
+  const saveIgnored = (btn, ignored, msg) => {
+    const sc = sheetEl.querySelector('.sheet-scroll');
+    const top = sc ? sc.scrollTop : 0;
+    mutate(btn, 'saveUnits', { groups: unitsDraft(), ignored }, () => {
+      render(); openUnassignedSheet(focusIdx, top); if (msg) toast(msg);
+    });
+  };
   openSheet(`<div class="sheet-scroll">
       ${grip}
       <div class="sheet-head"><div><h2 id="sheetTitle">Termine ohne Einheit</h2></div>${closeBtn()}</div>
-      <p class="small-note">Diese Termine gehören zu keinem Eintrag und gelten damit für alle. Fehlt hier eine Einheit, tippe den Titel an und lege daraus einen Eintrag an.</p>
+      <p class="small-note">Diese Termine gehören zu keinem Eintrag und gelten damit für alle. Fehlt hier eine Einheit, tippe den Titel an und lege daraus einen Eintrag an. Passt ein Titel zu keiner Einheit, blende ihn mit dem Kreuz aus – er taucht dann auch nicht mehr in den Vorschlägen auf.</p>
       ${list.length ? `<div class="group-box">${list.slice(0, 80).map(([t, n], i) => `
-        <button class="opt" type="button" data-uo="${i}"><span class="grow">${esc(t)}</span><span class="count">${n}</span>${icon('plus', 18)}</button>`).join('')}</div>
-        ${list.length > 80 ? `<p class="small-note">… und ${list.length - 80} weitere.</p>` : ''}` : '<p class="empty">Alle Termine gehören zu einer Einheit.</p>'}
+        <div class="uo-row">
+          <button class="opt" type="button" data-uo="${i}"><span class="grow">${esc(t)}</span><span class="count">${n}</span>${icon('plus', 18)}<span class="sr-only">Als Eintrag anlegen</span></button>
+          <button class="icon-btn uo-hide" type="button" data-uo-hide="${i}" aria-label="„${esc(t)}“ ausblenden">${icon('x', 18)}</button>
+        </div>`).join('')}</div>
+        ${list.length > 80 ? `<p class="small-note">… und ${list.length - 80} weitere.</p>` : ''}` : '<p class="empty">Alle Termine gehören zu einer Einheit oder sind ausgeblendet.</p>'}
+      ${hiddenN ? `<button class="link-btn" type="button" id="uoShow">Ausgeblendete Titel wieder zeigen (${hiddenN})</button>` : ''}
     </div>`);
   bindClose();
   sheetEl.querySelectorAll('[data-uo]').forEach(b => (b.onclick = () => {
@@ -3225,6 +3245,22 @@ function openUnassignedSheet() {
     const base = t.replace(/\([^)]*\)/g, ' ').split(':')[0].replace(/\s+/g, ' ').trim() || t;
     openUnitItemSheet(-1, -1, { name: base, keys: [base], start: t.includes(':'), group: '' });
   }));
+  sheetEl.querySelectorAll('[data-uo-hide]').forEach(b => (b.onclick = () => {
+    const i = +b.dataset.uoHide;
+    focusIdx = Math.min(i, list.length - 2);
+    const key = unitsTitleKey(list[i][0]);
+    saveIgnored(b, (state.unitIgnored || []).filter(k => k !== key).concat(key), `„${list[i][0]}“ ausgeblendet.`);
+  }));
+  const show = $('#uoShow');
+  if (show) show.onclick = e => { focusIdx = -1; saveIgnored(e.currentTarget, (state.unitIgnored || []).filter(k => !k.startsWith('titel:')), 'Ausgeblendete Titel werden wieder gezeigt.'); };
+  // nach dem Ausblenden auf der nächsten Zeile weitermachen
+  const sc = sheetEl.querySelector('.sheet-scroll');
+  if (scrollTop && sc) sc.scrollTop = scrollTop;
+  if (focusIdx >= 0) setTimeout(() => {
+    const nx = sheetEl.querySelector(`[data-uo-hide="${focusIdx}"]`);
+    if (nx) nx.focus({ preventScroll: true });
+    if (scrollTop && sc) sc.scrollTop = scrollTop;
+  }, 60);
 }
 
 /** Eintrag bearbeiten bzw. anlegen. preset: Vorschlag { name, keys, start, group, color } (Obergruppe per Name). */

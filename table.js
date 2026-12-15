@@ -181,7 +181,7 @@ function renderTable() {
           <option value="ABGESAGT" ${sel('ABGESAGT', tbl.filter.status)}>Abgesagt</option><option value="VERSCHOBEN" ${sel('VERSCHOBEN', tbl.filter.status)}>Verschoben</option>
           <option value="DRAFT" ${sel('DRAFT', tbl.filter.status)}>Entwürfe</option></select></label>
       <span class="tbl-count" aria-live="polite">${rows.length} ${rows.length === 1 ? 'Termin' : 'Termine'}</span>
-      ${expCanUse() ? `<button type="button" class="btn small tbl-export" id="tblExport">${icon('share', 18)}Exportieren</button>` : ''}
+      ${expCanUse() ? tableDataMenuHtml(rows.length) : ''}
     </div>
     <div class="tbl-scroll">
       <table class="tbl" role="grid" aria-label="Termine als Tabelle" aria-rowcount="${rows.length + 1}">
@@ -672,6 +672,49 @@ function tableKeydown(e) {
   if (e.key === 'Escape' && tbl.selected.size) { e.preventDefault(); tbl.selected.clear(); renderTable(); tableFocusCell(id, col); }
 }
 
+/* ---------- Menü „Daten“: Exportieren (wie gefiltert) und Importieren ---------- */
+
+function tableDataMenuHtml(n) {
+  return `<div class="dmenu" id="tblDataWrap">
+      <button type="button" class="btn small dmenu-btn" id="tblData" aria-haspopup="menu" aria-expanded="false" aria-controls="tblDataMenu">${icon('share', 18)}Daten${icon('chevronDown', 16)}</button>
+      <div class="dmenu-list" id="tblDataMenu" role="menu" aria-labelledby="tblData" hidden>
+        <button type="button" role="menuitem" tabindex="-1" data-dmenu="export" ${n ? '' : 'disabled'}>${icon('share', 20)}<span>Exportieren<small>${n} ${n === 1 ? 'Termin' : 'Termine'} wie gefiltert · Excel oder CSV</small></span></button>
+        <button type="button" role="menuitem" tabindex="-1" data-dmenu="import">${icon('plus', 20)}<span>Termine importieren<small>Excel, CSV oder Kalender-Datei</small></span></button>
+      </div>
+    </div>`;
+}
+
+function tableDataMenuOpen() {
+  const m = $('#tblDataMenu');
+  return !!m && !m.hidden;
+}
+
+/** Menü öffnen/schließen; beim Öffnen Fokus auf den ersten Eintrag, beim Schließen zurück auf den Knopf. */
+function tableDataMenu(open, keepFocus) {
+  const btn = $('#tblData'), m = $('#tblDataMenu');
+  if (!btn || !m) return;
+  m.hidden = !open;
+  btn.setAttribute('aria-expanded', String(open));
+  if (open) {
+    const first = m.querySelector('[role="menuitem"]:not([disabled])');
+    if (first) first.focus();
+  } else if (!keepFocus && m.contains(document.activeElement)) {
+    btn.focus();
+  }
+}
+
+function tableDataMenuKey(e) {
+  const m = $('#tblDataMenu');
+  if (!m || m.hidden || !m.contains(e.target)) return false;
+  const items = [...m.querySelectorAll('[role="menuitem"]:not([disabled])')];
+  const i = items.indexOf(document.activeElement);
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); tableDataMenu(false); return true; }
+  if (e.key === 'Tab') { tableDataMenu(false, true); return true; }
+  const go = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: items.length - 1 }[e.key];
+  if (go !== undefined) { e.preventDefault(); items[(go + items.length) % items.length].focus(); return true; }
+  return true;
+}
+
 /* ---------- Verdrahtung (einmal, aus app.js start()) ---------- */
 
 function tableInit() {
@@ -689,7 +732,10 @@ function tableInit() {
       if (again) again.focus();
       return;
     }
-    if (e.target.closest('#tblExport')) {
+    if (e.target.closest('#tblData')) return tableDataMenu(!tableDataMenuOpen());
+    if (e.target.closest('[data-dmenu="import"]')) { tableDataMenu(false); return openPage('import'); }
+    if (e.target.closest('[data-dmenu="export"]')) {
+      tableDataMenu(false);
       const f = tbl.filter;
       const parts = [tableRangeLabel()];
       if (f.cat) parts.push(f.cat === '-' ? 'ohne Kategorie' : `Kategorie ${f.cat}`);
@@ -728,7 +774,11 @@ function tableInit() {
     renderTable();
   });
 
-  listEl.addEventListener('keydown', e => { if (state.view === 'table') tableKeydown(e); });
+  listEl.addEventListener('keydown', e => { if (state.view === 'table' && !tableDataMenuKey(e)) tableKeydown(e); });
+  // Menü „Daten“ schließt bei Klick daneben
+  document.addEventListener('pointerdown', e => {
+    if (tableDataMenuOpen() && !e.target.closest('#tblDataWrap')) tableDataMenu(false, true);
+  });
 
   // Shift+Klick soll keinen Text markieren
   listEl.addEventListener('mousedown', e => {

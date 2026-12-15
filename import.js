@@ -460,16 +460,18 @@ function impStep2Html() {
     return `<div class="imp-map-row">
       <label for="map-${f.key}">${esc(f.label)}${f.required ? ' <span class="imp-req">Pflicht</span>' : ''}</label>
       <select id="map-${f.key}" data-map="${f.key}">${opts(i)}</select>
-      <span class="imp-sample" title="${esc(String(ex))}">${ex !== '' && ex != null ? esc(impShow(ex)) : ''}</span>
+      ${ex !== '' && ex != null ? `<span class="imp-sample" title="${esc(String(ex))}">z. B. ${esc(impShow(ex))}</span>` : ''}
     </div>`;
   }).join('');
   return `
     <p class="sub">„${esc(imp.fileName)}“${imp.sheet ? ` · Blatt „${esc(imp.sheet)}“` : ''} · ${imp.rows.length} ${imp.rows.length === 1 ? 'Zeile' : 'Zeilen'}</p>
-    <div class="imp-map">${rows}</div>
-    <span class="small-note">Rechts steht als Beispiel der Wert aus der ersten Zeile. Die Zuordnung wird auf diesem Gerät gemerkt.</span>
-    <div class="row-btns">
-      <button class="btn small" type="button" id="impBack1" style="flex:1">Andere Datei</button>
-      <button class="btn primary" type="button" id="impToPreview" style="flex:2">Weiter zur Vorschau</button>
+    <div class="imp-step2">
+      <div class="imp-map">${rows}</div>
+      <span class="small-note">Unter der Auswahl steht als Beispiel der Wert aus der ersten Zeile. Die Zuordnung wird auf diesem Gerät gemerkt.</span>
+      <div class="row-btns">
+        <button class="btn small" type="button" id="impBack1" style="flex:1">Andere Datei</button>
+        <button class="btn primary" type="button" id="impToPreview" style="flex:2">Weiter zur Vorschau</button>
+      </div>
     </div>`;
 }
 
@@ -640,7 +642,11 @@ function impBind() {
     imp.mapping[s.dataset.map] = +s.value;
     const row = s.closest('.imp-map-row');
     const ex = +s.value !== -1 ? (imp.rows[0] || [])[+s.value] : '';
-    row.querySelector('.imp-sample').textContent = ex !== '' && ex != null ? impShow(ex) : '';
+    let span = row.querySelector('.imp-sample');
+    if (ex === '' || ex == null) { if (span) span.remove(); return; }
+    if (!span) { span = document.createElement('span'); span.className = 'imp-sample'; row.appendChild(span); }
+    span.textContent = `z. B. ${impShow(ex)}`;
+    span.title = String(ex);
   }));
   const back1 = $('#impBack1');
   if (back1) back1.onclick = () => { impReset(); renderImportPage(); };

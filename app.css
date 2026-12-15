@@ -923,9 +923,10 @@ html:has(.login:not([hidden])), body:has(.login:not([hidden])) { background: #b7
 @media (hover: hover) and (pointer: fine) { .imp-drop:hover { border-color: var(--accent); color: var(--accent-text); } }
 .imp-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .imp-drop:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
-.imp-map { display: flex; flex-direction: column; gap: 8px; }
+.imp-step2 { display: flex; flex-direction: column; gap: 14px; max-width: 640px; }
+.imp-map { display: flex; flex-direction: column; gap: 10px; }
 .imp-map-row {
-  display: grid; grid-template-columns: minmax(110px, 160px) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center;
+  display: grid; grid-template-columns: 150px minmax(0, 1fr); column-gap: 12px; row-gap: 3px; align-items: center;
   font-size: 0.875rem; font-weight: 600; color: var(--text-2);
 }
 .imp-map-row select, .imp-cat select {
@@ -933,11 +934,10 @@ html:has(.login:not([hidden])), body:has(.login:not([hidden])) { background: #b7
   background: var(--surface-2); color: var(--text); font-size: 0.9375rem; min-width: 0;
 }
 .imp-map-row select:focus-visible, .imp-cat select:focus-visible { outline: 0; border: 2px solid var(--focus); padding: 0 9px; }
-.imp-sample { font-weight: 400; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; }
+.imp-sample { grid-column: 2; padding-left: 11px; font-weight: 400; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; }
 .imp-req { font-size: 0.6875rem; font-weight: 700; color: var(--accent-text); margin-left: 4px; }
 @media (max-width: 560px) {
-  .imp-map-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
-  .imp-sample { grid-column: 2; }
+  .imp-map-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); }
 }
 .imp-cats .imp-cat { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 0; }
 .imp-cats .grow { display: flex; flex-direction: column; min-width: 120px; }

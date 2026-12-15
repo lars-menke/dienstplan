@@ -21,7 +21,7 @@
 const WEBAPP = {
   // Stand der Schnittstelle – erscheint beim Aufruf der /exec-Adresse im Browser.
   // So lässt sich prüfen, ob die neue Version wirklich bereitgestellt ist.
-  VERSION: '7.8 (Verschieben verknüpft, Fahrzeuge verwalten)',
+  VERSION: '8.3 (Beschreibung: Kategorie am Schluss)',
 
   // Adresse der App auf GitHub Pages (für die Anmelde-Links)
   APP_URL: 'https://lars-menke.github.io/dienstplan/',
@@ -153,6 +153,7 @@ function requiredRole_(action, data) {
     case 'syncAll':
     case 'saveCategory':
     case 'deleteCategory':
+    case 'saveUnits':
     case 'listCodes':
     case 'createCode':
     case 'updateCode':
@@ -965,6 +966,7 @@ function validateEventInput_(d) {
     description: (d.description || '').toString().trim(),
     category: (d.category || '').toString().trim(),
     recurrence,
+    units: cleanUnits_(d.units), // undefined = unverändert lassen
   };
 }
 

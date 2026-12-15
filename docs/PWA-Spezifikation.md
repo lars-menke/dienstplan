@@ -95,7 +95,7 @@ Die **Dienstplan-PWA** ist eine Handy-App, mit der die Termine einer freiwillige
                                              │ Termine + Zusatzfelder     │   │ DataSheet · Categories ·   │
                                              │ ← Master, Mannschaft       │   │ Gelöscht (geschützt)       │
                                              └───────────────────────────┘   └───────────────────────────┘
-   Script-Eigenschaften: Zugangscodes (nur Hash), Kategorien (KATEGORIEN_V3). Script-Cache: Terminliste.
+   Script-Eigenschaften: Zugangscodes (nur Hash), Kategorien (KATEGORIEN_V3), Einheiten (EINHEITEN_V1). Script-Cache: Terminliste.
 ```
 
 | Teil | Technik | Ort |
@@ -197,11 +197,12 @@ Die **Dienstplan-PWA** ist eine Handy-App, mit der die Termine einer freiwillige
 | `synced` | Ja/Nein | `true` | immer `true` (Termine stehen direkt im Kalender) |
 | `draft` | Ja/Nein | `false` | Entwurf (liegt im privaten Entwurfs-Kalender); wird an Lesen nie geliefert |
 | `lastChange` | Text | `"06.11.2026 18:12 · Lars"` | letzte Änderung über die App mit Name; sonst Zeit von Google, ggf. „· direkt im Kalender“ |
+| `units` | Text | `"g1,z1"` · `"alle"` · `""` | im Formular gewählte Einheiten (Kapitel 9.14); leer = aus dem Titel erkennen. Beim Speichern: fehlt das Feld, bleibt der gespeicherte Wert |
 
 Geliefert werden alle Termine ab **1. Januar des Vorjahres**, ein Eintrag pro Serie. Typische Mengen: 150–300 Termine/Jahr, 3 Kategorien.
 
 ### 6.2 Termin im Kalender
-**Sichtbar** (für die Mannschaft, gebaut von `buildEventResource_`): Titel mit Status-Präfix (`❌ ABGESAGT: …`, `↪️ VERSCHOBEN auf 19.11. 19:00: …`), Farbe der Kategorie bzw. des Status, Beschreibung (`Kategorie: …`, Status-Hinweis, eigentliche Beschreibung), Ort, Zeiten, Wiederholung (RRULE; Ausnahmen wie EXDATE aus Google bleiben beim Ändern erhalten).
+**Sichtbar** (für die Mannschaft, gebaut von `buildEventResource_`): Titel mit Status-Präfix (`❌ ABGESAGT: …`, `↪️ VERSCHOBEN auf 19.11. 19:00: …`), Farbe der Kategorie bzw. des Status, Beschreibung (Status-Hinweis, eigentliche Beschreibung, zum Schluss `Kategorie: …`), Ort, Zeiten, Wiederholung (RRULE; Ausnahmen wie EXDATE aus Google bleiben beim Ändern erhalten).
 
 **Private Zusatzfelder** (`extendedProperties.private`, unsichtbar):
 
@@ -217,6 +218,7 @@ Geliefert werden alle Termine ab **1. Januar des Vorjahres**, ein Eintrag pro Se
 | `changed` | `05.11.2026 18:12 · Lars` | letzte Änderung über die App |
 | `sync` | ISO-Zeit | wann das Script zuletzt geschrieben hat (spätere Änderung kam direkt aus Google) |
 | `rem` | `{"useDefault":true}` | gemerkte Erinnerungen, solange der Termin abgesagt/verschoben ist |
+| `units` | `g1,z1` · `alle` | ausdrücklich gewählte Einheiten (fehlt = aus dem Titel erkennen) |
 
 Titel und Beschreibung werden **immer aus den Zusatzfeldern neu gebaut**.
 
@@ -294,7 +296,7 @@ In der Farbauswahl stehen immer die echten Google-Farben; nur die Punkte in List
 
 ### 8.3 Kategorie im Kalender
 1. **Terminfarbe** = ColorId (nur in Google Kalender sichtbar; Apple Kalender/iCal-Abos zeigen keine Farben).
-2. **Erste Zeile der Beschreibung:** `Kategorie: Übung`, Leerzeile, dann Status-Hinweis und Beschreibung. Sie entsteht beim Schreiben in den Kalender; maßgeblich ist das Zusatzfeld `cat`.
+2. **Letzte Zeile der Beschreibung:** erst Status-Hinweis und Beschreibung (Thema, Verantwortlich …), Leerzeile, zum Schluss `Kategorie: Übung`. Sie entsteht beim Schreiben in den Kalender; maßgeblich ist das Zusatzfeld `cat`. Beim Lesen wird die Zeile oben (alter Aufbau) und unten erkannt. Umstellung bestehender Termine: einmalig im Hintergrund nach dem ersten Laden (`BESCHREIBUNG_AUFBAU` = `2`, `v3RefreshCalendar_`); Termine, deren Beschreibung direkt im Google Kalender bearbeitet wurde, bleiben unangetastet.
 3. Der Titel bleibt ohne Kategorie.
 
 ### 8.4 Ändern, Umbenennen, Löschen
@@ -331,7 +333,7 @@ Rote Vollfläche, unabhängig vom Theme. Logo (Kalender mit Haken), Titel als Lo
 
 ### 9.4 Details (`Details`, `DetailsLesen`)
 - Oben Status-Badge („● Aktiv“, „Abgesagt“ …), Kategorie, Serie; Titel 22 px; Schließen-Knopf.
-- Fakten: Datum („Heute · Freitag, 6. November 2026“), Uhrzeit, Ort, Beschreibung; Hinweis-Kästen (Serie, abgesagt, verschoben auf …).
+- Fakten: Datum („Heute · Freitag, 6. November 2026“), Uhrzeit, Ort, Personenkreis („Für 1. Gruppe, Zug 1“; ohne Eintrag „Für alle“, sobald Einheiten eingerichtet sind), Beschreibung; Hinweis-Kästen (Serie, abgesagt, verschoben auf …).
 - **Schreiben/Admin, AKTIV:** Kacheln **Absagen** | **Verschieben** (72 px), **Bearbeiten** (primär), unten „Letzte Änderung …“ und [Löschen] (nur Admin).
 - **ABGESAGT/VERSCHOBEN:** [Wieder aktivieren] (primär), [Bearbeiten].
 - **Lesen:** Hinweis „Du kannst Termine ansehen. Änderungen macht, wer den Dienstplan pflegt.“, [Schließen], „Letzte Änderung …“.
@@ -350,12 +352,15 @@ Schnellwahl **+1 Woche** (vorgewählt, mit Zieldatum) · **+2 Wochen** · **Ande
   | Leer | – | 19:00–21:00 | – | – |
 
   \* Gibt es die Kategorie nicht (mehr), bleibt sie leer.
-- Titel, Schalter „Ganztägig“, Datum/Bis, Beginn/Ende, **Wiederholung**, Ort, **Kategorie als Farb-Chips** (aus `categoryList`, plus „Keine“), Beschreibung.
+- Titel, Schalter „Ganztägig“, Datum/Bis, Beginn/Ende, **Wiederholung**, Ort, **Kategorie als Farb-Chips** (aus `categoryList`, plus „Keine“), **Für** (Einheiten, Kapitel 9.14), Beschreibung.
+- **Für:** Chip „Alle“ und die Einträge aus Kapitel 9.14, nach Obergruppen (mehrere möglich). Zuerst automatisch aus dem Titel erkannt und beim Tippen nachgeführt („Aus dem Titel erkannt.“); wer einen Chip antippt, legt die Auswahl fest („Selbst gewählt. Wieder aus dem Titel erkennen“). Gespeichert wird nur eine selbst gewählte Auswahl (`units`, „Alle“ = `alle`).
 - **Wiederholung** (Baukasten, ergibt eine RRULE): Keine · Täglich · Wöchentlich (Wochentage Mo–So wählbar, mehrere) · Monatlich („am 1./2./3./4./letzten <Wochentag>“, auch mehrere wie „2. + 4. Dienstag“, oder „am Tag X“) · Jährlich – jeweils „alle n …“. Ende: ohne · endet am Datum · endet nach n Terminen. Darunter eine Vorschau in Klartext („Jeden Monat am 1. Samstag“). Passt das Startdatum nicht zur Regel, wird es auf den ersten passenden Tag gelegt („Erster Termin: Sa 05.12.2026 (Datum wird angepasst)“). Regeln, die im Google Kalender anders eingestellt wurden, bleiben als „Eigene Regel (aus Google Kalender)“ unverändert, solange nichts anderes gewählt wird.
 - [Abbrechen] und [Anlegen]/[Speichern] fest am unteren Rand.
 
 ### 9.7 Weitere Aktionen (`Aktionen`)
-Avatar mit Initiale, „Angemeldet als **Lars**“ (+ „ADMIN“); **Darstellung** Hell · Dunkel · Systemeinstellung („Gilt nur auf diesem Gerät.“); **Verwaltung** (Admin): Kategorien (Anzahl) ›, Zugangscodes (Anzahl) ›; [Abmelden] mit Bestätigung.
+Bereich **Anzeige** (oben): **Meine Einheiten** › mit der aktuellen Auswahl (Kapitel 9.14).
+
+Avatar mit Initiale, „Angemeldet als **Lars**“ (+ „ADMIN“); **Darstellung** Hell · Dunkel · Systemeinstellung („Gilt nur auf diesem Gerät.“); **Verwaltung** (Admin): Kategorien (Anzahl) ›, Einheiten (Anzahl) ›, Zugangscodes (Anzahl) ›; [Abmelden] mit Bestätigung.
 
 ### 9.8 Kategorien (`Kategorien`, `KategorieBearbeiten`)
 Seite: Liste mit Farbkreis, Name, „Tomate · 38 Termine“ bzw. „nicht genutzt“; gestrichelter Knopf [Kategorie hinzufügen]; Info-Kasten (Farbe + Beschreibungszeile).
@@ -402,6 +407,34 @@ Datumsformate `TT.MM.JJJJ` (auch `T.M.JJ`), `JJJJ-MM-TT`, Excel-Seriennummern, D
 - **Tabelle:** Status-Filter „Entwürfe“, Aktionsleiste „Freigeben (n)“ (Admin).
 - **Import:** Schalter „Als Entwurf importieren“ (Standard: an).
 - **Backup / Gelöscht / Export:** Status mit Zusatz „(ENTWURF)“ bzw. „(Entwurf)“; Wiederherstellen legt solche Zeilen wieder als Entwurf an.
+
+### 9.14 Meine Einheiten (Obergruppen, vom Admin gepflegt)
+Jeder stellt auf seinem Gerät ein, welche Termine ihn interessieren – z. B. nur die 1. Gruppe, Zug 1 und alles, was für die ganze Wehr ist. **Was** es zur Auswahl gibt, legt der Admin fest. Im Code steht nichts, was auf eine bestimmte Wehr zugeschnitten ist: Die App **findet im Kalender**, was nach Einheiten aussieht, und schlägt es vor (modular – jede Wehr bekommt ihre eigenen Gruppen).
+
+- **Aufbau:** **Obergruppen** mit **Einträgen**; jeder Eintrag hat einen Namen, **Suchbegriffe**, den Schalter „Nur am Titelanfang erkennen“ und optional **Kategorien** (alle Termine dieser Kategorie gehören dazu). Script-Eigenschaft **`EINHEITEN_V1`**:
+  `[{ "id": "einheiten", "name": "Einheiten", "items": [{ "id": "g1", "name": "1. Gruppe", "keys": ["1. Gruppe", "Gruppe 1", "Gruppe I"] }, …] }, { "id": "fuehrung", "name": "Führung", "items": [{ "id": "ok", "name": "Ortskommando", "keys": ["Ortskommando"] }] }]`
+  Fehlt die Eigenschaft, ist noch nichts eingerichtet (kein Filter). `getData` liefert die Liste als `unitGroups`, für Admins zusätzlich `unitIgnored` (ignorierte Vorschläge, Script-Eigenschaft `EINHEITEN_V1_IGNORIERT`). Das nächtliche Backup schreibt die Liste ins Blatt **„Einheiten“** (eine Zeile je Eintrag). Grenzen: 12 Obergruppen, 60 Einträge, 20 Suchbegriffe je Eintrag, Namen bis 40 Zeichen. IDs bleiben beim Umbenennen gleich; neue Einträge bekommen eine zufällige ID (`u…`).
+- **Vorschläge aus dem Kalender** (`unitSuggestions` in `app.js`, läuft über die geladenen Termine): gesucht wird nach Mustern, nicht nach festen Namen.
+
+  | Muster | Beispiel | Vorschlag (Obergruppe) |
+  |---|---|---|
+  | nummerierte Einheit – ein Wort mit mindestens zwei Nummern, je Nummer mindestens zwei Termine | „1. Gruppe“, „Gruppe II“, „1. & 2. Gruppe“, „Zug 1“ | je Nummer ein Eintrag mit „1. Gruppe“, „Gruppe 1“, „Gruppe I“ (Einheiten) |
+  | gleicher Titelanfang vor „:“, mindestens zweimal | „Ortskommando: …“, „TM2: …“ | Eintrag mit dem Titelanfang |
+  | Wort auf -gruppe, -abteilung, -kommando | „Hygienegruppe“, „ELW Gruppe“, „Alters- und Ehrenabteilung“, „Stadtkommando“ | Eintrag (…gruppe → Einheiten, …abteilung → Abteilungen, …kommando → Führung, sonst Weitere) |
+  | sonstiger Titel, der mehrmals vorkommt | „MGA“, „EM 7 LKO“, „Probealarm“ | Eintrag mit dem Titel – unter „Weitere“ |
+
+  Nicht berücksichtigt werden Titel mit „alle:“, „nach Einteilung:“, „nach Anmeldung:“, „Info:“, „Hinweis:“, „Blocker:“ und Status-Vorsätze. Steht das Wort auch in Klammern („Himmelfahrt (Aktive + Altersabteilung)“), wird „Nur am Titelanfang“ vorgeschlagen. Gleiche Suchbegriffe aus zwei Mustern werden zusammengelegt; was ein Eintrag oder ein stärkerer Vorschlag schon abdeckt („TM2“ deckt „TM2-Gruppe“), wird nicht noch einmal vorgeschlagen.
+- **Erkennung am Titel** (`unitsFromTitle` in `app.js`, `unitsFromTitle_` in `Einheiten.gs`, gleiche Regeln): Titel und Suchbegriff werden vereinheitlicht – Groß-/Kleinschreibung egal, Bindestriche und Satzzeichen wie Leerzeichen, Ziffern von Buchstaben getrennt („TM2-Gruppe“ = „tm 2 gruppe“, „Ü50“ = „ü 50“), Aufzählungen aufgelöst („1. & 2. Gruppe“ = „1. Gruppe“ und „2. Gruppe“; auch „und“, „+“, „,“, „/“). Ein Suchbegriff trifft nur **ganze Wörter** („Gruppe I“ trifft nicht „Gruppe II“, „Zug 1“ nicht „Zug 10“); mit **\*** am Ende genügt der Wortanfang („Gruppenführer\*“ → „Gruppenführerdienstbesprechung“). „Nur am Titelanfang“ verhindert Treffer wie „Himmelfahrt (Aktive + Altersabteilung)“ oder „Blocker: JF-Jubiläum“ – die gelten für alle.
+  Ein Termin kann mehrere Einträge haben. Titel, die mit **„alle:“** beginnen, gelten immer für alle. Ohne Treffer gilt ein Termin **für alle** (z. B. Probealarm, Sonderdienst, Erste Hilfe, „nach Einteilung: Tannenbaumaktion“).
+- **Im Formular gewählt** (Feld `units`: Eintrags-IDs oder `alle`) geht vor der Erkennung. Wird ein Eintrag gelöscht, zählt er bei solchen Terminen nicht mehr; bleibt keiner übrig, gilt der Termin für alle.
+- **Kategorie oder Einheit?** Die Kategorie sagt, **was** ein Termin ist (genau eine, gibt die Farbe im Kalender und in Abos). Die Einheit sagt, **für wen** er ist (beliebig viele, steuert Filter und Mitteilungen). Beides ist unabhängig: „Gruppendienst 1. Gruppe“ ist Kategorie Übung / Dienst und Für 1. Gruppe, „Ortskommando“ Kategorie Besprechung und Für Ortskommando. Obergruppen ordnen nur die Auswahl (z. B. Züge, Gruppen, Führung, Lehrgänge) und haben keine Farbe; die Einträge darunter sind **Personenkreise**. Termine, die alle betreffen (Volkstrauertag, Jahreshauptversammlung, Gesamtübung, Sonderdienst), bekommen **keinen** Eintrag – sonst sähe sie nur, wer diesen Eintrag gewählt hat. Einheiten werden nur am Titel erkannt, nie an der Kategorie.
+- **Beim Import** (Kapitel 9.12, Schritt 3 Vorschau): Kasten **„Einheiten in dieser Datei“** mit denselben Vorschlagskarten – gesucht wird in den Zeilen der Datei zusammen mit den vorhandenen Terminen, gezeigt wird nur, was mindestens eine Zeile der Datei betrifft; einzeln übernehmen, ignorieren oder alle übernehmen, ohne die Vorschau zu verlassen. Sobald Einheiten eingerichtet sind, zeigt die Vorschau-Tabelle die Spalte **„Für“** (erkannte Einträge, sonst „alle“). Nach dem Import weist ein Hinweis auf noch offene Vorschläge hin („Einheiten ansehen“).
+- **Verwaltung → Einheiten** (Admin, eigene Seite): oben **„Im Kalender gefunden“** – je Vorschlag eine Karte (Name, Anzahl Termine, Suchbegriffe, Beispieltitel) mit [Ignorieren] und [Übernehmen] (öffnet den Eintrag vorausgefüllt, Obergruppe vorgeschlagen oder „Neue Obergruppe …“ mit Namen); [Alle n übernehmen] für die Hauptvorschläge (mit Bestätigung, fehlende Obergruppen werden angelegt); aufklappbar „Weitere wiederkehrende Titel“. Darunter je Obergruppe die Einträge mit Suchbegriffen und Anzahl passender Termine, [Eintrag in „…“], [Obergruppe bearbeiten] (Name, Nach oben/unten, Löschen mit Bestätigung), [Obergruppe hinzufügen], **Termine ohne Einheit** (Anzahl; Sheet mit Titeln und Anzahl, ein Titel lässt sich direkt als Eintrag anlegen oder mit ✕ **ausblenden**, wenn er zu keiner Einheit passt – er fehlt dann hier und in den Vorschlägen; gespeichert als `titel:<titel klein>` in `unitIgnored`; „Ausgeblendete Titel wieder zeigen (n)“), „Ignorierte Vorschläge wieder zeigen (n)“. Eintrag bearbeiten: Name, Obergruppe (verschieben), Suchbegriffe (einer pro Zeile), Schalter „Nur am Titelanfang erkennen“, **Vorschau** „n Termine gehören dazu, z. B. …“ (live beim Tippen), [Löschen] mit Bestätigung. Gespeichert wird die ganze Liste mit `saveUnits` (beim Ignorieren zusätzlich `ignored`); gilt sofort für alle Geräte.
+- **Auswahl:** Nur was ausgewählt ist, zählt. Wer „1. Gruppe“ und „Zug 1“ gewählt hat, sieht die Termine der 1. Gruppe und die nur für Zug 1 – nicht die der 2. Gruppe.
+- **Einstellen:** Mehr → Anzeige → Meine Einheiten (Sheet mit Chips je Obergruppe, mehrere wählbar, wirkt sofort; je Obergruppe „Alle“/„Keine“ für die ganze Obergruppe; [Alle Termine zeigen]; [Fertig]). Gespeichert in `localStorage` `dienstplan.units` – nur dieses Gerät. Ohne Auswahl: alle Termine (Standard).
+- **Wirkung:** Liste, Woche, Suche und die Zähler „neu/geändert“ zeigen nur Termine der gewählten Einheiten und Termine für alle. Über der Liste steht dann die Pille „Nur **1. Gruppe** + Termine für alle · Ändern“ (öffnet das Sheet). **Nicht** gefiltert: Tabellenansicht (Pflege-Werkzeug), Entwürfe-Hinweis, PDF, Fahrzeuge.
+- **Mitteilungen:** Die Auswahl wird mit dem Push-Abo gespeichert (`prefs.units`) und beim Ändern bzw. beim Öffnen von „Mehr“ nachgezogen. Änderungen am Dienstplan und Erinnerungen kommen nur für die gewählten Einheiten und Termine für alle.
+- **Details:** Zeile „Für 1. Gruppe“ (Personen-Symbol), wenn der Termin Einheiten hat.
 
 ---
 
@@ -578,7 +611,7 @@ Content-Type: text/plain;charset=utf-8
 
 | `action` | Rolle | `data` | Antwort / Wirkung |
 |---|---|---|---|
-| `getData` | Lesen | `{ fresh? }` | `events`, `categoryList: [{ name, colorId, count }]`, `today`; für Admins `codeCount`. `fresh: true` (Herunterziehen, ↻) holt Änderungen sofort aus dem Kalender |
+| `getData` | Lesen | `{ fresh? }` | `events`, `categoryList: [{ name, colorId, count }]`, `unitGroups` (Kapitel 9.14), `today`; für Admins `unitIgnored`, für Admins `codeCount`. `fresh: true` (Herunterziehen, ↻) holt Änderungen sofort aus dem Kalender |
 | `saveEvent` | Schreiben (mit `draft`: Admin) | `{ eventId?, subject, date, endDate, allDay, start, end, location, description, category, recurrence?, draft? }` | ohne `eventId` neu (mit `draft: true` als Entwurf), sonst ändern. `recurrence`: RRULE; fehlt das Feld, bleibt die Wiederholung, `''` entfernt sie. Wie `getData` + `message` |
 | `saveEvents` | Schreiben (mit `draft`: Admin) | `{ events: [ … ], draft? }` (je wie `saveEvent`, bis 100) | `created`, `updated`, `failed: [{ index, error }]` + Liste; `draft: true` legt neue Termine als Entwurf an |
 | `publishEvents` | Admin | `{ eventIds: [ … ] }` (bis 100) | Entwürfe freigeben (in den Dienstplan-Kalender verschieben); `published`, `failed` + Liste |
@@ -586,6 +619,7 @@ Content-Type: text/plain;charset=utf-8
 | `setStatus` | Schreiben, **LÖSCHEN nur Admin** | `{ ref: { eventId }, status, newDate?, newTime? }` | `ABGESAGT` · `VERSCHOBEN` (+`newDate`, optional `newTime`; legt den Folgetermin an) · `AKTIV` · `LÖSCHEN` (erst Blatt „Gelöscht“, dann Kalender) |
 | `setStatusBulk` | Schreiben | `{ eventIds: [ … ], status }` (bis 100) | nur `ABGESAGT` und `AKTIV`; `updated`, `failed` + Liste |
 | `saveCategory` | Admin | `{ oldName?, name, colorId }` | anlegen bzw. ändern/umbenennen (Kapitel 8.4); wie `getData` + `message` |
+| `saveUnits` | Admin | `{ groups: [{ id?, name, items: [{ id?, name, keys, start? }] }], ignored? }` | Einheiten-Liste ersetzen, optional ignorierte Vorschläge (Kapitel 9.14); wie `getData` + `message` |
 | `deleteCategory` | Admin | `{ name }` | löschen, wenn `count = 0` |
 | `syncAll` | Admin | – | nur noch für ältere App-Stände: `message: "Nicht mehr nötig – Änderungen stehen sofort im Kalender."` |
 | `listCodes` | Admin | – | `codes: [{ id, name, role, team, hint, blocked, created, lastUsed, self }]`, `codeCount` |
@@ -714,6 +748,7 @@ Das Sheet (dieselbe Datei wie früher) ist seit V3 **nur noch Rückfallebene**:
 | `apps-script/Dienstplan-Sync.gs` | Konfiguration, Sheet-Menü, Hilfsfunktionen (Titel/Beschreibung bauen, Datum) |
 | `apps-script/Kalender.gs` | Termine und Kategorien im Google Kalender, Backup, Wiederherstellen |
 | `apps-script/WebApp.gs` | Schnittstelle, Rollen, Zugangscodes |
+| `apps-script/Einheiten.gs` | Einheiten: Obergruppen speichern (`EINHEITEN_V1`, ignorierte Vorschläge), aus dem Titel erkennen, Sichtbarkeit für Mitteilungen, Backup-Blatt – gleiche Erkennung wie in `app.js` |
 | `apps-script/Fahrzeuge.gs` | Fahrzeugbuchung: Kalender „Fahrzeuge 18-2“ lesen, Fahrzeuge im Titel erkennen (`docs/Fahrzeugbuchung-Spezifikation.md`) |
 | `apps-script/appsscript.json` | Manifest (Zeitzone, Calendar v3, Web-App-Einstellungen) |
 | `.claspignore`, `.clasp.json.example` | clasp-Einstellungen; `.clasp.json` selbst steht nicht im Repo |
@@ -772,3 +807,13 @@ Das Sheet (dieselbe Datei wie früher) ist seit V3 **nur noch Rückfallebene**:
 | 09.12.2026 | Kategorien ohne Piktogramm: Plaketten und Kategorie-Icons wieder entfernt, Kategorien nur mit Farbpunkt (Cache `dienstplan-v54`) |
 | 10.12.2026 | Feinschliff Bewegung und Barrierefreiheit (Leitlinien Kapitel 13.1): Sheets schließen mit der iOS-Kurve in 220 ms (öffnen 380 ms, halbhoch → ganz 250 ms), schneller Wisch schließt, Hochziehen gedämpft; Karte beim Absagen mit Ease-out; Einblenden 140 ms; Druck-Feedback auch für Icon-Knöpfe, Vorlagen und Karten; Toast geht schneller und pausiert im Hintergrund; Hover nur mit Maus; Import-Balken über `scaleX`. Akzent „Dunkel“ `#d32f2f` (Kontrast), Chips, Reiter im Querformat und „Ansehen“ 44 px, vollständige Karten-Labels, Landmarken, `scroll-padding` (Cache `dienstplan-v55`) |
 | 10.12.2026 | Taktische Zeichen: DLK mit drei Rädern (schwer), GW-P mit zwei Rädern (leicht) (Cache `dienstplan-v56`) |
+| 11.12.2026 | Meine Einheiten (Schnittstelle 7.9, `Einheiten.gs`): je Gerät unter Mehr wählbar (1.–4. Gruppe, Zug 1/2, Atemschutz (AGT), MGA, Lehrgänge / Einteilung, ELW-Gruppe, Hygienegruppe, Ü50-Gruppe, Alters- und Ehrenabteilung, Ortskommando; Erkennung auch „Gruppe I–IV“, „alle:“ = für alle); Liste, Woche und Mitteilungen zeigen nur deren Termine und die für alle; Gruppe und Zug getrennt wählbar (mit der Gruppe wird ihr Zug vorausgewählt: Zug 1 = 1. + 2. Gruppe, Zug 2 = 3. + 4. Gruppe). Einheit eines Termins aus dem Titel erkannt oder im Formular unter „Für“ gewählt (Zusatzfeld `units`); Details zeigen „Für …“ (Cache `dienstplan-v57`) |
+| 12.12.2026 | Einheiten konfigurierbar: Obergruppen mit Einträgen und Suchbegriffen pflegt der Admin unter Verwaltung → Einheiten (`saveUnits`, Script-Eigenschaft `EINHEITEN_V1`, Backup-Blatt „Einheiten“, `getData` → `unitGroups`); Vorgabe Einheiten · Führung · Lehrgänge · Atemschutz · Abteilungen; Erkennung über ganze Wörter, „\*“ für Wortanfang, „Nur am Titelanfang“; Auswahl je Obergruppe ganz an/aus; kein automatisches Mitwählen des Zugs mehr (Cache `dienstplan-v58`) |
+| 14.12.2026 | Einheiten-Vorgabe überarbeitet: ohne „Führungskräfte“; Lehrgänge nur MGA und EM 07; neue Obergruppe „Veranstaltungen“ mit „Tradition“. Einträge können zusätzlich an der **Kategorie** erkannt werden (`cats`, Chips im Eintrag; Push merkt sich die Kategorie mit) (Cache `dienstplan-v59`) |
+| 14.12.2026 | Einheiten modular: keine feste Vorgabe mehr im Code. Verwaltung → Einheiten schlägt vor, was im Kalender nach Einheiten aussieht (nummerierte Einheiten, Titelanfänge, Wörter auf -gruppe/-abteilung/-kommando, Kategorien, wiederkehrende Titel) – übernehmen, einzeln oder alle, oder ignorieren (`EINHEITEN_V1_IGNORIERT`, `unitIgnored`); „Termine ohne Einheit“ zum Durchsehen (Cache `dienstplan-v60`) |
+| 14.12.2026 | Import erkennt Einheiten: Vorschau mit „Einheiten in dieser Datei“ (einzeln oder alle übernehmen) und Spalte „Für“; Hinweis nach dem Import (Cache `dienstplan-v61`) |
+| 14.12.2026 | Kategorien werden nicht mehr als Einheiten vorgeschlagen: Kategorie = **was** ein Termin ist (Farbe), Einheit = **für wen** (Filter); von Hand lässt sich eine Kategorie weiter an einen Eintrag hängen (Cache `dienstplan-v62`) |
+| 14.12.2026 | **Obergruppen = Kategorien** (Backend 8.0): Obergruppe hat Name + Farbe und legt Kategorie/Farbe fest, Eintrag = für wen; Obergruppen ohne Einträge für Termine für alle; Seite „Kategorien“ und Kategorie-Chips im Formular entfallen („Für wen / Art“); einmalige automatische Umstellung beim ersten Admin-Laden, Kalender wird im Hintergrund nachgezogen; Einträge ohne `cats` (Cache `dienstplan-v63`) |
+| 14.12.2026 | Sheets: lange Listen scrollen (Inhalt wird nicht mehr gestaucht); „Termine ohne Einheit“: Titel ausblenden und wieder zeigen, ausgeblendete Titel fließen nicht in Vorschläge ein (Cache `dienstplan-v65`) |
+| 15.12.2026 | **Kategorien und Einheiten wieder getrennt** (Backend 8.2): Obergruppe = Kategorie wird zurückgenommen – Kategorien sind wieder die eigene Liste (Verwaltung → Kategorien, `KATEGORIEN_V3`), **was** ein Termin ist; Einheiten nur noch **für wen** (Filter, Mitteilungen), Obergruppen ohne Farbe; Einträge werden nur am Titel erkannt (kein `cats` mehr). Rückschaltung beim ersten Laden (`unitsUndoCategories_`): `EINHEITEN_SIND_KATEGORIEN` wird gelöscht, Farben an den Obergruppen entfernt; Kategorien an den Terminen bleiben (Cache `dienstplan-v67`) |
+| 15.12.2026 | **Beschreibung: Kategorie am Schluss** (Backend 8.3): In der Google-Beschreibung stehen zuerst Status-Hinweis und Beschreibung, die Zeile `Kategorie: …` zum Schluss; bestehende Termine werden einmalig im Hintergrund umgeschrieben (direkt in Google bearbeitete Beschreibungen ausgenommen). Details zeigen „Für alle“, wenn ein Termin keiner Einheit zugeordnet ist (Cache `dienstplan-v68`) |

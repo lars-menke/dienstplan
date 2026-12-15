@@ -20,6 +20,7 @@ const V3 = {
   SCHEMA: '3',
   PROP_CATEGORIES: 'KATEGORIEN_V3',
   PROP_RENAMES: 'KATEGORIEN_V3_UMBENENNUNGEN', // alt (klein) → neu, bis der Kalender nachgezogen ist
+  PROP_DESC_LAYOUT: 'BESCHREIBUNG_AUFBAU',   // '2' = Kategorie-Zeile am Schluss (einmaliges Nachziehen ausgelöst)
   // Entwürfe: eigener, privater Kalender (nur der Besitzer sieht ihn); ID in der Script-Eigenschaft
   PROP_DRAFT_CAL: 'ENTWURF_KALENDER',
   DRAFT_CAL_NAME: 'Dienstplan – Entwürfe (nicht freigegeben)',
@@ -89,7 +90,7 @@ function aufraeumenEtappe3() {
    ========================= */
 
 /** Aktionen der App, die diese Datei beantwortet. */
-const V3_ACTIONS = ['getData', 'saveEvent', 'setStatus', 'syncAll', 'saveCategory', 'deleteCategory', 'saveEvents', 'setStatusBulk', 'publishEvents', 'deleteEvents'];
+const V3_ACTIONS = ['getData', 'saveEvent', 'setStatus', 'syncAll', 'saveCategory', 'deleteCategory', 'saveUnits', 'saveEvents', 'setStatusBulk', 'publishEvents', 'deleteEvents'];
 
 function handleActionV3_(action, data, user) {
   v3IsKnownDraft_.ids = null; // Merkliste je Anfrage neu
@@ -98,11 +99,28 @@ function handleActionV3_(action, data, user) {
   if ((action === 'saveEvent' || action === 'saveEvents') && data && data.draft) requireRole_(user, 'admin');
   // Verschieben rückgängig entfernt den neuen Termin → wie Löschen nur Admin
   if (action === 'setStatus' && data && data.undoMove) requireRole_(user, 'admin');
+  // einmalig: Beschreibungen im Kalender auf „Kategorie: …“ am Schluss umstellen (im Hintergrund)
+  if (action === 'getData') {
+    const props = PropertiesService.getScriptProperties();
+    if (props.getProperty(V3.PROP_DESC_LAYOUT) !== '2') {
+      props.setProperty(V3.PROP_DESC_LAYOUT, '2');
+      try { scheduleCalendarRefresh_(); } catch (e) { Logger.log('Beschreibungen umstellen: ' + errMsg_(e)); }
+    }
+  }
+  // einmalig: „Obergruppen = Kategorien“ zurücknehmen (Einheiten.gs)
+  if (action === 'getData' && PropertiesService.getScriptProperties().getProperty('EINHEITEN_SIND_KATEGORIEN')) {
+    try { withWebLock_(() => unitsUndoCategories_()); } catch (e) { Logger.log('Rückschaltung Einheiten: ' + errMsg_(e)); }
+  }
   const out = v3HandleAction_(action, data, user);
   // Push-Mitteilungen: Änderung vormerken, wird wenige Sekunden später gemeldet (Push.gs)
   if (action !== 'getData' && action !== 'syncAll') pushMarkChanged_(user);
   // Lesen-Rolle sieht keine Entwürfe
   if (out && out.events && user.role !== 'admin' && user.role !== 'write') out.events = out.events.filter(e => !e.draft);
+  // Einheiten (Obergruppen mit Einträgen und Suchbegriffen) – für Filter und Formular
+  if (out && out.events) {
+    out.unitGroups = unitsConfig_();
+    if (user.role === 'admin') out.unitIgnored = unitsIgnored_();
+  }
   return out;
 }
 
@@ -118,6 +136,7 @@ function v3HandleAction_(action, data, user) {
     case 'syncAll': return Object.assign({ message: V3.MSG_SYNC_OBSOLETE }, v3GetAppData_(user.name));
     case 'saveCategory': return withAdminInfo_(v3SaveCategory_(data, user.name), user);
     case 'deleteCategory': return withAdminInfo_(v3DeleteCategory_(data, user.name), user);
+    case 'saveUnits': return withAdminInfo_(v3SaveUnits_(data, user.name), user);
     case 'saveEvents': return v3SaveEvents_(data, user.name);
     case 'setStatusBulk': return v3SetStatusBulk_(data, user.name);
     default: throw new Error(`Unbekannte Aktion: ${action}`);
@@ -419,6 +438,7 @@ function v3SaveOne_(id, input, cats, userName, opts) {
     changed: v3Stamp_(userName),
   };
   if (input.recurrence !== undefined) values.recurrence = input.recurrence;
+  if (input.units !== undefined) values.units = input.units; // fehlt das Feld (z. B. Tabelle), bleibt es
   if (id) {
     const ev = v3GetEvent_(id);
     if (!ev) throw new Error('Termin nicht gefunden – er wurde inzwischen gelöscht. Bitte neu laden.');
@@ -556,7 +576,7 @@ function v3SaveEvents_(data, userName) {
           const f = {
             subject: input.subject, desc: input.description, cat: input.category, location: input.location,
             date: input.date, endDate: input.endDate, allDay: input.allDay, start: input.start, end: input.end,
-            recurrence: input.recurrence || '', status: CONFIG.STATUS.AKTIV,
+            recurrence: input.recurrence || '', status: CONFIG.STATUS.AKTIV, units: input.units || '',
             movedTo: '', movedToText: '', movedFrom: '', changed: stamp,
           };
           creates.push({ index, body: v3InsertBody_(f, cats) });
@@ -755,8 +775,11 @@ function v3RefreshCalendar_() {
     if (!f.cat) continue;
     const res = v3Resource_(f, cats);
     const priv = (ev.extendedProperties && ev.extendedProperties.private) || {};
-    const needs = priv.cat !== f.cat || String(ev.colorId || '') !== String(res.colorId || '');
-    if (!needs) continue;
+    const catNeeds = priv.cat !== f.cat || String(ev.colorId || '') !== String(res.colorId || '');
+    // auch neu schreiben, wenn die sichtbare Beschreibung anders aufgebaut ist (z. B. Kategorie-Zeile jetzt unten) –
+    // aber nicht, wenn der Text direkt im Google Kalender bearbeitet wurde (sonst ginge die Änderung verloren)
+    const descNeeds = String(ev.description || '').trim() !== String(res.description || '').trim();
+    if (!catNeeds && !(descNeeds && !v3EditedInGoogle_(ev, f))) continue;
     try {
       v3Update_(ev, f, cats);
       updated++;
@@ -802,6 +825,7 @@ function v3Fields_(ev, cats) {
       movedTo: priv.movedTo || '',
       movedToText: priv.movedToText || '',
       movedFrom: priv.movedFrom || '',
+      units: cleanUnits_(priv.units) || '',
       changed: priv.changed || '',
     });
   }
@@ -820,6 +844,7 @@ function v3Fields_(ev, cats) {
     movedTo: '',
     movedToText: '',
     movedFrom: '',
+    units: '',
     changed: '',
   });
 }
@@ -882,6 +907,7 @@ function v3ToApp_(ev, f) {
     folgetermin: !!f.movedTo,
     movedTo: f.movedTo || '',     // verschoben: ID des neuen Termins (der alte hängt daran)
     movedFrom: f.movedFrom || '', // neuer Termin: ID des ursprünglichen Termins
+    units: f.units || '',         // ausdrücklich gewählte Einheiten ('g1,z1' / 'alle'); leer = aus dem Titel
     draft: !!ev.__cal, // liegt im Entwurfs-Kalender
     synced: true,
     recurrence: f.recurrence || '',
@@ -904,6 +930,17 @@ function v3LastChange_(ev, f) {
   if (!isNaN(sync) && upd - sync < 3 * 60 * 1000) return stamp || when; // letzte Änderung kam vom Script
   if (isNaN(sync) && f.managed) return stamp || when;                     // umgestellt, seitdem unbekannt
   return `${when} · direkt im Kalender`;
+}
+
+/**
+ * Sichtbare Beschreibung direkt im Google Kalender bearbeitet? Ja, wenn der Text ohne Kategorie-Zeile
+ * und Status-Hinweis vom gespeicherten abweicht oder HTML aus dem Google-Editor enthält.
+ */
+function v3EditedInGoogle_(ev, f) {
+  const visible = v3DeriveDesc_(ev.description || '').rest;
+  if (visible !== String(f.desc || '').trim()) return true;
+  if (/<[a-z][^>]*>/i.test(String(ev.description || ''))) return true; // HTML aus dem Google-Editor nicht anfassen
+  return false;
 }
 
 /** Sichtbarer Termin (wie bisher über buildEventResource_, ohne Marker) + private Zusatzfelder. */
@@ -938,6 +975,7 @@ function v3Resource_(f, cats) {
     // Zeitpunkt, zu dem das Script zuletzt geschrieben hat – spätere Änderungen kamen direkt aus Google
     sync: new Date().toISOString(),
   };
+  if (f.units) priv.units = f.units;
   // Google erlaubt höchstens 1024 Zeichen pro Wert; lange Beschreibungen werden aus dem sichtbaren Text rekonstruiert
   Object.keys(priv).forEach(k => {
     if (String(priv[k]).length > V3.MAX_PRIVATE_VALUE) {
@@ -1202,7 +1240,7 @@ function v3FollowUpFields_(f, newDate, newTime, originId, stamp) {
   const vom = `(verschoben vom ${Utilities.formatDate(isoToDate_(f.date), CONFIG.TIMEZONE, 'dd.MM.yyyy')})`;
   const baseDesc = (f.desc || '').replace(/^\(verschoben vom \d{2}\.\d{2}\.\d{4}\)\s*/, '');
   const out = {
-    subject: f.subject, cat: f.cat, location: f.location, recurrence: '',
+    subject: f.subject, cat: f.cat, location: f.location, recurrence: '', units: f.units || '',
     desc: baseDesc ? `${vom}\n\n${baseDesc}` : vom,
     status: CONFIG.STATUS.AKTIV, movedTo: '', movedToText: '', movedFrom: originId, changed: stamp,
   };
@@ -1336,7 +1374,7 @@ function v3FieldsFromRow_(r, movedFromMap, isEventId) {
 
 /**
  * Schreibt alle Termine aus dem Kalender nach DataSheet (Zeile 1 Hinweis, Zeile 2 Kopfzeile)
- * und die Kategorien nach Categories. Läuft nachts per Trigger (enableNightlyBackup).
+ * die Kategorien nach Categories und die Einheiten nach Einheiten. Läuft nachts per Trigger (enableNightlyBackup).
  */
 function backupToSheet() {
   const now = new Date();
@@ -1354,9 +1392,11 @@ function backupToSheet() {
   if (!catSheet) catSheet = ss.insertSheet(CONFIG.CATEGORY_SHEET_NAME);
   v3WriteCategorySheet_(catSheet, cats.list);
 
-  [sheet, catSheet, ss.getSheetByName(V3.DELETED_SHEET)].forEach(v3Protect_);
+  const unitSheet = unitsBackup_(ss);
 
-  const msg = `Backup fertig: ${rows.length} Termine, ${cats.list.length} Kategorien.`;
+  [sheet, catSheet, unitSheet, ss.getSheetByName(V3.DELETED_SHEET)].forEach(v3Protect_);
+
+  const msg = `Backup fertig: ${rows.length} Termine, ${cats.list.length} Kategorien, Einheiten.`;
   Logger.log(msg);
   toast_(msg, 8);
   return msg;

@@ -243,12 +243,12 @@ function buildEventResource_(rec, start, end, isAllDay, categories, status, vers
     colorId = CONFIG.COLOR_VERSCHOBEN;
   }
 
-  // Reihenfolge im Kalender: Kategorie-Zeile, Status-Hinweis, Beschreibung
+  // Reihenfolge im Kalender: Status-Hinweis, Beschreibung (Thema, Verantwortlich …), zum Schluss die Kategorie
   const parts = [];
-  if (cat.name) parts.push(`${CONFIG.CATEGORY_LINE_PREFIX}${cat.name}`);
   if (note) parts.push(note);
   const baseDesc = stripCategoryLine_(rec.description || '').rest;
   if (baseDesc) parts.push(baseDesc);
+  if (cat.name) parts.push(`${CONFIG.CATEGORY_LINE_PREFIX}${cat.name}`);
 
   const resource = {
     summary,
@@ -298,17 +298,21 @@ function stripMarker_(description) {
   return (description || '').toString().replace(/\s*#Dienstplan \d{4}\s*/g, '\n').trim();
 }
 
-/** Trennt eine führende Zeile "Kategorie: …" ab. → { category, rest } */
+/** Trennt die Zeile "Kategorie: …" ab – heute die letzte Zeile, früher die erste. → { category, rest } */
 function stripCategoryLine_(description) {
   const d = (description || '').toString().trim();
   const prefix = CONFIG.CATEGORY_LINE_PREFIX;
-  if (!d.startsWith(prefix)) return { category: '', rest: d };
-  const nl = d.indexOf('\n');
-  const line = nl === -1 ? d : d.slice(0, nl);
-  return {
-    category: line.slice(prefix.length).trim(),
-    rest: nl === -1 ? '' : d.slice(nl + 1).trim(),
-  };
+  if (d.startsWith(prefix)) {
+    const nl = d.indexOf('\n');
+    const line = nl === -1 ? d : d.slice(0, nl);
+    return { category: line.slice(prefix.length).trim(), rest: nl === -1 ? '' : d.slice(nl + 1).trim() };
+  }
+  const nl = d.lastIndexOf('\n');
+  const last = d.slice(nl + 1);
+  if (nl !== -1 && last.startsWith(prefix)) {
+    return { category: last.slice(prefix.length).trim(), rest: d.slice(0, nl).trim() };
+  }
+  return { category: '', rest: d };
 }
 
 /** Start/Ende als Date (ganztägig: Ende exklusiv). */

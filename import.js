@@ -480,6 +480,18 @@ function impShow(v) {
 }
 
 function impStep3Html() {
+  // Einheiten: was die Datei an Gruppen, Zügen usw. enthält (Spezifikation 9.14)
+  const impEvents = imp.items.filter(it => it.mark !== 'error').map(it => ({ subject: it.subject, category: it.category, date: it.date }));
+  imp.unitSugs = unitSuggestions(impEvents);
+  const hasUnits = unitIds().length > 0;
+  const unitsHtml = imp.unitSugs.length ? unitSuggestionsHtml(imp.unitSugs,
+    'Diese Muster kommen in der Datei vor und gehören noch zu keiner Einheit. Übernimm, was die Mannschaft unter „Meine Einheiten“ auswählen können soll – einzeln oder alle auf einmal.',
+    'Einheiten in dieser Datei') : '';
+  const forCell = it => {
+    if (!hasUnits) return '';
+    const ids = unitsFromTitle(it.subject);
+    return `<td class="imp-for">${ids.length ? esc(ids.map(unitName).join(', ')) : '<span class="tbl-muted">alle</span>'}</td>`;
+  };
   const n = { new: 0, dup: 0, error: 0 };
   imp.items.forEach(it => n[it.mark]++);
   const sel = imp.items.filter(it => it.selected).length;
@@ -530,12 +542,14 @@ function impStep3Html() {
       <td><b>${esc(it.subject)}</b>${it.recurrence ? `<span class="tbl-sub">${icon('series', 12, 1.5)} ${esc(repeatText({ recurrence: it.recurrence, date: it.date, recurring: true }))}</span>` : ''}</td>
       <td>${esc(it.location)}</td>
       <td class="imp-catcell">${it.mark === 'error' ? (catName ? esc(catName) : '<span class="tbl-muted">–</span>') : `${color ? `<span class="dot" style="background:${color}"></span>` : ''}${catSelect(it, i)}`}</td>
+      ${forCell(it)}
       <td class="imp-reason">${esc(it.reason)}</td>
     </tr>`;
   }).join('');
   return `
     <p class="sub">„${esc(imp.fileName)}“ · <b>${n.new}</b> neu · <b>${n.dup}</b> möglicherweise doppelt · <b>${n.error}</b> fehlerhaft${imp.autoNote ? ` · ${esc(imp.autoNote)}` : ''}</p>
     ${catHtml}
+    ${unitsHtml}
     ${bulkHtml}
     <div class="imp-tools">
       <button class="btn small" type="button" data-impsel="new">Nur neue</button>
@@ -544,8 +558,8 @@ function impStep3Html() {
     </div>
     <div class="tbl-scroll imp-scroll">
       <table class="tbl imp-tbl"><thead><tr>
-        <th class="c-sel"><span class="sr-only">Übernehmen</span></th><th>Prüfung</th><th>Datum</th><th>Zeit</th><th>Titel</th><th>Ort</th><th>Kategorie</th><th>Hinweis</th>
-      </tr></thead><tbody>${rows || `<tr><td colspan="8" class="tbl-empty">Keine Termine in der Datei gefunden.</td></tr>`}</tbody></table>
+        <th class="c-sel"><span class="sr-only">Übernehmen</span></th><th>Prüfung</th><th>Datum</th><th>Zeit</th><th>Titel</th><th>Ort</th><th>Kategorie</th>${hasUnits ? '<th>Für</th>' : ''}<th>Hinweis</th>
+      </tr></thead><tbody>${rows || `<tr><td colspan="${hasUnits ? 9 : 8}" class="tbl-empty">Keine Termine in der Datei gefunden.</td></tr>`}</tbody></table>
     </div>
     <label class="switch-row imp-draft">
       <span>Als Entwurf importieren<small class="switch-sub">Die Mannschaft sieht die Termine erst, wenn du sie freigibst – so kannst du z. B. das nächste Jahr in Ruhe vorbereiten.</small></span>
@@ -573,6 +587,10 @@ function impStep4Html() {
       ${r.draft && r.created ? '<span class="small-note">Die Termine sind noch nicht für die Mannschaft sichtbar. Freigeben: in der Liste oben „Freigeben…“, in den Details eines Termins oder in der Tabelle.</span>' : ''}
       ${r.catsCreated ? `<span class="small-note">${r.catsCreated} neue ${r.catsCreated === 1 ? 'Kategorie' : 'Kategorien'} angelegt.</span>` : ''}
     </div>
+    ${(() => {
+      const n = unitSuggestions().filter(c => c.kind === 'main').length;
+      return n ? `<div class="note">${icon('info', 18)}<span>Im Kalender ${n === 1 ? 'steht noch ein Muster' : `stehen noch ${n} Muster`}, das nach einer Einheit aussieht und noch nicht eingerichtet ist. <button class="link-btn" type="button" id="impUnits">Einheiten ansehen</button></span></div>` : '';
+    })()}
     ${r.failed.length ? `<div class="group-box imp-errors">${r.failed.map(f => `
       <div class="opt"><span class="grow"><b>${esc(f.subject)}</b><small>${esc(f.when)} · ${esc(f.error)}</small></span></div>`).join('')}</div>` : ''}
     <div class="row-btns">
@@ -611,6 +629,9 @@ function impBind() {
       if (e.dataTransfer.files[0]) impOpenFile(e.dataTransfer.files[0]);
     });
   }
+  if (imp.step === 3 && imp.unitSugs && imp.unitSugs.length) bindUnitSuggestions(pageEl, imp.unitSugs);
+  const toUnits = $('#impUnits');
+  if (toUnits) toUnits.onclick = () => { closePage(); openPage('units'); };
   pageEl.querySelectorAll('[data-sheet]').forEach(b => (b.onclick = () => impUseSheet(b.dataset.sheet)));
   pageEl.querySelectorAll('[data-tpl-dl]').forEach(b => (b.onclick = () => expDownload(b.dataset.tplDl, expTemplateRows(), 'dienstplan-vorlage', b)));
   pageEl.querySelectorAll('[data-map]').forEach(s => (s.onchange = () => {

@@ -412,6 +412,7 @@ function impStepsHtml() {
 
 function renderImportPage() {
   pageEl.classList.add('wide');
+  pageEl.classList.toggle('xwide', imp.step === 3); // nur die Vorschau-Tabelle braucht die volle Breite
   let body = impStepsHtml();
   if (imp.step === 1) body += impStep1Html();
   else if (imp.step === 2) body += impStep2Html();

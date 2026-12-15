@@ -2784,7 +2784,7 @@ function closePage(fromHistory) {
   state.page = null;
   pageEl.hidden = true;
   pageEl.innerHTML = '';
-  pageEl.classList.remove('wide');
+  pageEl.classList.remove('wide', 'xwide');
   appEl.hidden = false;
   render();
   setTimeout(() => $('#btnMore').focus(), 30);

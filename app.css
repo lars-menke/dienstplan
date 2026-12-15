@@ -899,7 +899,8 @@ html:has(.login:not([hidden])), body:has(.login:not([hidden])) { background: #b7
 
 /* ---------- Import (V3 Kapitel 7.3) ---------- */
 
-.page.wide .wrap { max-width: 1320px; } /* Import: Tabelle mit Hinweisspalte */
+.page.wide .wrap { max-width: 1040px; }
+.page.wide.xwide .wrap { max-width: 1320px; } /* Import-Vorschau: Tabelle mit Hinweisspalte */
 .imp-steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; }
 .imp-steps li {
   display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 4px; border-radius: 999px;

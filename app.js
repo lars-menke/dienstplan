@@ -613,23 +613,34 @@ const hhmm = mins => `${pad(Math.floor(((mins % 1440) + 1440) % 1440 / 60))}:${p
 
 /* ---------- Kopfzeile ---------- */
 
+function syncTime(ts) {
+  const date = new Date(ts);
+  if (date.toDateString() === new Date().toDateString()) return timeNow(ts);
+  return date.toLocaleDateString('de-DE') + ' · ' + timeNow(ts);
+}
+
 function renderHeader() {
+  const vehicles = state.view === 'fz';
+  const loadedAt = vehicles ? state.fz?.loadedAt : state.loadedAt;
+  const error = vehicles ? state.fzError : state.loadError;
+  const stand = loadedAt ? syncTime(loadedAt) : '';
   const el = $('#syncState');
   const offlineEl = $('#offline');
   if (state.busy) {
     el.innerHTML = `<span class="spin sm"></span>Wird gespeichert…`;
-  } else if (state.loadError && state.loadedAt) {
-    el.innerHTML = `${icon('wifiOff', 14)}${state.loadError.offline ? 'Offline' : 'Nicht aktuell'} · Stand ${timeNow(state.loadedAt)}`;
-  } else if (state.loadedAt) {
-    el.innerHTML = `<span class="ok">${icon('check', 14, 1.5)}</span>Im Kalender · Stand ${timeNow(state.loadedAt)}`;
+  } else if (error && loadedAt) {
+    el.innerHTML = `${icon('wifiOff', 14)}${error.offline ? 'Offline' : 'Nicht aktuell'} · Stand ${stand}`;
+  } else if (loadedAt) {
+    el.innerHTML = `<span class="ok">${icon('check', 14, 1.5)}</span>Im Kalender · Stand ${stand}`;
   } else {
     el.textContent = '';
   }
 
-  if (state.loadError && state.loadedAt) {
-    $('#offlineText').textContent = state.loadError.offline
-      ? `Offline – du siehst den Stand von ${timeNow(state.loadedAt)}. Änderungen gehen erst wieder mit Verbindung.`
-      : `Laden fehlgeschlagen – du siehst den Stand von ${timeNow(state.loadedAt)}. ${state.loadError.message}`;
+  // Die Fahrzeugansicht zeigt ihre eigene Warnung direkt bei der Belegung.
+  if (!vehicles && error && loadedAt) {
+    $('#offlineText').textContent = error.offline
+      ? `Offline – du siehst den Stand von ${stand}. Änderungen gehen erst wieder mit Verbindung.`
+      : `Laden fehlgeschlagen – du siehst den Stand von ${stand}. ${error.message}`;
     offlineEl.hidden = false;
   } else {
     offlineEl.hidden = true;
@@ -1303,7 +1314,7 @@ function renderFz() {
   }
 
   if (state.fzError) {
-    html += `<div class="note warn" role="status">${icon('wifiOff', 18)}<span>Nicht aktuell – Stand ${timeNow(fz.loadedAt)}. ${esc(state.fzError.message)}</span></div>`;
+    html += `<div class="note warn" role="status">${icon('wifiOff', 18)}<span>Nicht aktuell – Stand ${syncTime(fz.loadedAt)}. ${esc(state.fzError.message)}</span></div>`;
   }
 
   if (fz.unassigned && fz.unassigned.length) {

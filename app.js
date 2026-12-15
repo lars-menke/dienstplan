@@ -2709,7 +2709,7 @@ function renderMore() {
         <button class="opt" type="button" data-admin="Einheiten">${icon('user', 20)}<span class="grow">Einheiten<small>Wer welche Termine sieht</small></span><span class="count">${unitIds().length || ''}</span>${icon('chevronRight', 18)}</button>
         <button class="opt" type="button" data-admin="Fahrzeuge">${icon('navFahrzeuge', 20)}<span class="grow">Fahrzeuge</span><span class="count">${state.fz && state.fz.vehicles ? state.fz.vehicles.length : ''}</span>${icon('chevronRight', 18)}</button>
         <button class="opt" type="button" data-admin="Zugangscodes">${icon('key', 20)}<span class="grow">Zugangscodes</span><span class="count">${state.codeCount || ''}</span>${icon('chevronRight', 18)}</button>
-        <button class="opt" type="button" data-admin="Import">${icon('plus', 20)}<span class="grow">Termine importieren</span>${icon('chevronRight', 18)}</button>
+        ${tableAllowed() ? '' : `<button class="opt" type="button" data-admin="Import">${icon('plus', 20)}<span class="grow">Termine importieren</span>${icon('chevronRight', 18)}</button>`}
       </div>
     </div>` : ''}
 

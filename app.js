@@ -824,6 +824,62 @@ function seenRebase() {
 
 /* ---------- Liste (V2, Kapitel 8.1) ---------- */
 
+// Suche und Scrollposition bleiben nur für diese Sitzung erhalten.
+const positions = new Map();
+const searches = { dp: '', fz: '' };
+const filters = { category: '', month: '' };
+
+function setSearch(value) {
+  state.q = value;
+  $('#q').value = value;
+  $('#searchBox').classList.toggle('has-q', !!value);
+}
+
+function listFilters(events) {
+  const categories = [...new Set(events.map(e => e.category).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'de'));
+  const months = [...new Set(events.map(e => e.date.slice(0, 7)))].sort();
+  function menu(key, title, values, label) {
+    const active = filters[key];
+    if (active && !values.includes(active)) values.push(active);
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', title);
+    select.id = 'filter-' + key;
+    select.add(new Option(title, ''));
+    values.forEach(v => select.add(new Option(label(v), v)));
+    select.value = active;
+    select.classList.toggle('active', !!active);
+    select.onchange = () => {
+      filters[key] = select.value;
+      render();
+      document.getElementById(select.id).focus({ preventScroll: true });
+    };
+    return select;
+  }
+  const bar = document.createElement('div');
+  bar.className = 'list-filters';
+  bar.append(menu('category', 'Alle Kategorien', categories, v => v),
+    menu('month', 'Alle Monate', months, v => fmt(v + '-01', { month: 'long', year: 'numeric' })));
+  return bar;
+}
+
+function serviceDayLabel(date, today) {
+  // ISO-Datumswerte in UTC vergleichen, damit die Zeitumstellung keinen Tag verschiebt.
+  const days = (Date.parse(date) - Date.parse(today)) / 86400000;
+  if (days === 0) return 'Heute';
+  if (days === 1) return 'Morgen';
+  return days > 1 && days <= 14 ? 'In ' + days + ' Tagen' : '';
+}
+
+function nextService(events, today, now) {
+  let next;
+  for (const ev of events) {
+    if (ev.draft || ev.status !== S.AKTIV || ev.date < today) continue;
+    if (ev.date === today && !ev.allDay && minutes(ev.start) < now) continue;
+    if (!next || ev.date < next.date || (ev.date === next.date && (ev.start || '') < (next.start || ''))) next = ev;
+  }
+  return next;
+}
+
 function matches(ev, q) {
   return !q || `${ev.subject} ${ev.location} ${ev.description} ${ev.category}`.toLowerCase().includes(q);
 }
@@ -864,7 +920,10 @@ function render() {
 
   const today = todayIso();
   const q = state.q.trim().toLowerCase();
-  const showPast = state.showPast || !!q;
+  const showPast = state.showPast || !!q || !!filters.month;
+  const visible = state.events.filter(inMyUnits);
+  const now = new Date();
+  const next = nextService(visible, today, now.getHours() * 60 + now.getMinutes());
   const wStart = weekStart(today);
   const wEnd = addDays(wStart, 6);
   const curMonth = today.slice(0, 7);
@@ -878,9 +937,10 @@ function render() {
   };
 
   const marksDp = state.events.filter(inMyUnits).map(dpMark);
-  for (const ev of state.events) {
+  for (const ev of visible) {
     if (!matches(ev, q)) continue;
-    if (!inMyUnits(ev)) continue;
+    if (filters.category && ev.category !== filters.category) continue;
+    if (filters.month && !ev.date.startsWith(filters.month)) continue;
     if (state.newOnly.dp && !dpMark(ev)) continue;
     const end = ev.endDate || ev.date;
     if (end < today) { past.push(ev); continue; }
@@ -897,7 +957,7 @@ function render() {
   });
 
   let html = '';
-  if (!q) {
+  if (!q && !filters.month) {
     html += `<button class="past-btn" type="button" id="pastBtn" aria-expanded="${state.showPast}">
       ${icon(state.showPast ? 'chevronDown' : 'chevronUp', 14, 2.5)}${state.showPast ? 'Vergangene ausblenden' : 'Vergangene Termine'}</button>`;
   }
@@ -929,14 +989,15 @@ function render() {
     html += g.today
       ? `<h2 class="group-today" id="todayAnchor"><span class="today-tag">HEUTE</span>${esc(fmt(today, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2>`
       : `<h2 class="group" data-upcoming>${esc(g.label)}</h2>`;
-    html += g.items.map(ev => cardHtml(ev, g.today && ev.date === today)).join('');
+    html += g.items.map(ev => cardHtml(ev, g.today && ev.date === today, ev === next, serviceDayLabel(ev.date, today))).join('');
   }
 
   if (!groups.length && !(showPast && past.length)) {
-    html += `<div class="empty">${icon('calendar', 32)}<p>${q ? 'Keine Treffer.' : 'Keine kommenden Termine.'}</p></div>`;
+    html += `<div class="empty">${icon('calendar', 32)}<p>${q || filters.month || filters.category ? 'Keine Treffer.' : 'Keine kommenden Termine.'}</p></div>`;
   }
 
   listEl.innerHTML = html;
+  listEl.prepend(listFilters(visible));
   bindNewBar();
   const dp = $('#draftPublish');
   if (dp) dp.onclick = () => openPublishSheet(state.events.filter(e => e.draft));
@@ -954,9 +1015,11 @@ function canSwipeCard(ev) {
   return state.view === 'list' && ROLE_RANK[state.role] >= ROLE_RANK.write && ev.status === S.AKTIV && !state.saving[cardKey(ev)];
 }
 
-function cardHtml(ev, isToday) {
+function cardHtml(ev, isToday, next = false, relative = '') {
+  const hint = [next ? 'Nächster Dienst' : '', relative].filter(Boolean).join(' · ');
   const saving = state.saving[cardKey(ev)];
   const cls = ['card'];
+  if (next) cls.push('next-service');
   if (saving) cls.push('is-saving');
   if (ev.draft) cls.push('is-draft');
   if (dpMark(ev)) cls.push('is-new');
@@ -965,11 +1028,12 @@ function cardHtml(ev, isToday) {
   else if (isToday) cls.push('is-today');
   const meta = [timeText(ev), ev.location].filter(Boolean).map(esc).join(' · ');
   const badges = saving ? `<span class="badges"><span class="badge off saving"><span class="spin"></span>${esc(saving)}</span></span>` : badgesHtml(ev, false);
-  const label = [ev.subject, longDate(ev.date), timeText(ev), ev.location, ...badgeWords(badges)].filter(Boolean).join(', ');
+  const label = [hint, ev.subject, longDate(ev.date), timeText(ev), ev.location, ...badgeWords(badges)].filter(Boolean).join(', ');
   const card = `<button class="${cls.join(' ')}" type="button" data-i="${state.events.indexOf(ev)}" data-key="${esc(cardKey(ev))}"
       aria-label="${esc(label)}">
     <span class="tile" aria-hidden="true"><span class="wd">${esc(wdShort(ev.date))}</span><span class="d">${toDate(ev.date).getDate()}</span><span class="m">${esc(fmt(ev.date, { month: 'short' }).replace('.', ''))}</span></span>
     <span class="card-body" aria-hidden="true">
+      ${hint ? `<span class="day-hint">${hint}</span>` : ''}
       <span class="card-title">${esc(ev.subject)}</span>
       <span class="card-meta">${meta}</span>
       ${badges}
@@ -1119,11 +1183,15 @@ function renderWeek() {
 }
 
 function setView(view) {
+  const previous = state.view;
+  positions.set(previous, window.scrollY);
+  if (previous !== 'more') searches[secOf(previous)] = state.q;
   state.view = view === 'week' || view === 'fz' || view === 'more' || (view === 'table' && tableAllowed()) ? view : 'list';
+  setSearch(searches[secOf(state.view)] || '');
   if (state.view !== 'more') store.set(KEY_VIEW, state.view);
   if (secOf(state.view) === 'dp') store.set(KEY_DPVIEW, state.view);
   render();
-  window.scrollTo(0, 0);
+  window.scrollTo(0, previous === state.view ? 0 : positions.get(state.view) || 0);
   listEl.classList.remove('view-in'); void listEl.offsetWidth; listEl.classList.add('view-in');
   if (state.view === 'fz' && (!state.fz || Date.now() - state.fz.loadedAt > 60000)) loadFz();
 }
@@ -3814,6 +3882,9 @@ function showApp() {
 }
 
 function logout(message) {
+  positions.clear();
+  searches.dp = searches.fz = filters.month = filters.category = '';
+  setSearch('');
   pushForget(); // vor dem Löschen des Codes: Gerät bei der Schnittstelle abmelden
   store.del(KEY_CODE);
   store.del(KEY_DATA);
@@ -3979,8 +4050,7 @@ window.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') swipe
 // "Heute": springt zu heute bzw. zum nächsten kommenden Termin
 $('#btnToday').onclick = () => {
   if (state.view === 'fz') {
-    state.q = '';
-    $('#q').value = '';
+    setSearch('');
     renderFz();
     const target = $('#fzToday') || listEl.querySelector('.group');
     if (target) target.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
@@ -3993,8 +4063,8 @@ $('#btnToday').onclick = () => {
     renderWeek();
     return scrollToDay(state.selDay);
   }
-  state.q = '';
-  $('#q').value = '';
+  setSearch('');
+  filters.month = '';
   if (state.view === 'table') {
     render();
     const t = todayIso();

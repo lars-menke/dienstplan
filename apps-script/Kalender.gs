@@ -20,7 +20,7 @@ const V3 = {
   SCHEMA: '3',
   PROP_CATEGORIES: 'KATEGORIEN_V3',
   PROP_RENAMES: 'KATEGORIEN_V3_UMBENENNUNGEN', // alt (klein) → neu, bis der Kalender nachgezogen ist
-  PROP_DESC_LAYOUT: 'BESCHREIBUNG_AUFBAU',   // '2' = Kategorie-Zeile am Schluss (einmaliges Nachziehen ausgelöst)
+  PROP_DESC_LAYOUT: 'BESCHREIBUNG_AUFBAU',   // Stand des einmaligen Nachziehens: '2' Kategorie-Zeile am Schluss, '3' Farben nach Freigabe
   // Entwürfe: eigener, privater Kalender (nur der Besitzer sieht ihn); ID in der Script-Eigenschaft
   PROP_DRAFT_CAL: 'ENTWURF_KALENDER',
   DRAFT_CAL_NAME: 'Dienstplan – Entwürfe (nicht freigegeben)',
@@ -99,11 +99,11 @@ function handleActionV3_(action, data, user) {
   if ((action === 'saveEvent' || action === 'saveEvents') && data && data.draft) requireRole_(user, 'admin');
   // Verschieben rückgängig entfernt den neuen Termin → wie Löschen nur Admin
   if (action === 'setStatus' && data && data.undoMove) requireRole_(user, 'admin');
-  // einmalig: Beschreibungen im Kalender auf „Kategorie: …“ am Schluss umstellen (im Hintergrund)
+  // einmalig im Hintergrund nachziehen: '2' Kategorie-Zeile am Schluss, '3' Farben freigegebener Entwürfe
   if (action === 'getData') {
     const props = PropertiesService.getScriptProperties();
-    if (props.getProperty(V3.PROP_DESC_LAYOUT) !== '2') {
-      props.setProperty(V3.PROP_DESC_LAYOUT, '2');
+    if (props.getProperty(V3.PROP_DESC_LAYOUT) !== '3') {
+      props.setProperty(V3.PROP_DESC_LAYOUT, '3');
       try { scheduleCalendarRefresh_(); } catch (e) { Logger.log('Beschreibungen umstellen: ' + errMsg_(e)); }
     }
   }
@@ -341,11 +341,25 @@ function v3PublishEvents_(data, userName) {
     if (!draft) throw new Error('Es gibt keine Entwürfe.');
     // direkt verschieben (ohne vorher zu suchen); nicht gefunden = evtl. schon freigegeben
     const res = v3FetchAll_(ids.map(id => ({ method: 'post', cal: draft, id, suffix: '/move', query: { destination: CONFIG.CALENDAR_ID } })));
+    const moved = [];
     res.forEach((r, index) => {
-      if (r.ok) { changed.push(r.data); published++; return; }
+      if (r.ok) { moved.push(r.data); published++; return; }
       if (r.gone && v3GetEvent_(ids[index])) return; // liegt schon im Dienstplan-Kalender
       failed.push({ index, error: r.error });
     });
+    // Google lässt beim Verschieben zwischen Kalendern die Terminfarbe fallen → Kategorie- bzw. Statusfarbe neu setzen
+    const fixes = moved.map(ev => {
+      const want = String(v3Resource_(v3Fields_(ev, cats), cats).colorId || '');
+      return String(ev.colorId || '') === want ? null : { ev, want };
+    });
+    const todo = fixes.filter(Boolean);
+    const fixed = v3FetchAll_(todo.map(x => ({ method: 'patch', cal: CONFIG.CALENDAR_ID, id: x.ev.id, body: { colorId: x.want || null } })));
+    const patched = {};
+    todo.forEach((x, k) => {
+      if (fixed[k] && fixed[k].ok && fixed[k].data) patched[x.ev.id] = fixed[k].data;
+      else Logger.log(`Farbe nach Freigabe nicht gesetzt (${x.ev.id}): ${(fixed[k] && fixed[k].error) || '?'}`);
+    });
+    moved.forEach(ev => changed.push(patched[ev.id] || ev));
     if (Date.now() - t0 > V3.MAX_RUNTIME_MS) Logger.log('publishEvents: lange Laufzeit');
     const message = `${published} ${published === 1 ? 'Termin' : 'Termine'} freigegeben – jetzt für alle sichtbar${failed.length ? `, ${failed.length} Fehler` : ''}.`;
     return Object.assign({ published, failed, message, warning: failed.length > 0 },
@@ -1142,6 +1156,7 @@ function v3SequentialAll_(reqs) {
       else if (r.method === 'post') data = Calendar.Events.insert(r.body, r.cal, opt);
       else if (r.method === 'get') data = Calendar.Events.get(r.cal, r.id);
       else if (r.method === 'put') data = Calendar.Events.update(r.body, r.cal, r.id, opt);
+      else if (r.method === 'patch') data = Calendar.Events.patch(r.body, r.cal, r.id, opt);
       else if (r.method === 'delete') Calendar.Events.remove(r.cal, r.id, opt);
       return { ok: true, code: 200, data };
     } catch (e) {

@@ -411,7 +411,9 @@ function impStepsHtml() {
 }
 
 function renderImportPage() {
-  pageEl.classList.add('wide');
+  // Nur die Vorschau-Tabelle braucht die Breite; Datei, Spalten und Import bleiben in der normalen, mittigen Seitenbreite
+  pageEl.classList.toggle('wide', imp.step === 3);
+  pageEl.classList.toggle('xwide', imp.step === 3);
   let body = impStepsHtml();
   if (imp.step === 1) body += impStep1Html();
   else if (imp.step === 2) body += impStep2Html();
@@ -459,16 +461,18 @@ function impStep2Html() {
     return `<div class="imp-map-row">
       <label for="map-${f.key}">${esc(f.label)}${f.required ? ' <span class="imp-req">Pflicht</span>' : ''}</label>
       <select id="map-${f.key}" data-map="${f.key}">${opts(i)}</select>
-      <span class="imp-sample" title="${esc(String(ex))}">${ex !== '' && ex != null ? esc(impShow(ex)) : ''}</span>
+      ${ex !== '' && ex != null ? `<span class="imp-sample" title="${esc(String(ex))}">z. B. ${esc(impShow(ex))}</span>` : ''}
     </div>`;
   }).join('');
   return `
     <p class="sub">„${esc(imp.fileName)}“${imp.sheet ? ` · Blatt „${esc(imp.sheet)}“` : ''} · ${imp.rows.length} ${imp.rows.length === 1 ? 'Zeile' : 'Zeilen'}</p>
-    <div class="imp-map">${rows}</div>
-    <span class="small-note">Rechts steht als Beispiel der Wert aus der ersten Zeile. Die Zuordnung wird auf diesem Gerät gemerkt.</span>
-    <div class="row-btns">
-      <button class="btn small" type="button" id="impBack1" style="flex:1">Andere Datei</button>
-      <button class="btn primary" type="button" id="impToPreview" style="flex:2">Weiter zur Vorschau</button>
+    <div class="imp-step2">
+      <div class="imp-map">${rows}</div>
+      <span class="small-note">Unter der Auswahl steht als Beispiel der Wert aus der ersten Zeile. Die Zuordnung wird auf diesem Gerät gemerkt.</span>
+      <div class="row-btns">
+        <button class="btn small" type="button" id="impBack1" style="flex:1">Andere Datei</button>
+        <button class="btn primary" type="button" id="impToPreview" style="flex:2">Weiter zur Vorschau</button>
+      </div>
     </div>`;
 }
 
@@ -529,6 +533,7 @@ function impStep3Html() {
     </select>${it.catAuto ? '<span class="tbl-sub">Vorschlag</span>' : ''}`;
   const markHtml = it => it.mark === 'new' ? `<span class="badge ok">✓ neu</span>`
     : it.mark === 'dup' ? `<span class="badge warn">⚠ doppelt?</span>` : `<span class="badge off">✗ Fehler</span>`;
+  const hasLoc = imp.items.some(it => it.location); // Spalte „Ort“ nur, wenn die Datei Orte hat
   const rows = imp.items.map((it, i) => {
     const catName = it.category && imp.cats[it.category.toLowerCase()] && imp.cats[it.category.toLowerCase()].mode === 'none' ? '' : it.category;
     const color = catName ? (categoryColor(catName) || (imp.cats[catName.toLowerCase()] ? realColor(imp.cats[catName.toLowerCase()].colorId) : null)) : null;
@@ -540,7 +545,7 @@ function impStep3Html() {
       <td class="nowrap">${esc(when)}</td>
       <td class="nowrap">${it.allDay ? '<span class="tbl-muted">Ganztägig</span>' : it.start ? esc(`${it.start}–${it.end}`) : ''}</td>
       <td><b>${esc(it.subject)}</b>${it.recurrence ? `<span class="tbl-sub">${icon('series', 12, 1.5)} ${esc(repeatText({ recurrence: it.recurrence, date: it.date, recurring: true }))}</span>` : ''}</td>
-      <td>${esc(it.location)}</td>
+      ${hasLoc ? `<td>${esc(it.location)}</td>` : ''}
       <td class="imp-catcell">${it.mark === 'error' ? (catName ? esc(catName) : '<span class="tbl-muted">–</span>') : `${color ? `<span class="dot" style="background:${color}"></span>` : ''}${catSelect(it, i)}`}</td>
       ${forCell(it)}
       <td class="imp-reason">${esc(it.reason)}</td>
@@ -558,8 +563,8 @@ function impStep3Html() {
     </div>
     <div class="tbl-scroll imp-scroll">
       <table class="tbl imp-tbl"><thead><tr>
-        <th class="c-sel"><span class="sr-only">Übernehmen</span></th><th>Prüfung</th><th>Datum</th><th>Zeit</th><th>Titel</th><th>Ort</th><th>Kategorie</th>${hasUnits ? '<th>Für</th>' : ''}<th>Hinweis</th>
-      </tr></thead><tbody>${rows || `<tr><td colspan="${hasUnits ? 9 : 8}" class="tbl-empty">Keine Termine in der Datei gefunden.</td></tr>`}</tbody></table>
+        <th class="c-sel"><span class="sr-only">Übernehmen</span></th><th>Prüfung</th><th>Datum</th><th>Zeit</th><th>Titel</th>${hasLoc ? '<th>Ort</th>' : ''}<th>Kategorie</th>${hasUnits ? '<th>Für</th>' : ''}<th>Hinweis</th>
+      </tr></thead><tbody>${rows || `<tr><td colspan="${7 + (hasLoc ? 1 : 0) + (hasUnits ? 1 : 0)}" class="tbl-empty">Keine Termine in der Datei gefunden.</td></tr>`}</tbody></table>
     </div>
     <label class="switch-row imp-draft">
       <span>Als Entwurf importieren<small class="switch-sub">Die Mannschaft sieht die Termine erst, wenn du sie freigibst – so kannst du z. B. das nächste Jahr in Ruhe vorbereiten.</small></span>
@@ -638,7 +643,11 @@ function impBind() {
     imp.mapping[s.dataset.map] = +s.value;
     const row = s.closest('.imp-map-row');
     const ex = +s.value !== -1 ? (imp.rows[0] || [])[+s.value] : '';
-    row.querySelector('.imp-sample').textContent = ex !== '' && ex != null ? impShow(ex) : '';
+    let span = row.querySelector('.imp-sample');
+    if (ex === '' || ex == null) { if (span) span.remove(); return; }
+    if (!span) { span = document.createElement('span'); span.className = 'imp-sample'; row.appendChild(span); }
+    span.textContent = `z. B. ${impShow(ex)}`;
+    span.title = String(ex);
   }));
   const back1 = $('#impBack1');
   if (back1) back1.onclick = () => { impReset(); renderImportPage(); };

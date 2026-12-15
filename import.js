@@ -529,6 +529,7 @@ function impStep3Html() {
     </select>${it.catAuto ? '<span class="tbl-sub">Vorschlag</span>' : ''}`;
   const markHtml = it => it.mark === 'new' ? `<span class="badge ok">✓ neu</span>`
     : it.mark === 'dup' ? `<span class="badge warn">⚠ doppelt?</span>` : `<span class="badge off">✗ Fehler</span>`;
+  const hasLoc = imp.items.some(it => it.location); // Spalte „Ort“ nur, wenn die Datei Orte hat
   const rows = imp.items.map((it, i) => {
     const catName = it.category && imp.cats[it.category.toLowerCase()] && imp.cats[it.category.toLowerCase()].mode === 'none' ? '' : it.category;
     const color = catName ? (categoryColor(catName) || (imp.cats[catName.toLowerCase()] ? realColor(imp.cats[catName.toLowerCase()].colorId) : null)) : null;
@@ -540,7 +541,7 @@ function impStep3Html() {
       <td class="nowrap">${esc(when)}</td>
       <td class="nowrap">${it.allDay ? '<span class="tbl-muted">Ganztägig</span>' : it.start ? esc(`${it.start}–${it.end}`) : ''}</td>
       <td><b>${esc(it.subject)}</b>${it.recurrence ? `<span class="tbl-sub">${icon('series', 12, 1.5)} ${esc(repeatText({ recurrence: it.recurrence, date: it.date, recurring: true }))}</span>` : ''}</td>
-      <td>${esc(it.location)}</td>
+      ${hasLoc ? `<td>${esc(it.location)}</td>` : ''}
       <td class="imp-catcell">${it.mark === 'error' ? (catName ? esc(catName) : '<span class="tbl-muted">–</span>') : `${color ? `<span class="dot" style="background:${color}"></span>` : ''}${catSelect(it, i)}`}</td>
       ${forCell(it)}
       <td class="imp-reason">${esc(it.reason)}</td>
@@ -558,8 +559,8 @@ function impStep3Html() {
     </div>
     <div class="tbl-scroll imp-scroll">
       <table class="tbl imp-tbl"><thead><tr>
-        <th class="c-sel"><span class="sr-only">Übernehmen</span></th><th>Prüfung</th><th>Datum</th><th>Zeit</th><th>Titel</th><th>Ort</th><th>Kategorie</th>${hasUnits ? '<th>Für</th>' : ''}<th>Hinweis</th>
-      </tr></thead><tbody>${rows || `<tr><td colspan="${hasUnits ? 9 : 8}" class="tbl-empty">Keine Termine in der Datei gefunden.</td></tr>`}</tbody></table>
+        <th class="c-sel"><span class="sr-only">Übernehmen</span></th><th>Prüfung</th><th>Datum</th><th>Zeit</th><th>Titel</th>${hasLoc ? '<th>Ort</th>' : ''}<th>Kategorie</th>${hasUnits ? '<th>Für</th>' : ''}<th>Hinweis</th>
+      </tr></thead><tbody>${rows || `<tr><td colspan="${7 + (hasLoc ? 1 : 0) + (hasUnits ? 1 : 0)}" class="tbl-empty">Keine Termine in der Datei gefunden.</td></tr>`}</tbody></table>
     </div>
     <label class="switch-row imp-draft">
       <span>Als Entwurf importieren<small class="switch-sub">Die Mannschaft sieht die Termine erst, wenn du sie freigibst – so kannst du z. B. das nächste Jahr in Ruhe vorbereiten.</small></span>

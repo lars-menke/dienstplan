@@ -2189,7 +2189,8 @@ function openDetail(ev) {
     <div class="facts">
       <div class="fact">${icon('calendar', 20)}<div><strong>${esc(relDayPrefix(ev.date) + longDate(ev.date))}</strong><span class="muted">${esc(timeText(ev))}</span></div></div>
       ${ev.location ? `<div class="fact">${icon('pin', 20)}<span>${esc(ev.location)}</span></div>` : ''}
-      ${evUnits(ev).length ? `<div class="fact">${icon('user', 20)}<span>Für ${esc(evUnits(ev).map(unitName).join(', '))}</span></div>` : ''}
+      ${evUnits(ev).length ? `<div class="fact">${icon('user', 20)}<span>Für ${esc(evUnits(ev).map(unitName).join(', '))}</span></div>`
+        : unitIds().length ? `<div class="fact">${icon('user', 20)}<span>Für alle</span></div>` : ''}
       ${ev.description ? `<div class="fact">${icon('note', 20)}<span class="desc">${esc(ev.description)}</span></div>` : ''}
     </div>
     ${notes.join('')}

@@ -202,7 +202,7 @@ Die **Dienstplan-PWA** ist eine Handy-App, mit der die Termine einer freiwillige
 Geliefert werden alle Termine ab **1. Januar des Vorjahres**, ein Eintrag pro Serie. Typische Mengen: 150–300 Termine/Jahr, 3 Kategorien.
 
 ### 6.2 Termin im Kalender
-**Sichtbar** (für die Mannschaft, gebaut von `buildEventResource_`): Titel mit Status-Präfix (`❌ ABGESAGT: …`, `↪️ VERSCHOBEN auf 19.11. 19:00: …`), Farbe der Kategorie bzw. des Status, Beschreibung (`Kategorie: …`, Status-Hinweis, eigentliche Beschreibung), Ort, Zeiten, Wiederholung (RRULE; Ausnahmen wie EXDATE aus Google bleiben beim Ändern erhalten).
+**Sichtbar** (für die Mannschaft, gebaut von `buildEventResource_`): Titel mit Status-Präfix (`❌ ABGESAGT: …`, `↪️ VERSCHOBEN auf 19.11. 19:00: …`), Farbe der Kategorie bzw. des Status, Beschreibung (Status-Hinweis, eigentliche Beschreibung, zum Schluss `Kategorie: …`), Ort, Zeiten, Wiederholung (RRULE; Ausnahmen wie EXDATE aus Google bleiben beim Ändern erhalten).
 
 **Private Zusatzfelder** (`extendedProperties.private`, unsichtbar):
 
@@ -296,7 +296,7 @@ In der Farbauswahl stehen immer die echten Google-Farben; nur die Punkte in List
 
 ### 8.3 Kategorie im Kalender
 1. **Terminfarbe** = ColorId (nur in Google Kalender sichtbar; Apple Kalender/iCal-Abos zeigen keine Farben).
-2. **Erste Zeile der Beschreibung:** `Kategorie: Übung`, Leerzeile, dann Status-Hinweis und Beschreibung. Sie entsteht beim Schreiben in den Kalender; maßgeblich ist das Zusatzfeld `cat`.
+2. **Letzte Zeile der Beschreibung:** erst Status-Hinweis und Beschreibung (Thema, Verantwortlich …), Leerzeile, zum Schluss `Kategorie: Übung`. Sie entsteht beim Schreiben in den Kalender; maßgeblich ist das Zusatzfeld `cat`. Beim Lesen wird die Zeile oben (alter Aufbau) und unten erkannt. Umstellung bestehender Termine: einmalig im Hintergrund nach dem ersten Laden (`BESCHREIBUNG_AUFBAU` = `2`, `v3RefreshCalendar_`); Termine, deren Beschreibung direkt im Google Kalender bearbeitet wurde, bleiben unangetastet.
 3. Der Titel bleibt ohne Kategorie.
 
 ### 8.4 Ändern, Umbenennen, Löschen
@@ -333,7 +333,7 @@ Rote Vollfläche, unabhängig vom Theme. Logo (Kalender mit Haken), Titel als Lo
 
 ### 9.4 Details (`Details`, `DetailsLesen`)
 - Oben Status-Badge („● Aktiv“, „Abgesagt“ …), Kategorie, Serie; Titel 22 px; Schließen-Knopf.
-- Fakten: Datum („Heute · Freitag, 6. November 2026“), Uhrzeit, Ort, Beschreibung; Hinweis-Kästen (Serie, abgesagt, verschoben auf …).
+- Fakten: Datum („Heute · Freitag, 6. November 2026“), Uhrzeit, Ort, Personenkreis („Für 1. Gruppe, Zug 1“; ohne Eintrag „Für alle“, sobald Einheiten eingerichtet sind), Beschreibung; Hinweis-Kästen (Serie, abgesagt, verschoben auf …).
 - **Schreiben/Admin, AKTIV:** Kacheln **Absagen** | **Verschieben** (72 px), **Bearbeiten** (primär), unten „Letzte Änderung …“ und [Löschen] (nur Admin).
 - **ABGESAGT/VERSCHOBEN:** [Wieder aktivieren] (primär), [Bearbeiten].
 - **Lesen:** Hinweis „Du kannst Termine ansehen. Änderungen macht, wer den Dienstplan pflegt.“, [Schließen], „Letzte Änderung …“.
@@ -816,3 +816,4 @@ Das Sheet (dieselbe Datei wie früher) ist seit V3 **nur noch Rückfallebene**:
 | 14.12.2026 | **Obergruppen = Kategorien** (Backend 8.0): Obergruppe hat Name + Farbe und legt Kategorie/Farbe fest, Eintrag = für wen; Obergruppen ohne Einträge für Termine für alle; Seite „Kategorien“ und Kategorie-Chips im Formular entfallen („Für wen / Art“); einmalige automatische Umstellung beim ersten Admin-Laden, Kalender wird im Hintergrund nachgezogen; Einträge ohne `cats` (Cache `dienstplan-v63`) |
 | 14.12.2026 | Sheets: lange Listen scrollen (Inhalt wird nicht mehr gestaucht); „Termine ohne Einheit“: Titel ausblenden und wieder zeigen, ausgeblendete Titel fließen nicht in Vorschläge ein (Cache `dienstplan-v65`) |
 | 15.12.2026 | **Kategorien und Einheiten wieder getrennt** (Backend 8.2): Obergruppe = Kategorie wird zurückgenommen – Kategorien sind wieder die eigene Liste (Verwaltung → Kategorien, `KATEGORIEN_V3`), **was** ein Termin ist; Einheiten nur noch **für wen** (Filter, Mitteilungen), Obergruppen ohne Farbe; Einträge werden nur am Titel erkannt (kein `cats` mehr). Rückschaltung beim ersten Laden (`unitsUndoCategories_`): `EINHEITEN_SIND_KATEGORIEN` wird gelöscht, Farben an den Obergruppen entfernt; Kategorien an den Terminen bleiben (Cache `dienstplan-v67`) |
+| 15.12.2026 | **Beschreibung: Kategorie am Schluss** (Backend 8.3): In der Google-Beschreibung stehen zuerst Status-Hinweis und Beschreibung, die Zeile `Kategorie: …` zum Schluss; bestehende Termine werden einmalig im Hintergrund umgeschrieben (direkt in Google bearbeitete Beschreibungen ausgenommen). Details zeigen „Für alle“, wenn ein Termin keiner Einheit zugeordnet ist (Cache `dienstplan-v68`) |

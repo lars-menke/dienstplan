@@ -20,6 +20,7 @@ const V3 = {
   SCHEMA: '3',
   PROP_CATEGORIES: 'KATEGORIEN_V3',
   PROP_RENAMES: 'KATEGORIEN_V3_UMBENENNUNGEN', // alt (klein) → neu, bis der Kalender nachgezogen ist
+  PROP_DESC_LAYOUT: 'BESCHREIBUNG_AUFBAU',   // '2' = Kategorie-Zeile am Schluss (einmaliges Nachziehen ausgelöst)
   // Entwürfe: eigener, privater Kalender (nur der Besitzer sieht ihn); ID in der Script-Eigenschaft
   PROP_DRAFT_CAL: 'ENTWURF_KALENDER',
   DRAFT_CAL_NAME: 'Dienstplan – Entwürfe (nicht freigegeben)',
@@ -98,6 +99,14 @@ function handleActionV3_(action, data, user) {
   if ((action === 'saveEvent' || action === 'saveEvents') && data && data.draft) requireRole_(user, 'admin');
   // Verschieben rückgängig entfernt den neuen Termin → wie Löschen nur Admin
   if (action === 'setStatus' && data && data.undoMove) requireRole_(user, 'admin');
+  // einmalig: Beschreibungen im Kalender auf „Kategorie: …“ am Schluss umstellen (im Hintergrund)
+  if (action === 'getData') {
+    const props = PropertiesService.getScriptProperties();
+    if (props.getProperty(V3.PROP_DESC_LAYOUT) !== '2') {
+      props.setProperty(V3.PROP_DESC_LAYOUT, '2');
+      try { scheduleCalendarRefresh_(); } catch (e) { Logger.log('Beschreibungen umstellen: ' + errMsg_(e)); }
+    }
+  }
   // einmalig: „Obergruppen = Kategorien“ zurücknehmen (Einheiten.gs)
   if (action === 'getData' && PropertiesService.getScriptProperties().getProperty('EINHEITEN_SIND_KATEGORIEN')) {
     try { withWebLock_(() => unitsUndoCategories_()); } catch (e) { Logger.log('Rückschaltung Einheiten: ' + errMsg_(e)); }
@@ -766,8 +775,11 @@ function v3RefreshCalendar_() {
     if (!f.cat) continue;
     const res = v3Resource_(f, cats);
     const priv = (ev.extendedProperties && ev.extendedProperties.private) || {};
-    const needs = priv.cat !== f.cat || String(ev.colorId || '') !== String(res.colorId || '');
-    if (!needs) continue;
+    const catNeeds = priv.cat !== f.cat || String(ev.colorId || '') !== String(res.colorId || '');
+    // auch neu schreiben, wenn die sichtbare Beschreibung anders aufgebaut ist (z. B. Kategorie-Zeile jetzt unten) –
+    // aber nicht, wenn der Text direkt im Google Kalender bearbeitet wurde (sonst ginge die Änderung verloren)
+    const descNeeds = String(ev.description || '').trim() !== String(res.description || '').trim();
+    if (!catNeeds && !(descNeeds && !v3EditedInGoogle_(ev, f))) continue;
     try {
       v3Update_(ev, f, cats);
       updated++;
@@ -918,6 +930,17 @@ function v3LastChange_(ev, f) {
   if (!isNaN(sync) && upd - sync < 3 * 60 * 1000) return stamp || when; // letzte Änderung kam vom Script
   if (isNaN(sync) && f.managed) return stamp || when;                     // umgestellt, seitdem unbekannt
   return `${when} · direkt im Kalender`;
+}
+
+/**
+ * Sichtbare Beschreibung direkt im Google Kalender bearbeitet? Ja, wenn der Text ohne Kategorie-Zeile
+ * und Status-Hinweis vom gespeicherten abweicht oder HTML aus dem Google-Editor enthält.
+ */
+function v3EditedInGoogle_(ev, f) {
+  const visible = v3DeriveDesc_(ev.description || '').rest;
+  if (visible !== String(f.desc || '').trim()) return true;
+  if (/<[a-z][^>]*>/i.test(String(ev.description || ''))) return true; // HTML aus dem Google-Editor nicht anfassen
+  return false;
 }
 
 /** Sichtbarer Termin (wie bisher über buildEventResource_, ohne Marker) + private Zusatzfelder. */

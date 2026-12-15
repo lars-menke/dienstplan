@@ -46,9 +46,18 @@ function pdfRanges() {
   ];
 }
 
+const KEY_PDF = 'dienstplan.pdfFilter'; // { series: bool, without: [Einheiten-IDs] } – zuletzt gewählt, nur dieses Gerät
+
+function pdfPrefs() {
+  try { const p = JSON.parse(store.get(KEY_PDF) || '{}'); return { series: !!p.series, without: Array.isArray(p.without) ? p.without : [] }; }
+  catch (e) { return { series: false, without: [] }; }
+}
+
 function openPdfSheet() {
   const ranges = pdfRanges();
   const cats = state.categoryList || [];
+  const prefs = pdfPrefs();
+  let units = unitIds().filter(id => !prefs.without.includes(id)); // gewählte Einheiten
   openSheet(`<div class="sheet-scroll">
       ${grip}
       <div class="sheet-head"><div><h2 id="sheetTitle">Dienstplan als PDF</h2>
@@ -63,6 +72,13 @@ function openPdfSheet() {
         <span>Abgesagte und verschobene mitdrucken<small class="switch-sub">grau, mit Hinweis „Abgesagt“ bzw. neuem Datum</small></span>
         <span class="switch"><input type="checkbox" id="pdfInactive" role="switch" checked><span class="track"></span><span class="knob"></span></span>
       </label>
+      <label class="switch-row">
+        <span>Serientermine mitdrucken<small class="switch-sub">z. B. Kleine Schleife, Probealarm</small></span>
+        <span class="switch"><input type="checkbox" id="pdfSeries" role="switch" ${prefs.series ? 'checked' : ''}><span class="track"></span><span class="knob"></span></span>
+      </label>
+      ${unitIds().length ? `<fieldset class="group-set"><legend>Einheiten</legend>
+        <p class="small-note">Nur Termine der gewählten Einheiten – Termine für alle sind immer dabei.</p>
+        <div id="pdfUnits">${unitChipGroups(units, 'pdfunit', true)}</div></fieldset>` : ''}
       <label class="switch-row">
         <span>Beschreibung mitdrucken<small class="switch-sub">kleiner unter dem Termin</small></span>
         <span class="switch"><input type="checkbox" id="pdfDesc" role="switch" checked><span class="track"></span><span class="knob"></span></span>
@@ -79,7 +95,9 @@ function openPdfSheet() {
     $('#pdfCustom').hidden = key !== 'custom';
     const r = key === 'custom' ? { label: '', from: $('#pdfFrom').value, to: $('#pdfTo').value } : ranges.find(x => x.key === key);
     if (key === 'custom') r.label = `${r.from ? fmt(r.from, { day: '2-digit', month: '2-digit', year: 'numeric' }) : '…'} – ${r.to ? fmt(r.to, { day: '2-digit', month: '2-digit', year: 'numeric' }) : '…'}`;
-    return Object.assign({}, r, { cat: $('#pdfCat').value, inactive: $('#pdfInactive').checked, desc: $('#pdfDesc').checked });
+    const all = unitIds();
+    return Object.assign({}, r, { cat: $('#pdfCat').value, inactive: $('#pdfInactive').checked, desc: $('#pdfDesc').checked,
+      series: $('#pdfSeries').checked, units: units.length === all.length ? null : units.slice() });
   };
   const count = () => {
     const o = pick();
@@ -87,7 +105,31 @@ function openPdfSheet() {
     $('#pdfCount').textContent = o.from && o.to ? `${n} ${n === 1 ? 'Termin' : 'Termine'} im PDF` : 'Bitte Zeitraum wählen.';
     $('#pdfGo').disabled = !n;
   };
-  ['#pdfRange', '#pdfFrom', '#pdfTo', '#pdfCat', '#pdfInactive'].forEach(id => $(id).addEventListener('change', count));
+  ['#pdfRange', '#pdfFrom', '#pdfTo', '#pdfCat', '#pdfInactive', '#pdfSeries'].forEach(id => $(id).addEventListener('change', count));
+  const save = () => store.set(KEY_PDF, JSON.stringify({ series: $('#pdfSeries').checked, without: unitIds().filter(id => !units.includes(id)) }));
+  $('#pdfSeries').addEventListener('change', save);
+  if ($('#pdfUnits')) $('#pdfUnits').addEventListener('click', e => {
+    const g = e.target.closest('[data-ugroup]');
+    const b = e.target.closest('[data-pdfunit]');
+    if (!g && !b) return;
+    let focus;
+    if (g) {
+      const grp = state.unitGroups.find(x => x.id === g.dataset.ugroup);
+      const ids = grp ? grp.items.map(it => it.id) : [];
+      const all = ids.every(id => units.includes(id));
+      units = all ? units.filter(x => !ids.includes(x)) : units.concat(ids.filter(id => !units.includes(id)));
+      focus = `[data-ugroup="${CSS.escape(g.dataset.ugroup)}"]`;
+    } else {
+      const id = b.dataset.pdfunit;
+      units = units.includes(id) ? units.filter(x => x !== id) : units.concat(id);
+      focus = `[data-pdfunit="${CSS.escape(id)}"]`;
+    }
+    $('#pdfUnits').innerHTML = unitChipGroups(units, 'pdfunit', true);
+    const again = $(`#pdfUnits ${focus}`);
+    if (again) again.focus();
+    save();
+    count();
+  });
   count();
   $('#pdfGo').onclick = async () => {
     const btn = $('#pdfGo');
@@ -116,6 +158,8 @@ function pdfEvents(o) {
     if (o.cat && (ev.category || '').toLowerCase() !== o.cat.toLowerCase()) continue;
     if (!o.inactive && ev.status !== S.AKTIV) continue;
     if (ev.status === S.LOESCHEN) continue;
+    if (!o.series && ev.recurring) continue;
+    if (o.units) { const u = evUnits(ev); if (u.length && !u.some(id => o.units.includes(id))) continue; }
     if (ev.recurring && ev.recurrence) {
       pdfOccurrences(ev, o.from, o.to).forEach(d => out.push(Object.assign({}, ev, { date: d, endDate: d })));
       continue;
@@ -213,8 +257,11 @@ async function pdfBuild(events, o) {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(95, 95, 95);
+  const without = o.units ? unitIds().filter(id => !o.units.includes(id)).map(unitName) : [];
   const sub = [o.cat ? `Kategorie: ${o.cat}` : 'Alle Kategorien', `${events.length} ${events.length === 1 ? 'Termin' : 'Termine'}`].join(' · ');
+  const sub2 = [o.series ? '' : 'ohne Serientermine', without.length ? `ohne ${without.length > 3 ? `${without.length} Einheiten` : without.join(', ')}` : ''].filter(Boolean).join(' · ');
   doc.text(sub, W - M, 23, { align: 'right' });
+  if (sub2) doc.text(sub2, W - M, 27, { align: 'right' });
   doc.setDrawColor(...PDF_RED);
   doc.setLineWidth(0.8);
   doc.line(M, 30, W - M, 30);

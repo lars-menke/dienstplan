@@ -42,17 +42,22 @@ Die App bekommt einen zweiten Bereich **„Fahrzeuge“**: Belegung der Fahrzeug
 
 Die Liste pflegen Admins in der App (Mehr → Verwaltung → Fahrzeuge, Script-Eigenschaft `FAHRZEUGE_LISTE`); je Fahrzeug wird ein Piktogramm-Typ gewählt.
 
-**Taktische Zeichen** (`tz.js`, nach Jonas Köritz, CC BY 4.0; weiß mit roten Linien und Schrift). Das Zeichen richtet sich nach dem gewählten Typ:
+**Piktogramme** (`fzpics.js`, eigenes Silhouetten-Set „Feuerwehr Wildeshausen“, Dez. 2026; gefüllt in Textfarbe, also in hellem und dunklem Design passend). Das Bild richtet sich nach dem gewählten Typ:
 
-| Typ | Zeichen |
+| Typ | Bild |
 |---|---|
-| HLF, LF, TLF | Pumpe: waagerechte Linie mit Pfeilspitze nach rechts, Kürzel oben links; drei Räder |
-| DLK | Leiter (schräge Linie mit Korb), Kürzel oben links; drei Räder (schweres Fahrzeug) |
-| RW | Hilfeleistung (Gerät mit Seil), Kürzel oben links; drei Räder |
-| MTW, ELW, KdoW, JF-Bus, GW-P | Kürzel mittig; zwei Räder (leichte Fahrzeuge) |
-| GW-L | Kürzel mittig; drei Räder (schweres Fahrzeug) |
+| HLF | HLF 20 (Lichtmast, Geräteräume, Dachleiter) |
+| LF | LF 20 |
+| TLF | Tanklöschfahrzeug (Tropfen) |
+| DLK | Drehleiter mit Korb |
+| RW | Rüstwagen (Werkzeug-Symbol) |
+| GW-P | Pritsche |
+| GW-L | Koffer / Logistik |
+| ELW | ELW 1 (Antennen) |
+| KdoW | Kommandowagen (Pkw) |
+| MTW, JF-Bus | Bus (gemeinsames Bild) |
 
-Weicht die Bezeichnung vom Typ ab (z. B. „LF 2“), steht die Bezeichnung im Zeichen. Unbekannter Typ → GW-L.
+Die Bilder tragen keine Schrift: Wo sonst kein Name steht (Buchungskarten, Details, Belegungsplan, Fahrzeugwahl im Formular), steht die Bezeichnung klein darunter. Unbekannter Typ → GW-L.
 
 ## 4. Datenmodell
 

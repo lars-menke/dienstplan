@@ -95,6 +95,6 @@ function hydrateIcons(root = document) {
   });
 }
 
-/** Piktogramm-Typ → Strich-Icon (Reserve; in der App stehen Fahrzeuge als taktische Zeichen, tz.js). */
+/** Piktogramm-Typ → Strich-Icon (Reserve; in der App stehen Fahrzeuge als Silhouetten, fzpics.js). */
 const VEHICLE_ICON = { 'HLF': 'fzHLF', 'LF': 'fzLF', 'TLF': 'fzTLF', 'DLK': 'fzDLK', 'RW': 'fzRW', 'MTW': 'fzMTW', 'ELW': 'fzELW', 'KdoW': 'fzKdoW', 'GW-P': 'fzGWP', 'GW-L': 'fzGWL', 'JF-Bus': 'fzJFBus' };
 

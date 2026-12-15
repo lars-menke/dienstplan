@@ -74,8 +74,10 @@ const ICON_FILLS = {
  * filled legt die Fläche aus ICON_FILLS hinter den Strich (Klasse ic-fill; sichtbar nur bei aria-current/aria-pressed, siehe app.css). */
 function icon(name, size = 20, opts) {
   // Symbolfahrzeug (Reiter „Fahrzeuge“, Menüs): LF 20 aus dem Piktogramm-Set (fzpics.js), etwas breiter als das Raster
-  if (name === 'navFahrzeuge' && typeof vehiclePic === 'function') {
-    return vehiclePic('LF', Math.round(size * 1.3)).replace('class="vp"', 'class="ic ic-fz"');
+  if (name === 'navFahrzeuge' && typeof vehicleGlyph === 'function') {
+    // ragt links und rechts über das Raster hinaus, ohne den Text daneben zu verschieben
+    const pad = Math.round(size * 0.225);
+    return vehicleGlyph(window.NAV_FZ || 'LF', Math.round(size * 1.45), 'ic ic-fz').replace('<svg ', `<svg style="margin-inline:-${pad}px" `);
   }
   const o = typeof opts === 'number' ? { strokeWidth: opts } : (opts || {});
   const strokeWidth = o.strokeWidth || 1.5;

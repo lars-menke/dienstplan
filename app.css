@@ -1472,6 +1472,7 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
 .fz-pick .chip .busy-dot { position: absolute; top: 4px; right: 4px; margin: 0; }
 .v-head { display: inline-flex; }
 .fz-select .vp { color: inherit; }
+.fz-select .ic-fz { margin-inline: -2px 2px !important; }
 
 /* Aktiver Zustand: Füllung hinter dem Strich, Reiter mit weicher Pille */
 .ic-fill { display: none; }

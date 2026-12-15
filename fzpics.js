@@ -23,5 +23,13 @@
     const a11y = label ? `role="img" aria-label="${label}"` : 'aria-hidden="true" focusable="false"';
     return `<svg class="vp" width="${w}" height="${h}" viewBox="${p[0]}" fill="currentColor" ${a11y}>${p[1]}</svg>`;
   }
+  // Eng zugeschnittener Rahmen (ohne Leerraum) für das Symbolfahrzeug in Reitern und Menüs
+  const TIGHT = { LF: '10 77 351 205', MTW: '11 62 328 180' };
+  function vehicleGlyph(k, w, cls) {
+    const vb = TIGHT[k] || PICS[k][0];
+    const [, , vw, vh] = vb.split(' ').map(Number);
+    return `<svg class="${cls || 'ic'}" width="${w}" height="${Math.round(w * vh / vw)}" viewBox="${vb}" fill="currentColor" aria-hidden="true" focusable="false">${PICS[k][1]}</svg>`;
+  }
   window.vehiclePic = vehiclePic;
+  window.vehicleGlyph = vehicleGlyph;
 })();

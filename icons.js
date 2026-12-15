@@ -73,11 +73,11 @@ const ICON_FILLS = {
 /** icon(name, size, opts): opts = Strichstärke (Zahl) oder { strokeWidth, filled }.
  * filled legt die Fläche aus ICON_FILLS hinter den Strich (Klasse ic-fill; sichtbar nur bei aria-current/aria-pressed, siehe app.css). */
 function icon(name, size = 20, opts) {
-  // Symbolfahrzeug (Reiter „Fahrzeuge“, Menüs): MTW aus dem Piktogramm-Set – schlicht, auch klein gut erkennbar (fzpics.js), etwas breiter als das Raster
+  // Symbolfahrzeug (Reiter „Fahrzeuge“, Menüs): ELW aus dem Piktogramm-Set – kastig, als Symbol gut erkennbar (fzpics.js), etwas breiter als das Raster
   if (name === 'navFahrzeuge' && typeof vehicleGlyph === 'function') {
     // ragt links und rechts über das Raster hinaus, ohne den Text daneben zu verschieben
     const pad = Math.round(size * 0.225);
-    return vehicleGlyph('MTW', Math.round(size * 1.45), 'ic ic-fz').replace('<svg ', `<svg style="margin-inline:-${pad}px" `);
+    return vehicleGlyph('ELW', Math.round(size * 1.45), 'ic ic-fz').replace('<svg ', `<svg style="margin-inline:-${pad}px" `);
   }
   const o = typeof opts === 'number' ? { strokeWidth: opts } : (opts || {});
   const strokeWidth = o.strokeWidth || 1.5;

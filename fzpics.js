@@ -24,7 +24,7 @@
     return `<svg class="vp" width="${w}" height="${h}" viewBox="${p[0]}" fill="currentColor" ${a11y}>${p[1]}</svg>`;
   }
   // Eng zugeschnittener Rahmen (ohne Leerraum) für das Symbolfahrzeug in Reitern und Menüs
-  const TIGHT = { LF: '10 77 351 205', MTW: '11 62 328 180' };
+  const TIGHT = { LF: '10 77 351 205', MTW: '11 62 328 180', ELW: '11 10 337 232' };
   function vehicleGlyph(k, w, cls) {
     const vb = TIGHT[k] || PICS[k][0];
     const [, , vw, vh] = vb.split(' ').map(Number);

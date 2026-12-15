@@ -1,7 +1,7 @@
 // Service Worker: hält die App-Dateien vor, damit sie schnell startet
 // und auch ohne Netz öffnet. Termine kommen immer frisch vom Server.
 // Bei jeder Änderung an den App-Dateien die Versionsnummer erhöhen.
-const CACHE = 'dienstplan-v68';
+const CACHE = 'dienstplan-v73';
 const FILES = [
   './',
   'index.html',
@@ -13,7 +13,7 @@ const FILES = [
   'pdf.js',
   // vendor/ (Excel-Leser ~950 KB, PDF-Baustein ~450 KB) bewusst NICHT vorab – wird erst bei Bedarf geladen
   'icons.js',
-  'tz.js',
+  'fzpics.js',
   'config.js',
   'manifest.webmanifest',
   'icon-192.png',
@@ -23,7 +23,6 @@ const FILES = [
   'favicon.png',
   'fonts/permanent-marker.woff2',
   'fonts/barlow-condensed-600.woff2',
-  'fonts/roboto-slab-700.woff2',
 ];
 
 self.addEventListener('install', event => {

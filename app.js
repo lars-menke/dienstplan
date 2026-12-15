@@ -1174,14 +1174,13 @@ const fzMine = b => b.source === 'app' && b.requestedBy === state.user;
 const fzVehicles = b => b.vehicles.join(' + ');
 /** Fahrzeug-Stammdaten (Funkrufname, Piktogramm) – von Admins gepflegt. */
 const fzInfo = id => ((state.fz && state.fz.fleet) || []).find(v => v.id === id) || { id, call: '', pic: id, alias: [] };
-/** Fahrzeug als taktisches Zeichen (tz.js). Typ aus der Fahrzeugverwaltung; weicht die Bezeichnung
- * vom Typ ab (z. B. „LF 2“), steht die Bezeichnung im Zeichen. withLabel → role="img" mit Klartext. */
+/** Fahrzeug als Piktogramm (fzpics.js), Typ aus der Fahrzeugverwaltung. withLabel → role="img" mit Klartext. */
 function vSign(id, w, withLabel, pic) {
   pic = pic || fzInfo(id).pic || (PIC_NAMES[id] ? id : 'GW-L');
-  let s = tacticalSign(pic, w, withLabel ? esc(`${id} – ${PIC_NAMES[pic] || id}`) : undefined);
-  if (id !== pic) s = s.replace(`>${pic}</text>`, `>${esc(id)}</text>`);
-  return s;
+  return vehiclePic(pic, w, withLabel ? esc(`${id} – ${PIC_NAMES[pic] || id}`) : undefined);
 }
+/** Piktogramm mit Bezeichnung darunter (wo sonst kein Name steht). */
+const vTag = (id, w) => `<span class="vtag">${vSign(id, w)}<span class="vtag-name">${esc(id)}</span></span>`;
 
 function fzTimeText(b) {
   if (b.allDay) return b.endDate && b.endDate !== b.date ? `Ganztägig bis ${wdDayMonth(b.endDate)}` : 'Ganztägig';
@@ -1227,7 +1226,7 @@ function openFzVehiclePicker() {
 }
 
 function vchips(b) {
-  return b.vehicles.map(v => vSign(v, 56, true)).join('');
+  return b.vehicles.map(v => vTag(v, 44)).join('');
 }
 
 function fzCardHtml(b, isToday) {
@@ -1413,7 +1412,7 @@ function fzPlanHtml(fz, pick) {
     <div class="fz-plan" role="region" aria-label="Belegungsplan" tabindex="0">
       <table>
         <thead><tr><th scope="col" class="corner"><span class="sr-only">Fahrzeug</span></th>${days.map(d => `<th scope="col"${d === today ? ' class="is-today"' : ''}>${esc(wdShort(d))}<small>${esc(dayMonth(d))}</small></th>`).join('')}</tr></thead>
-        <tbody>${rows.map(v => `<tr><th scope="row"><span class="v-head">${vSign(v, 44, true)}</span></th>${days.map(d => `<td${d === today ? ' class="is-today"' : ''}>${cell(v, d)}</td>`).join('')}</tr>`).join('')}</tbody>
+        <tbody>${rows.map(v => `<tr><th scope="row"><span class="v-head">${vTag(v, 40)}</span></th>${days.map(d => `<td${d === today ? ' class="is-today"' : ''}>${cell(v, d)}</td>`).join('')}</tr>`).join('')}</tbody>
       </table>
     </div>
     <p class="small-note center fz-range">Gelb = angefragt · Antippen für Details${f && f.startsWith('@') ? ' · nur gefilterte Buchungen' : ''}</p>`;
@@ -1634,7 +1633,7 @@ function openFzForm(b, draft) {
     <div class="sheet-scroll">
       <div class="stack"><span class="label" id="fzVLabel">Fahrzeuge</span>
         <div class="chips fz-pick" role="group" aria-labelledby="fzVLabel">${state.fz.vehicles.map(v =>
-          `<button class="chip" type="button" data-v="${esc(v)}" aria-pressed="${sel.has(v)}"${fzInfo(v).call ? ` title="${esc(fzInfo(v).call)}"` : ''}>${vSign(v, 64, true)}<span class="busy-dot" aria-hidden="true"></span></button>`).join('')}</div>
+          `<button class="chip" type="button" data-v="${esc(v)}" aria-pressed="${sel.has(v)}"${fzInfo(v).call ? ` title="${esc(fzInfo(v).call)}"` : ''}>${vTag(v, 52)}<span class="busy-dot" aria-hidden="true"></span></button>`).join('')}</div>
         <p class="small-note" id="fzFree" aria-live="polite"></p>
       </div>
       <label class="switch-row">Ganztägig
@@ -2731,7 +2730,6 @@ function renderMore() {
       <button class="opt danger-row" type="button" id="xLogout">${icon('logout', 20)}<span class="grow">Abmelden</span></button>
     </div>
 
-    <p class="small-note credits">Taktische Zeichen nach der Sammlung von Jonas Köritz (<a href="https://github.com/jonas-koeritz/Taktische-Zeichen" target="_blank" rel="noopener">github.com/jonas-koeritz/Taktische-Zeichen</a>), Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
 `;
 
   $('#xPdf').onclick = () => openPdfSheet();
@@ -3430,7 +3428,7 @@ function openFleetSheet(v) {
   const today = todayIso();
   const busy = v ? state.fz.bookings.filter(b => fzEnd(b) >= today && b.vehicles.includes(v.id)).length : 0;
   const pics = () => Object.keys(PIC_NAMES).map(k => `
-      <button class="pic-btn" type="button" data-pic="${k}" aria-pressed="${k === pic}" aria-label="${esc(PIC_NAMES[k])}" title="${esc(PIC_NAMES[k])}">${tacticalSign(k, 64)}</button>`).join('');
+      <button class="pic-btn" type="button" data-pic="${k}" aria-pressed="${k === pic}" aria-label="${esc(PIC_NAMES[k])}" title="${esc(PIC_NAMES[k])}">${vehiclePic(k, 64)}</button>`).join('');
   openSheet(`${sheetBar(isNew ? 'Neues Fahrzeug' : v.id, 'flBack', 'flOk', isNew ? 'Anlegen' : 'Sichern')}
     <div class="sheet-scroll">
       <label class="field">Bezeichnung

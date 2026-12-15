@@ -390,7 +390,7 @@ function pushDropRevoked_(subs) {
 
 function pushInfo_(e) {
   const o = { s: e.subject || '', d: e.date || '', de: e.endDate || '', a: e.allDay ? 1 : 0, st: e.start || '', en: e.end || '',
-    l: e.location || '', x: e.status || '', r: e.recurring ? 1 : 0, u: e.units || '', c: e.category || '' };
+    l: e.location || '', x: e.status || '', r: e.recurring ? 1 : 0, u: e.units || '' };
   o.g = JSON.stringify([o.s, o.d, o.de, o.a, o.st, o.en, o.l, o.x, e.recurrence || '']);
   return o;
 }

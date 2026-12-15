@@ -98,9 +98,9 @@ function handleActionV3_(action, data, user) {
   if ((action === 'saveEvent' || action === 'saveEvents') && data && data.draft) requireRole_(user, 'admin');
   // Verschieben rückgängig entfernt den neuen Termin → wie Löschen nur Admin
   if (action === 'setStatus' && data && data.undoMove) requireRole_(user, 'admin');
-  // Einmalig beim ersten Laden durch einen Admin: Kategorien werden zu Obergruppen (Einheiten.gs)
-  if (action === 'getData' && user.role === 'admin' && !unitsAsCategories_()) {
-    try { withWebLock_(() => unitsMigrateToCategories_()); } catch (e) { Logger.log(`Umstellung Kategorien → Obergruppen: ${errMsg_(e)}`); }
+  // einmalig: „Obergruppen = Kategorien“ zurücknehmen (Einheiten.gs)
+  if (action === 'getData' && PropertiesService.getScriptProperties().getProperty('EINHEITEN_SIND_KATEGORIEN')) {
+    try { withWebLock_(() => unitsUndoCategories_()); } catch (e) { Logger.log('Rückschaltung Einheiten: ' + errMsg_(e)); }
   }
   const out = v3HandleAction_(action, data, user);
   // Push-Mitteilungen: Änderung vormerken, wird wenige Sekunden später gemeldet (Push.gs)
@@ -110,7 +110,6 @@ function handleActionV3_(action, data, user) {
   // Einheiten (Obergruppen mit Einträgen und Suchbegriffen) – für Filter und Formular
   if (out && out.events) {
     out.unitGroups = unitsConfig_();
-    out.catsFromUnits = unitsAsCategories_();
     if (user.role === 'admin') out.unitIgnored = unitsIgnored_();
   }
   return out;
@@ -431,7 +430,6 @@ function v3SaveOne_(id, input, cats, userName, opts) {
   };
   if (input.recurrence !== undefined) values.recurrence = input.recurrence;
   if (input.units !== undefined) values.units = input.units; // fehlt das Feld (z. B. Tabelle), bleibt es
-  if (input.categorySet !== undefined) values.catSet = input.categorySet;
   if (id) {
     const ev = v3GetEvent_(id);
     if (!ev) throw new Error('Termin nicht gefunden – er wurde inzwischen gelöscht. Bitte neu laden.');
@@ -569,7 +567,7 @@ function v3SaveEvents_(data, userName) {
           const f = {
             subject: input.subject, desc: input.description, cat: input.category, location: input.location,
             date: input.date, endDate: input.endDate, allDay: input.allDay, start: input.start, end: input.end,
-            recurrence: input.recurrence || '', status: CONFIG.STATUS.AKTIV, units: input.units || '', catSet: !!input.categorySet,
+            recurrence: input.recurrence || '', status: CONFIG.STATUS.AKTIV, units: input.units || '',
             movedTo: '', movedToText: '', movedFrom: '', changed: stamp,
           };
           creates.push({ index, body: v3InsertBody_(f, cats) });
@@ -643,7 +641,6 @@ function v3SetStatusBulk_(data, userName) {
 
 /** [{ name, colorId }] aus der Script-Eigenschaft KATEGORIEN_V3. */
 function v3LoadCategoryList_() {
-  if (unitsAsCategories_()) return unitsCategoryList_(); // Obergruppen sind die Kategorien (Einheiten.gs)
   const raw = PropertiesService.getScriptProperties().getProperty(V3.PROP_CATEGORIES);
   if (raw == null) return [];
   try {
@@ -671,9 +668,7 @@ function v3Categories_(list) {
     result.canonical[name.toLowerCase()] = name;
     result.names.push(name);
     result.list.push({ name, colorId: Number(colorId) || colorId });
-    // Obergruppen = Kategorien: Termine mit Einheit bekommen ihre Kategorie über den Titel;
-    // über die Farbe allein werden nur Obergruppen „für alle“ (ohne Einträge) erkannt
-    if (colorId && c.forAll !== false) {
+    if (colorId) {
       colorCount[colorId] = (colorCount[colorId] || 0) + 1;
       result.byColor[colorId] = colorCount[colorId] === 1 ? name : null; // nur eindeutige Farben zählen
     }
@@ -687,7 +682,6 @@ function v3Renames_() {
 }
 
 function v3SaveCategory_(data, userName) {
-  if (unitsAsCategories_()) return unitsSaveCategory_(data, userName);
   return withWebLock_(() => {
     const name = (data.name || '').toString().trim();
     const colorId = String(data.colorId || '').trim();
@@ -733,7 +727,6 @@ function v3SaveCategory_(data, userName) {
 }
 
 function v3DeleteCategory_(data, userName) {
-  if (unitsAsCategories_()) return unitsDeleteCategory_(data, userName); // sperrt selbst (v3SaveUnits_)
   return withWebLock_(() => {
     const name = (data.name || '').toString().trim();
     const list = v3LoadCategoryList_();
@@ -796,15 +789,7 @@ function v3RefreshCalendar_() {
  * Felder eines Kalendertermins: aus den privaten Zusatzfeldern,
  * sonst aus Titel/Beschreibung/Farbe abgeleitet (V3 2.4).
  */
-/** Felder eines Kalendertermins. Nach der Umstellung bestimmt die Einheit die Kategorie (Einheiten.gs). */
 function v3Fields_(ev, cats) {
-  const f = v3FieldsRaw_(ev, cats);
-  // selbst gewählte Kategorie (catSet) geht vor – so kann ein Termin der 1. Gruppe trotzdem „Übung“ sein
-  if (!f.catSet) f.cat = unitsDeriveCat_(f.subject, f.units, f.cat);
-  return f;
-}
-
-function v3FieldsRaw_(ev, cats) {
   const S = CONFIG.STATUS;
   const priv = (ev.extendedProperties && ev.extendedProperties.private) || {};
   const times = v3Times_(ev);
@@ -829,7 +814,6 @@ function v3FieldsRaw_(ev, cats) {
       movedToText: priv.movedToText || '',
       movedFrom: priv.movedFrom || '',
       units: cleanUnits_(priv.units) || '',
-      catSet: priv.catSet === '1',
       changed: priv.changed || '',
     });
   }
@@ -911,7 +895,6 @@ function v3ToApp_(ev, f) {
     folgetermin: !!f.movedTo,
     movedTo: f.movedTo || '',     // verschoben: ID des neuen Termins (der alte hängt daran)
     movedFrom: f.movedFrom || '', // neuer Termin: ID des ursprünglichen Termins
-    categorySet: !!f.catSet,      // Kategorie selbst gewählt (sonst aus der Einheit abgeleitet)
     units: f.units || '',         // ausdrücklich gewählte Einheiten ('g1,z1' / 'alle'); leer = aus dem Titel
     draft: !!ev.__cal, // liegt im Entwurfs-Kalender
     synced: true,
@@ -939,9 +922,6 @@ function v3LastChange_(ev, f) {
 
 /** Sichtbarer Termin (wie bisher über buildEventResource_, ohne Marker) + private Zusatzfelder. */
 function v3Resource_(f, cats) {
-  // Einheit bestimmt die Kategorie (nach der Umstellung, Einheiten.gs)
-  const derived = f.catSet ? f.cat : unitsDeriveCat_(f.subject, f.units, f.cat);
-  if (derived !== f.cat) f = Object.assign({}, f, { cat: derived });
   const rec = {
     subject: f.subject,
     description: f.desc,
@@ -973,7 +953,6 @@ function v3Resource_(f, cats) {
     sync: new Date().toISOString(),
   };
   if (f.units) priv.units = f.units;
-  if (f.catSet) priv.catSet = '1';
   // Google erlaubt höchstens 1024 Zeichen pro Wert; lange Beschreibungen werden aus dem sichtbaren Text rekonstruiert
   Object.keys(priv).forEach(k => {
     if (String(priv[k]).length > V3.MAX_PRIVATE_VALUE) {

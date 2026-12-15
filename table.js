@@ -410,7 +410,6 @@ function tableCommit(ev, col, raw) {
       break;
     case 'category':
       data.category = value;
-      data.categorySet = true; // selbst gewählt – geht vor der Kategorie aus der Einheit
       break;
     case 'date': {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return fail('Bitte ein gültiges Datum eingeben.');
@@ -616,7 +615,7 @@ function tableCategorySheet(evs) {
     if (chosen == null) return;
     const items = evs.map(ev => ({
       eventId: ev.eventId, subject: ev.subject, allDay: !!ev.allDay, date: ev.date, endDate: ev.endDate || ev.date,
-      start: ev.start || '', end: ev.end || '', location: ev.location || '', description: ev.description || '', category: chosen, categorySet: true,
+      start: ev.start || '', end: ev.end || '', location: ev.location || '', description: ev.description || '', category: chosen,
     }));
     tableRunInSheet(e.currentTarget, async () => {
       let d = null, failed = 0;

@@ -937,7 +937,11 @@ html:has(.login:not([hidden])), body:has(.login:not([hidden])) { background: #b7
 .imp-sample { grid-column: 2; padding-left: 11px; font-weight: 400; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; }
 .imp-req { font-size: 0.6875rem; font-weight: 700; color: var(--accent-text); margin-left: 4px; }
 @media (max-width: 560px) {
-  .imp-map-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); }
+  .imp-map-row { grid-template-columns: 96px minmax(0, 1fr); column-gap: 10px; }
+  .imp-map-row .imp-req { display: block; margin: 1px 0 0; } /* „Pflicht“ unter die Bezeichnung, damit die Auswahl Platz hat */
+  .imp-sample { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .imp-steps { gap: 4px; flex-wrap: nowrap; }
+  .imp-steps li { gap: 4px; padding: 0 8px 0 4px; font-size: 0.75rem; }
 }
 .imp-cats .imp-cat { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 0; }
 .imp-cats .grow { display: flex; flex-direction: column; min-width: 120px; }

@@ -2428,7 +2428,7 @@ function openForm(ev, opts) {
       </div>
       <div class="unit-form-groups">${unitChipGroups(unitsSel, 'funit', false)}</div>
       <p class="small-note" id="fUnitNote">${unitsAuto
-        ? (unitsSel.length ? 'Aus Titel bzw. Kategorie erkannt.' : 'Weder Titel noch Kategorie passen zu einer Einheit – der Termin gilt für alle.')
+        ? (unitsSel.length ? 'Aus dem Titel erkannt.' : 'Der Titel passt zu keiner Einheit – der Termin gilt für alle.')
         : 'Selbst gewählt. <button class="link-btn" type="button" id="fUnitAuto">Wieder automatisch erkennen</button>'}</p></div>` : '';
   const rep = parseRule(e.recurrence || '', e.date);
   const wasCustom = rep.freq === 'CUSTOM';
@@ -2832,7 +2832,7 @@ function renderCategoriesPage() {
   pageEl.innerHTML = pageShell('Kategorien', `
     ${rows}
     <button class="btn dashed" type="button" id="catAdd">${icon('plus', 20)}Kategorie hinzufügen</button>
-    <div class="note">${icon('info', 18)}<span>Im Google Kalender bekommt der Termin die Farbe. Zusätzlich steht „Kategorie: …“ in der ersten Zeile der Beschreibung – so sieht man sie auch in Apple Kalender und Abos.</span></div>`);
+    <div class="note">${icon('info', 18)}<span>Im Google Kalender bekommt der Termin die Farbe. Zusätzlich steht „Kategorie: …“ in der letzten Zeile der Beschreibung – so sieht man sie auch in Apple Kalender und Abos.</span></div>`);
 
   pageEl.querySelectorAll('[data-cat-i]').forEach(b => (b.onclick = () => openCategorySheet(list[+b.dataset.catI])));
   $('#catAdd').onclick = () => openCategorySheet(null);
@@ -3161,7 +3161,7 @@ function renderUnitsPage() {
       <button class="opt" type="button" id="uOpen">${icon('calendar', 20)}<span class="grow">Termine ohne Einheit<small>gelten für alle – zum Durchsehen</small></span><span class="count">${openCount || ''}</span>${icon('chevronRight', 18)}</button>
     </div>
     ${ignoredN ? `<button class="link-btn" type="button" id="uIgnReset">Ignorierte Vorschläge wieder zeigen (${ignoredN})</button>` : ''}
-    <div class="note">${icon('info', 18)}<span>Die Mannschaft wählt unter „Meine Einheiten“, was sie betrifft, und sieht dann nur diese Termine und die für alle. Erkannt wird am Titel über die Suchbegriffe – ganze Wörter, Groß- und Kleinschreibung egal – und auf Wunsch an der Kategorie. Steht „alle:“ vorn im Titel, gilt der Termin immer für alle. Im Termin-Formular lässt sich die Auswahl auch von Hand setzen.</span></div>`);
+    <div class="note">${icon('info', 18)}<span>Die Mannschaft wählt unter „Meine Einheiten“, was sie betrifft, und sieht dann nur diese Termine und die für alle. Erkannt wird am Titel über die Suchbegriffe – ganze Wörter, Groß- und Kleinschreibung egal. Steht „alle:“ vorn im Titel, gilt der Termin immer für alle. Im Termin-Formular lässt sich die Auswahl auch von Hand setzen.</span></div>`);
 
   pageEl.querySelectorAll('[data-uitem]').forEach(b => (b.onclick = () => {
     const [gi, ii] = b.dataset.uitem.split(':').map(Number);

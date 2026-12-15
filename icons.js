@@ -67,16 +67,16 @@ const ICON_PATHS = {
 /** Füllung für den aktiven Zustand (leichte Fläche hinter dem Strich). */
 const ICON_FILLS = {
   navDienstplan: '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/>',
-  navFahrzeuge: '<path d="M3 5q9 3.5 18 0v11H3z"/>',
   navMehr: '<circle cx="12" cy="12" r="9"/>',
-  viewListe: '<rect x="3" y="3.5" width="18" height="7.5" rx="2"/><rect x="3" y="13" width="18" height="7.5" rx="2"/>',
-  viewWoche: '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/>',
-  viewTabelle: '<path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h13A2.5 2.5 0 0 1 21 6.5v2H3z"/>',
 };
 
 /** icon(name, size, opts): opts = Strichstärke (Zahl) oder { strokeWidth, filled }.
  * filled legt die Fläche aus ICON_FILLS hinter den Strich (Klasse ic-fill; sichtbar nur bei aria-current/aria-pressed, siehe app.css). */
 function icon(name, size = 20, opts) {
+  // Symbolfahrzeug (Reiter „Fahrzeuge“, Menüs): LF 20 aus dem Piktogramm-Set (fzpics.js), etwas breiter als das Raster
+  if (name === 'navFahrzeuge' && typeof vehiclePic === 'function') {
+    return vehiclePic('LF', Math.round(size * 1.3)).replace('class="vp"', 'class="ic ic-fz"');
+  }
   const o = typeof opts === 'number' ? { strokeWidth: opts } : (opts || {});
   const strokeWidth = o.strokeWidth || 1.5;
   const fill = o.filled && ICON_FILLS[name] ? `<g class="ic-fill" fill="currentColor" fill-opacity=".22" stroke="none">${ICON_FILLS[name]}</g>` : '';

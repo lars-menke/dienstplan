@@ -923,7 +923,7 @@ html:has(.login:not([hidden])), body:has(.login:not([hidden])) { background: #b7
 @media (hover: hover) and (pointer: fine) { .imp-drop:hover { border-color: var(--accent); color: var(--accent-text); } }
 .imp-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .imp-drop:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
-.imp-step2 { display: flex; flex-direction: column; gap: 14px; max-width: 640px; }
+.imp-step2 { display: flex; flex-direction: column; gap: 14px; }
 .imp-map { display: flex; flex-direction: column; gap: 10px; }
 .imp-map-row {
   display: grid; grid-template-columns: 150px minmax(0, 1fr); column-gap: 12px; row-gap: 3px; align-items: center;

@@ -46,9 +46,18 @@ function pdfRanges() {
   ];
 }
 
+const KEY_PDF = 'dienstplan.pdfFilter'; // { series: bool, without: [Einheiten-IDs] } – zuletzt gewählt, nur dieses Gerät
+
+function pdfPrefs() {
+  try { const p = JSON.parse(store.get(KEY_PDF) || '{}'); return { series: !!p.series, without: Array.isArray(p.without) ? p.without : [] }; }
+  catch (e) { return { series: false, without: [] }; }
+}
+
 function openPdfSheet() {
   const ranges = pdfRanges();
   const cats = state.categoryList || [];
+  const prefs = pdfPrefs();
+  let units = unitIds().filter(id => !prefs.without.includes(id)); // gewählte Einheiten
   openSheet(`<div class="sheet-scroll">
       ${grip}
       <div class="sheet-head"><div><h2 id="sheetTitle">Dienstplan als PDF</h2>
@@ -63,6 +72,13 @@ function openPdfSheet() {
         <span>Abgesagte und verschobene mitdrucken<small class="switch-sub">grau, mit Hinweis „Abgesagt“ bzw. neuem Datum</small></span>
         <span class="switch"><input type="checkbox" id="pdfInactive" role="switch" checked><span class="track"></span><span class="knob"></span></span>
       </label>
+      <label class="switch-row">
+        <span>Serientermine mitdrucken<small class="switch-sub">z. B. Kleine Schleife, Probealarm</small></span>
+        <span class="switch"><input type="checkbox" id="pdfSeries" role="switch" ${prefs.series ? 'checked' : ''}><span class="track"></span><span class="knob"></span></span>
+      </label>
+      ${unitIds().length ? `<fieldset class="group-set"><legend>Einheiten</legend>
+        <p class="small-note">Nur Termine der gewählten Einheiten – Termine für alle sind immer dabei.</p>
+        <div id="pdfUnits">${unitChipGroups(units, 'pdfunit', true)}</div></fieldset>` : ''}
       <label class="switch-row">
         <span>Beschreibung mitdrucken<small class="switch-sub">kleiner unter dem Termin</small></span>
         <span class="switch"><input type="checkbox" id="pdfDesc" role="switch" checked><span class="track"></span><span class="knob"></span></span>
@@ -79,7 +95,9 @@ function openPdfSheet() {
     $('#pdfCustom').hidden = key !== 'custom';
     const r = key === 'custom' ? { label: '', from: $('#pdfFrom').value, to: $('#pdfTo').value } : ranges.find(x => x.key === key);
     if (key === 'custom') r.label = `${r.from ? fmt(r.from, { day: '2-digit', month: '2-digit', year: 'numeric' }) : '…'} – ${r.to ? fmt(r.to, { day: '2-digit', month: '2-digit', year: 'numeric' }) : '…'}`;
-    return Object.assign({}, r, { cat: $('#pdfCat').value, inactive: $('#pdfInactive').checked, desc: $('#pdfDesc').checked });
+    const all = unitIds();
+    return Object.assign({}, r, { cat: $('#pdfCat').value, inactive: $('#pdfInactive').checked, desc: $('#pdfDesc').checked,
+      series: $('#pdfSeries').checked, units: units.length === all.length ? null : units.slice() });
   };
   const count = () => {
     const o = pick();
@@ -87,7 +105,31 @@ function openPdfSheet() {
     $('#pdfCount').textContent = o.from && o.to ? `${n} ${n === 1 ? 'Termin' : 'Termine'} im PDF` : 'Bitte Zeitraum wählen.';
     $('#pdfGo').disabled = !n;
   };
-  ['#pdfRange', '#pdfFrom', '#pdfTo', '#pdfCat', '#pdfInactive'].forEach(id => $(id).addEventListener('change', count));
+  ['#pdfRange', '#pdfFrom', '#pdfTo', '#pdfCat', '#pdfInactive', '#pdfSeries'].forEach(id => $(id).addEventListener('change', count));
+  const save = () => store.set(KEY_PDF, JSON.stringify({ series: $('#pdfSeries').checked, without: unitIds().filter(id => !units.includes(id)) }));
+  $('#pdfSeries').addEventListener('change', save);
+  if ($('#pdfUnits')) $('#pdfUnits').addEventListener('click', e => {
+    const g = e.target.closest('[data-ugroup]');
+    const b = e.target.closest('[data-pdfunit]');
+    if (!g && !b) return;
+    let focus;
+    if (g) {
+      const grp = state.unitGroups.find(x => x.id === g.dataset.ugroup);
+      const ids = grp ? grp.items.map(it => it.id) : [];
+      const all = ids.every(id => units.includes(id));
+      units = all ? units.filter(x => !ids.includes(x)) : units.concat(ids.filter(id => !units.includes(id)));
+      focus = `[data-ugroup="${CSS.escape(g.dataset.ugroup)}"]`;
+    } else {
+      const id = b.dataset.pdfunit;
+      units = units.includes(id) ? units.filter(x => x !== id) : units.concat(id);
+      focus = `[data-pdfunit="${CSS.escape(id)}"]`;
+    }
+    $('#pdfUnits').innerHTML = unitChipGroups(units, 'pdfunit', true);
+    const again = $(`#pdfUnits ${focus}`);
+    if (again) again.focus();
+    save();
+    count();
+  });
   count();
   $('#pdfGo').onclick = async () => {
     const btn = $('#pdfGo');
@@ -116,6 +158,8 @@ function pdfEvents(o) {
     if (o.cat && (ev.category || '').toLowerCase() !== o.cat.toLowerCase()) continue;
     if (!o.inactive && ev.status !== S.AKTIV) continue;
     if (ev.status === S.LOESCHEN) continue;
+    if (!o.series && ev.recurring) continue;
+    if (o.units) { const u = evUnits(ev); if (u.length && !u.some(id => o.units.includes(id))) continue; }
     if (ev.recurring && ev.recurrence) {
       pdfOccurrences(ev, o.from, o.to).forEach(d => out.push(Object.assign({}, ev, { date: d, endDate: d })));
       continue;
@@ -213,78 +257,161 @@ async function pdfBuild(events, o) {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(95, 95, 95);
+  const without = o.units ? unitIds().filter(id => !o.units.includes(id)).map(unitName) : [];
   const sub = [o.cat ? `Kategorie: ${o.cat}` : 'Alle Kategorien', `${events.length} ${events.length === 1 ? 'Termin' : 'Termine'}`].join(' · ');
+  const sub2 = [o.series ? '' : 'ohne Serientermine', without.length ? `ohne ${without.length > 3 ? `${without.length} Einheiten` : without.join(', ')}` : ''].filter(Boolean).join(' · ');
   doc.text(sub, W - M, 23, { align: 'right' });
+  if (sub2) doc.text(sub2, W - M, 27, { align: 'right' });
   doc.setDrawColor(...PDF_RED);
   doc.setLineWidth(0.8);
   doc.line(M, 30, W - M, 30);
 
-  // Zeilen: Monatsband + Termine
-  const body = [];
-  const meta = []; // je Zeile: { ev } oder { month }
-  let month = '';
+  // Termine nach Monaten. Die Seiten teilt der Export selbst auf (nicht AutoTable), damit
+  // – ein Tag nie getrennt wird,
+  // – ein Monat oben auf einer neuen Seite beginnt, wenn er dort ganz Platz hätte und hier nur noch wenig frei ist,
+  // – nie ein Monatsname mit weniger als drei Terminen am Seitenende steht und eine Fortsetzung
+  //   („Februar 2027 (Fortsetzung)“) mindestens drei Termine hat.
+  const COLS = { date: 21, time: 23, cat: 33 };
+  const TW = W - 2 * M - COLS.date - COLS.time - COLS.cat; // Breite „Termin“
+  const PAD = 1.6;
+  const lh = pt => pt * 1.15 * 25.4 / 72; // Zeilenhöhe in mm
+  const top = 16, bottom = 18;
+  const HEAD_H = 10.6;
+  const MIN = 3;
+  const catRgb = name => {
+    const entry = (state.categoryList || []).find(c => c.name.toLowerCase() === String(name || '').toLowerCase());
+    return entry && pdfHex(COLOR_HEX.light[String(entry.colorId)]);
+  };
+
+  /** Inhalt der Spalte „Termin“: Titel (fett) + graue Zusatzzeilen (Beschreibung, Ort) und Zeilenhöhe. */
+  const termin = ev => {
+    let title = ev.subject || '';
+    if (ev.status === S.ABGESAGT) title = `Abgesagt: ${title}`;
+    if (ev.status === S.VERSCHOBEN) title = `Verschoben${ev.verschobenAuf ? ` auf ${ev.verschobenAuf}` : ''}: ${title}`;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5);
+    const t = doc.splitTextToSize(title, TW - 4);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+    const extra = [];
+    const desc = o.desc && ev.description ? String(ev.description).replace(/\s*\n\s*/g, ' · ').replace(/\s+/g, ' ').trim() : '';
+    if (desc) extra.push(...doc.splitTextToSize(desc.length > 220 ? desc.slice(0, 217) + '…' : desc, TW - 4));
+    if (ev.location) extra.push(...doc.splitTextToSize(`Ort: ${ev.location}`, TW - 4));
+    const multi = ev.endDate && ev.endDate !== ev.date;
+    const h = Math.max(t.length * lh(9.5) + extra.length * lh(8) + (extra.length ? 0.4 : 0), multi ? 2 * lh(9) : lh(9)) + 2 * PAD;
+    return { t, extra, h: Math.ceil(h * 10) / 10 };
+  };
+
+  const months = [];
   for (const ev of events) {
     const key = ev.date.slice(0, 7);
-    if (key !== month) {
-      month = key;
-      body.push([{ content: fmt(ev.date, { month: 'long', year: 'numeric' }), colSpan: 5 }]);
-      meta.push({ month: true });
-    }
-    const multi = ev.endDate && ev.endDate !== ev.date ? ` – ${dayMonth(ev.endDate)}` : '';
-    let title = ev.subject || '';
-    if (ev.status === S.ABGESAGT) title = `ABGESAGT: ${title}`;
-    if (ev.status === S.VERSCHOBEN) title = `VERSCHOBEN${ev.verschobenAuf ? ` auf ${ev.verschobenAuf}` : ''}: ${title}`;
-    const desc = o.desc && ev.description ? String(ev.description).replace(/\s+/g, ' ').trim() : '';
-    body.push([
-      `${wdShort(ev.date)} ${dayMonth(ev.date)}${multi}`,
-      pdfTime(ev),
-      desc ? `${title}\n${desc.length > 160 ? desc.slice(0, 157) + '…' : desc}` : title,
-      ev.location || '',
-      ev.category || '',
-    ]);
-    meta.push({ ev });
+    if (!months.length || months[months.length - 1].key !== key) months.push({ key, label: fmt(ev.date, { month: 'long', year: 'numeric' }), evs: [] });
+    months[months.length - 1].evs.push(ev);
   }
-  if (!body.length) body.push([{ content: 'Keine Termine in diesem Zeitraum.', colSpan: 5 }]);
 
-  doc.autoTable({
-    startY: 35,
-    margin: { left: M, right: M, top: 16, bottom: 18 },
-    head: [['Datum', 'Zeit', 'Termin', 'Ort', 'Kategorie']],
-    body,
-    theme: 'plain',
-    showHead: 'everyPage',
-    rowPageBreak: 'avoid',
-    styles: { font: 'helvetica', fontSize: 9, cellPadding: { top: 1.8, bottom: 1.8, left: 2, right: 2 }, textColor: [27, 27, 27], lineColor: [228, 226, 221], lineWidth: { bottom: 0.2 }, valign: 'top' },
-    headStyles: { fontStyle: 'bold', fontSize: 8, textColor: [95, 95, 95], fillColor: [246, 246, 244], lineWidth: { bottom: 0.4 }, lineColor: [198, 40, 40] },
-    columnStyles: {
-      0: { cellWidth: 26, fontStyle: 'bold' },
-      1: { cellWidth: 24 },
-      2: { cellWidth: 'auto' },
-      3: { cellWidth: 36 },
-      4: { cellWidth: 30 },
-    },
-    didParseCell: data => {
-      if (data.section !== 'body') return;
-      const m = meta[data.row.index];
-      if (!m) return;
-      if (m.month) {
-        Object.assign(data.cell.styles, { fontStyle: 'bold', fontSize: 10.5, textColor: PDF_RED, fillColor: [253, 236, 236], cellPadding: { top: 2.6, bottom: 2.2, left: 2, right: 2 } });
-        return;
-      }
-      if (m.ev.status !== S.AKTIV) data.cell.styles.textColor = [140, 140, 140];
-      if (data.column.index === 4 && m.ev.category) data.cell.styles.cellPadding = { top: 1.8, bottom: 1.8, left: 6, right: 2 };
-    },
-    didDrawCell: data => {
-      if (data.section !== 'body' || data.column.index !== 4) return;
-      const m = meta[data.row.index];
-      if (!m || !m.ev || !m.ev.category) return;
-      const entry = (state.categoryList || []).find(c => c.name.toLowerCase() === m.ev.category.toLowerCase());
-      const rgb = entry && pdfHex(COLOR_HEX.light[String(entry.colorId)]);
-      if (!rgb) return;
-      doc.setFillColor(...(m.ev.status === S.AKTIV ? rgb : [190, 190, 190]));
-      doc.circle(data.cell.x + 3, data.cell.y + 3.5, 1.2, 'F');
-    },
-  });
+  let y = 35;
+  const full = H - bottom - top;
+  if (!months.length) {
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(95, 95, 95);
+    doc.text('Keine Termine in diesem Zeitraum.', M, y + 6);
+  }
+
+  /** Ein Stück eines Monats als Tabelle ab y (passt garantiert auf die Seite). */
+  const drawChunk = (mo, rows, cont) => {
+    let headLine = 0;
+    const body = rows.map((r, i) => {
+      const sameDay = i > 0 && rows[i - 1].ev.date === r.ev.date;
+      const multi = r.ev.endDate && r.ev.endDate !== r.ev.date ? `\nbis ${dayMonth(r.ev.endDate)}` : '';
+      return [sameDay ? '' : `${wdShort(r.ev.date)} ${dayMonth(r.ev.date)}${multi}`, pdfTime(r.ev), '', r.ev.category || ''];
+    });
+    doc.autoTable({
+      startY: y,
+      margin: { left: M, right: M, top, bottom: bottom - 3 }, // etwas Luft: die Aufteilung oben ist maßgeblich
+      head: [[{ content: cont ? `${mo.label} (Fortsetzung)` : mo.label, colSpan: 4 }]],
+      body,
+      theme: 'plain',
+      rowPageBreak: 'avoid',
+      styles: { font: 'helvetica', fontSize: 9, cellPadding: { top: PAD, bottom: PAD, left: 2, right: 2 }, textColor: [27, 27, 27], lineColor: [228, 226, 221], lineWidth: 0, valign: 'top' },
+      headStyles: { fontStyle: 'bold', fontSize: 12, textColor: PDF_RED, cellPadding: { top: 3, bottom: 2.2, left: 0, right: 0 }, lineWidth: { bottom: 0.6 }, lineColor: PDF_RED },
+      columnStyles: {
+        0: { cellWidth: COLS.date, fontStyle: 'bold' },
+        1: { cellWidth: COLS.time, textColor: [70, 70, 70] },
+        2: { cellWidth: TW },
+        3: { cellWidth: COLS.cat, fontSize: 8.5, cellPadding: { top: PAD + 0.2, bottom: PAD, left: 6, right: 1 } },
+      },
+      didParseCell: data => {
+        if (data.section !== 'body') return;
+        const i = data.row.index;
+        const r = rows[i];
+        data.cell.styles.minCellHeight = r.c.h;
+        // Linie nur zwischen Tagen (oben, damit die Fläche des Wochenendes sie nicht überdeckt); Wochenende leicht hinterlegt
+        data.cell.styles.lineWidth = { top: i > 0 && rows[i - 1].ev.date !== r.ev.date ? 0.2 : 0, bottom: i === rows.length - 1 ? 0.2 : 0 };
+        const wd = toDate(r.ev.date).getDay();
+        if (wd === 0 || wd === 6) data.cell.styles.fillColor = [248, 247, 244];
+        if (r.ev.status !== S.AKTIV) data.cell.styles.textColor = [150, 150, 150];
+        if (data.column.index === 3 && !r.ev.category) data.cell.styles.cellPadding = { top: PAD, bottom: PAD, left: 2, right: 1 };
+      },
+      didDrawCell: data => {
+        if (data.section === 'head') {
+          headLine = data.cell.y + data.cell.height;
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(120, 120, 120);
+          doc.text(`${mo.evs.length} ${mo.evs.length === 1 ? 'Termin' : 'Termine'}`, W - M, data.cell.y + data.cell.height - 2.6, { align: 'right' });
+          return;
+        }
+        const r = rows[data.row.index];
+        const grey = r.ev.status !== S.AKTIV;
+        if (data.column.index === 2) {
+          let ty = data.cell.y + PAD + lh(9.5) * 0.66;
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5);
+          doc.setTextColor(...(grey ? [150, 150, 150] : [27, 27, 27]));
+          r.c.t.forEach(line => { doc.text(line, data.cell.x + 2, ty); ty += lh(9.5); });
+          if (r.c.extra.length) {
+            ty += 0.4 - lh(9.5) + lh(8);
+            doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(110, 110, 110);
+            r.c.extra.forEach(line => { doc.text(line, data.cell.x + 2, ty); ty += lh(8); });
+          }
+        }
+        if (data.column.index === 3 && r.ev.category) {
+          const rgb = catRgb(r.ev.category);
+          if (!rgb) return;
+          doc.setFillColor(...(grey ? [190, 190, 190] : rgb));
+          doc.circle(data.cell.x + 3, data.cell.y + PAD + 1.75, 1.15, 'F');
+        }
+      },
+    });
+    // rote Linie unter dem Monatsnamen erneut ziehen – die Fläche eines Wochenendes darunter überdeckt sie sonst
+    if (headLine) { doc.setDrawColor(...PDF_RED); doc.setLineWidth(0.6); doc.line(M, headLine, W - M, headLine); }
+    y = doc.lastAutoTable.finalY + 5;
+  };
+  const newPage = () => { doc.addPage(); y = top; };
+  const sum = rs => rs.reduce((s, r) => s + r.c.h, 0);
+
+  for (const mo of months) {
+    // Tage als Einheiten, die nicht getrennt werden
+    const days = [];
+    for (const ev of mo.evs) {
+      const r = { ev, c: termin(ev) };
+      if (days.length && days[days.length - 1][0].ev.date === ev.date) days[days.length - 1].push(r);
+      else days.push([r]);
+    }
+    let cont = false;
+    while (days.length) {
+      const atTop = y <= top + 0.1 || (doc.getNumberOfPages() === 1 && y <= 35);
+      const room = H - bottom - y - HEAD_H;
+      const rest = days.flat();
+      if (sum(rest) <= room) { drawChunk(mo, rest, cont); break; }
+      // passt der (Rest-)Monat ganz auf eine neue Seite und ist hier nur noch wenig frei? → neue Seite
+      if (!atTop && sum(rest) <= full - HEAD_H && room < full / 3) { newPage(); continue; }
+      // so viele Tage wie passen; danach sollen noch mindestens MIN Termine übrig bleiben
+      let k = 0, h = 0;
+      while (k < days.length && h + sum(days[k]) <= room) { h += sum(days[k]); k++; }
+      const count = n => days.slice(0, n).flat().length;
+      while (k > 0 && rest.length - count(k) < MIN && count(k - 1) >= MIN) k--;
+      if (count(k) < MIN && !atTop) { newPage(); continue; }
+      if (k === 0) k = 1; // ein einzelner Tag ist höher als eine Seite – trotzdem zeichnen
+      drawChunk(mo, days.splice(0, k).flat(), cont);
+      cont = true;
+      newPage();
+    }
+  }
 
   // Fußzeile auf allen Seiten
   const pages = doc.getNumberOfPages();

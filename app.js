@@ -358,7 +358,9 @@ async function load(fresh) {
     listEl.innerHTML = `<div class="loading" role="status"><span class="spin"></span>Lade Termine…</div>`;
   }
   try {
-    applyData(await api('getData', fresh === true ? { fresh: true } : {}));
+    const d = await api('getData', fresh === true ? { fresh: true } : {});
+    if (window.splashDone && state.events.length) await window.splashDone; // Liste nicht während der Start-Animation neu zeichnen
+    applyData(d);
   } catch (e) {
     if (e.auth) return logout(e.message);
     state.loadError = e;

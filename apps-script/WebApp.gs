@@ -21,7 +21,7 @@
 const WEBAPP = {
   // Stand der Schnittstelle – erscheint beim Aufruf der /exec-Adresse im Browser.
   // So lässt sich prüfen, ob die neue Version wirklich bereitgestellt ist.
-  VERSION: '9.0 (Anmeldename und Kennwort)',
+  VERSION: '9.1 (Stichtag für persönliche Codes)',
 
   // Adresse der App auf GitHub Pages (für die Anmelde-Links)
   APP_URL: 'https://lars-menke.github.io/dienstplan/',
@@ -100,7 +100,7 @@ function doPost(e) {
 function userInfo_(user) {
   return {
     role: user.role, userName: user.name, user: user.name, canBook: user.role === 'admin' || !!user.book, team: !!user.team,
-    account: !!user.account, login: user.login || '',
+    account: !!user.account, login: user.login || '', pwDue: pwDueFor_(user),
   };
 }
 
@@ -181,6 +181,7 @@ function requiredRole_(action, data) {
     case 'createSetup':
     case 'logoutEverywhere':
     case 'setCodeLogin':
+    case 'setCodeDeadline':
       return 'admin';
     default:
       return 'admin';
@@ -285,10 +286,14 @@ function authenticate_(code) {
   const hash = hashCode_(clean);
   const entry = store.find(c => c.hash === hash);
   if (!entry || entry.blocked) return authFail_();
-  if (!entry.team && codesOff_()) return kontoFail_('Persönliche Codes gelten nicht mehr. Bitte mit Anmeldename und Kennwort anmelden.');
+  if (!entry.team && codesOff_()) {
+    return kontoFail_(entry.pw
+      ? `Persönliche Codes gelten nicht mehr. Bitte mit Anmeldename „${entry.login}“ und Kennwort anmelden.`
+      : 'Persönliche Codes gelten nicht mehr. Bitte einen Admin um einen Einrichtungs-Link, um ein Kennwort festzulegen.');
+  }
 
   touchLastUsed_(entry);
-  return { id: entry.id, name: entry.name, role: entry.team ? 'read' : normalizeRole_(entry.role), book: !entry.team && !!entry.book, team: !!entry.team };
+  return { id: entry.id, name: entry.name, role: entry.team ? 'read' : normalizeRole_(entry.role), book: !entry.team && !!entry.book, team: !!entry.team, login: entry.team ? '' : (entry.login || '') };
 }
 
 function authFail_() {
@@ -833,7 +838,7 @@ function listCodes_(user, extra) {
       setupOpen: !c.team && !!(c.setup && c.setup.exp > Date.now()),
       codeActive: !c.team && !!c.hash,
     }));
-  return Object.assign({ codes, codeCount: codes.length, codesOff: codesOff_(), meAccount: !!user.account }, extra || {});
+  return Object.assign({ codes, codeCount: codes.length, codesOff: codesOff_(), codeDeadline: codeDeadline_(), meAccount: !!user.account }, extra || {});
 }
 
 /** { name, role } → { code, link } nur in dieser Antwort */

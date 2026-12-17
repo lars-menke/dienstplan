@@ -16,13 +16,16 @@
  * Schlüssel in der Script-Eigenschaft SITZUNG_SCHLUESSEL, wird beim ersten Mal erzeugt).
  * Sie steht in der App dort, wo früher der Code stand, und gilt ein Jahr.
  *
- * Harter Schnitt: Script-Eigenschaft CODES_PERSOENLICH_AUS = '1' → persönliche Codes gelten
- * nicht mehr (nur noch Anmeldename + Kennwort); der Mannschafts-Code gilt weiter.
+ * Harter Schnitt: Script-Eigenschaft CODES_PERSOENLICH_AUS = '1' (sofort) oder CODES_STICHTAG =
+ * 'JJJJ-MM-TT' (ab diesem Tag) → persönliche Codes gelten nicht mehr (nur noch Anmeldename +
+ * Kennwort); der Mannschafts-Code gilt weiter. Bis zum Stichtag erinnert die App alle, die
+ * noch mit Code angemeldet sind, ein Kennwort festzulegen (Antwortfeld pwDue).
  ******************************************************/
 
 const KONTO = {
   PROP_SECRET: 'SITZUNG_SCHLUESSEL',
   PROP_CODES_OFF: 'CODES_PERSOENLICH_AUS',
+  PROP_DEADLINE: 'CODES_STICHTAG',   // JJJJ-MM-TT: ab diesem Tag gelten persönliche Codes nicht mehr
   SESSION_DAYS: 365,
   RENEW_BELOW_DAYS: 180,          // Anmeldung wird erneuert, wenn sie weniger als so lange gilt
   SETUP_DAYS: 14,
@@ -86,8 +89,26 @@ function kontoSign_(payload) {
   return b64url_(Utilities.computeHmacSignature(Utilities.MacAlgorithm.HMAC_SHA_256, kontoUtf8_(payload), kontoUtf8_(kontoSecret_())));
 }
 
+function kontoToday_() {
+  return Utilities.formatDate(new Date(), 'Europe/Berlin', 'yyyy-MM-dd');
+}
+
+/** Stichtag (JJJJ-MM-TT) oder ''. */
+function codeDeadline_() {
+  const d = PropertiesService.getScriptProperties().getProperty(KONTO.PROP_DEADLINE) || '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '';
+}
+
 function codesOff_() {
-  return PropertiesService.getScriptProperties().getProperty(KONTO.PROP_CODES_OFF) === '1';
+  if (PropertiesService.getScriptProperties().getProperty(KONTO.PROP_CODES_OFF) === '1') return true;
+  const d = codeDeadline_();
+  return !!d && kontoToday_() >= d;
+}
+
+/** Für Antworten an Code-Nutzer: bis wann sie ein Kennwort festlegen müssen ('' = keine Frist). */
+function pwDueFor_(user) {
+  if (!user || !user.id || user.team || user.account) return '';
+  return codesOff_() ? '' : codeDeadline_();
 }
 
 function kontoFail_(msg) {
@@ -325,16 +346,36 @@ function setCodeLogin_(data, user) {
   const props = PropertiesService.getScriptProperties();
   if (data.enabled) {
     props.deleteProperty(KONTO.PROP_CODES_OFF);
-    return listCodes_(user, { message: 'Persönliche Codes gelten wieder.' });
+    props.deleteProperty(KONTO.PROP_DEADLINE);
+    return listCodes_(user, { message: 'Persönliche Codes gelten wieder (Stichtag entfernt).' });
   }
-  const store = loadCodeStore_() || [];
-  const me = store.find(c => c.id === user.id);
-  if (!me || !me.pw) throw new Error('Lege zuerst für dich selbst ein Kennwort fest (Mehr → Kennwort festlegen) – sonst sperrst du dich aus.');
+  requireOwnPassword_(user);
   props.setProperty(KONTO.PROP_CODES_OFF, '1');
   return listCodes_(user, { message: 'Persönliche Codes sind abgeschaltet. Anmeldung nur noch mit Anmeldename und Kennwort.' });
 }
 
-const KONTO_ACTIONS = ['changePassword', 'logoutEverywhereSelf', 'createSetup', 'logoutEverywhere', 'setCodeLogin'];
+function requireOwnPassword_(user) {
+  const me = (loadCodeStore_() || []).find(c => c.id === user.id);
+  if (!me || !me.pw) throw new Error('Lege zuerst für dich selbst ein Kennwort fest (Mehr → Kennwort festlegen) – sonst sperrst du dich aus.');
+}
+
+/** { date: 'JJJJ-MM-TT' | '' } – Stichtag setzen oder entfernen. */
+function setCodeDeadline_(data, user) {
+  const props = PropertiesService.getScriptProperties();
+  const date = String(data.date || '').trim();
+  if (!date) {
+    props.deleteProperty(KONTO.PROP_DEADLINE);
+    return listCodes_(user, { message: 'Stichtag entfernt. Persönliche Codes gelten weiter.' });
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(new Date(date + 'T12:00:00Z'))) throw new Error('Bitte ein gültiges Datum wählen.');
+  if (date <= kontoToday_()) throw new Error('Der Stichtag muss in der Zukunft liegen. Zum sofortigen Abschalten „Sofort abschalten“ nehmen.');
+  requireOwnPassword_(user);
+  props.setProperty(KONTO.PROP_DEADLINE, date);
+  const [y, m, d] = date.split('-');
+  return listCodes_(user, { message: `Stichtag ist der ${d}.${m}.${y}. Bis dahin erinnert die App alle, die noch mit Code angemeldet sind.` });
+}
+
+const KONTO_ACTIONS = ['changePassword', 'logoutEverywhereSelf', 'createSetup', 'logoutEverywhere', 'setCodeLogin', 'setCodeDeadline'];
 
 function handleKonto_(action, data, user) {
   switch (action) {
@@ -343,6 +384,7 @@ function handleKonto_(action, data, user) {
     case 'createSetup': return createSetup_(data, user);
     case 'logoutEverywhere': return logoutEverywhere_(data, user);
     case 'setCodeLogin': return setCodeLogin_(data, user);
+    case 'setCodeDeadline': return setCodeDeadline_(data, user);
     default: throw new Error(`Unbekannte Aktion: ${action}`);
   }
 }

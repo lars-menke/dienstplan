@@ -6,6 +6,7 @@
 const S = { AKTIV: 'AKTIV', ABGESAGT: 'ABGESAGT', VERSCHOBEN: 'VERSCHOBEN', LOESCHEN: 'LÖSCHEN' };
 const API_URL = (window.DIENSTPLAN_CONFIG || {}).API_URL || '';
 const KEY_CODE = 'dienstplan.code';
+const KEY_PW_LATER = 'dienstplan.pwLater'; // „Später“ bei der Kennwort-Erinnerung (Zeitpunkt)
 const KEY_DATA = 'dienstplan.data';
 const KEY_THEME = 'dienstplan.theme';
 const KEY_VIEW = 'dienstplan.view';
@@ -312,6 +313,8 @@ async function api(action, data) {
   if (json.team !== undefined) state.team = !!json.team;
   if (json.account !== undefined) { state.account = !!json.account; state.login = json.login || ''; }
   if (json.codesOff !== undefined) state.codesOff = !!json.codesOff;
+  if (json.codeDeadline !== undefined) state.codeDeadline = json.codeDeadline || '';
+  if (json.pwDue !== undefined) state.pwDue = json.pwDue || '';
   if (!json.ok) {
     const err = new Error(json.error || 'Unbekannter Fehler.');
     err.auth = !!json.auth;
@@ -361,6 +364,7 @@ async function load(fresh) {
     reload.removeAttribute('aria-busy');
   }
   render();
+  if (!state.loadError) setTimeout(maybeNagPassword, 600);
   // Fahrzeuge im Hintergrund, damit der Zähler am Reiter stimmt
   if (state.view !== 'fz' && !state.loadError && (fresh === true || !state.fz || Date.now() - state.fz.loadedAt > 60000)) loadFz(fresh === true);
 }
@@ -2052,8 +2056,11 @@ function setBackgroundInert(on) {
   });
 }
 
+let sheetLocked = false; // Pflicht-Fenster (Kennwort kurz vor dem Stichtag): nicht wegklicken
 function closeSheet(force, fromHistory) {
   if (state.busy && !force) return;
+  if (sheetLocked && !force) return;
+  sheetLocked = false;
   if (!sheetEl.classList.contains('open') && sheetEl.hidden) return;
   if (!fromHistory) popNav('sheet');
   sheetEl.style.transform = '';
@@ -2090,7 +2097,7 @@ window.addEventListener('popstate', () => {
     return;
   }
   if (!sheetEl.hidden && sheetEl.classList.contains('open')) {
-    if (state.busy) { pushNav('sheet'); return; } // während des Speicherns offen lassen
+    if (state.busy || sheetLocked) { pushNav('sheet'); return; } // während des Speicherns / Pflicht-Fenster offen lassen
     closeSheet(false, true);
   } else if (state.page) {
     closePage(true);
@@ -3592,11 +3599,15 @@ function renderCodesPage() {
     const withPw = personal.filter(c => c.hasPw && !c.blocked).length;
     const active = personal.filter(c => !c.blocked).length;
     const missing = personal.filter(c => !c.hasPw && !c.blocked);
+    const dl = state.codeDeadline;
     const switchBox = state.codesOff
-      ? `<div class="group-box"><div class="opt"><span class="grow">Persönliche Codes sind abgeschaltet<small>Anmeldung nur mit Anmeldename und Kennwort. Der Mannschafts-Link gilt weiter.</small></span></div>
+      ? `<div class="group-box"><div class="opt"><span class="grow">Persönliche Codes gelten nicht mehr<small>${dl ? `Seit dem Stichtag ${esc(fmtIsoDay(dl))}. ` : ''}Anmeldung nur mit Anmeldename und Kennwort. Der Mannschafts-Link gilt weiter.</small></span></div>
           <button class="opt" type="button" id="codesOnBtn"><span class="grow">Persönliche Codes wieder erlauben</span>${icon('chevronRight', 18)}</button></div>`
-      : `<div class="group-box"><div class="opt"><span class="grow">${withPw} von ${active} haben ein Kennwort<small>Wer noch keins hat, bekommt von dir einen Einrichtungs-Link. Sind alle umgestellt, persönliche Codes abschalten.</small></span></div>
-          <button class="opt" type="button" id="codesOffBtn"><span class="grow">Persönliche Codes abschalten</span>${icon('chevronRight', 18)}</button></div>`;
+      : `<div class="group-box"><div class="opt"><span class="grow">${withPw} von ${active} haben ein Kennwort<small>${dl
+          ? `Stichtag <b>${esc(fmtIsoDay(dl))}</b> (in ${dayDiff(dl)} ${dayDiff(dl) === 1 ? 'Tag' : 'Tagen'}): Bis dahin erinnert die App alle, die noch mit Code angemeldet sind; ab 7 Tagen vorher ohne „Später“. Danach gelten persönliche Codes nicht mehr.`
+          : 'Wer mit Code angemeldet ist, kann sein Kennwort selbst festlegen. Mit einem Stichtag erinnert die App alle daran.'}</small></span></div>
+          <button class="opt" type="button" id="codesDlBtn">${icon('calendar', 20)}<span class="grow">${dl ? 'Stichtag ändern' : 'Stichtag festlegen'}</span>${icon('chevronRight', 18)}</button>
+          <button class="opt" type="button" id="codesOffBtn"><span class="grow">Sofort abschalten</span>${icon('chevronRight', 18)}</button></div>`;
 
     body = `${teamCard}
       <h2 class="group">Personen</h2>
@@ -3621,7 +3632,7 @@ function renderCodesPage() {
   $('#codeNew').onclick = openNewCodeSheet;
   const offBtn = $('#codesOffBtn');
   if (offBtn) offBtn.onclick = () => confirmAct({
-    title: 'Persönliche Codes abschalten?',
+    title: 'Persönliche Codes sofort abschalten?',
     text: (state.codesMissing
       ? `${state.codesMissing === 1 ? 'Eine Person hat' : `${state.codesMissing} Personen haben`} noch kein Kennwort und ${state.codesMissing === 1 ? 'kommt' : 'kommen'} danach erst wieder rein, wenn ${state.codesMissing === 1 ? 'sie ihren' : 'sie ihre'} Einrichtungs-Link${state.codesMissing === 1 ? '' : 's'} nutzt. `
       : 'Alle haben ein Kennwort. ') + 'Der Mannschafts-Link gilt weiter. Du kannst das jederzeit wieder einschalten.',
@@ -3629,6 +3640,8 @@ function renderCodesPage() {
     onYes: btn => mutate(btn, 'setCodeLogin', { enabled: false }, afterCodeChange),
     back: () => closeSheet(),
   });
+  const dlBtn = $('#codesDlBtn');
+  if (dlBtn) dlBtn.onclick = openDeadlineSheet;
   const onBtn = $('#codesOnBtn');
   if (onBtn) onBtn.onclick = () => confirmAct({
     title: 'Persönliche Codes wieder erlauben?',
@@ -3710,6 +3723,35 @@ function showCreatedCode(d, name, role, team, title) {
   fillQr($('#qrBox'), link);
   $('#shareLink').onclick = () => shareLink(link, team);
   $('#doneLink').onclick = () => closeSheet();
+}
+
+/** Stichtag für persönliche Codes festlegen, ändern oder entfernen. */
+function openDeadlineSheet() {
+  const dl = state.codeDeadline;
+  const def = new Date();
+  def.setDate(def.getDate() + 30);
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const min = new Date();
+  min.setDate(min.getDate() + 1);
+  openSheet(`<div class="sheet-scroll">
+      ${grip}
+      <div class="sheet-head"><div><h2 id="sheetTitle">Stichtag für Codes</h2>
+        <p class="sub">Ab diesem Tag gelten persönliche Codes nicht mehr. Der Mannschafts-Link ist nicht betroffen.</p></div>${closeBtn()}</div>
+      <label class="field">Stichtag<input type="date" id="dlDate" value="${esc(dl || iso(def))}" min="${iso(min)}"></label>
+      <div class="note">${icon('info', 18)}<span>Bis dahin bekommt jeder, der noch mit Code angemeldet ist, beim Öffnen der App die Bitte, ein Kennwort festzulegen – mit „Später“ (einmal am Tag), in der letzten Woche ohne. Wer es verpasst, braucht danach einen Einrichtungs-Link von dir.</span></div>
+    </div>
+    <div class="sheet-foot column">
+      <button class="btn primary" type="button" id="dlSave">Stichtag speichern</button>
+      ${dl ? '<button class="btn small" type="button" id="dlClear">Stichtag entfernen</button>' : ''}
+    </div>`);
+  bindClose();
+  $('#dlSave').onclick = e => {
+    const date = $('#dlDate').value;
+    if (!date) { $('#dlDate').focus(); return toast('Bitte ein Datum wählen.', true); }
+    mutate(e.currentTarget, 'setCodeDeadline', { date }, afterCodeChange);
+  };
+  const clear = $('#dlClear');
+  if (clear) clear.onclick = e => mutate(e.currentTarget, 'setCodeDeadline', { date: '' }, afterCodeChange);
 }
 
 /** Einrichtungs-Link (einmalig, 14 Tage) anzeigen und teilen. */
@@ -3912,17 +3954,45 @@ function loginSuggestion(name) {
   return base.length >= 3 ? base.slice(0, 30) : '';
 }
 
-/** Mehr → Kennwort festlegen (mit Code angemeldet) bzw. ändern (mit Kennwort angemeldet). */
-function openPasswordSheet() {
+function dayDiff(iso) {
+  const t = new Date(`${iso}T00:00:00`);
+  const n = new Date();
+  n.setHours(0, 0, 0, 0);
+  return Math.round((t - n) / 864e5);
+}
+function fmtIsoDay(iso) {
+  const [y, m, d] = String(iso).split('-');
+  return `${d}.${m}.${y}`;
+}
+
+/** Erinnerung für alle, die noch mit persönlichem Code angemeldet sind (Stichtag gesetzt).
+ *  „Später“ blendet sie für einen Tag aus; in der letzten Woche gibt es kein „Später“ mehr. */
+function maybeNagPassword() {
+  if (!state.pwDue || state.account || state.team || appEl.hidden || state.page || !sheetEl.hidden || state.busy) return false;
+  const must = dayDiff(state.pwDue) <= 7;
+  const later = Number(store.get(KEY_PW_LATER) || 0);
+  if (!must && Date.now() - later < 20 * 3600e3) return false;
+  openPasswordSheet({ due: state.pwDue, must });
+  return true;
+}
+
+/** Mehr → Kennwort festlegen (mit Code angemeldet) bzw. ändern (mit Kennwort angemeldet).
+ *  opts.due = Stichtag (Erinnerung), opts.must = ohne „Später“. */
+function openPasswordSheet(opts = {}) {
   const first = !state.account;
+  const due = opts.due;
+  const left = due ? dayDiff(due) : 0;
+  const knownLogin = first && state.login; // Anmeldename steht schon fest (Kennwort vergessen o. Ä.)
   openSheet(`<form class="sheet-form" id="pwForm" novalidate>
     <div class="sheet-scroll">
       ${grip}
-      <div class="sheet-head"><div><h2 id="sheetTitle">${first ? 'Kennwort festlegen' : 'Kennwort ändern'}</h2>
-        <p class="sub">${first ? 'Danach meldest du dich mit Anmeldename und Kennwort an – auf jedem Gerät, ganz ohne Code.' : `Anmeldename: ${esc(state.login)}`}</p></div>${closeBtn()}</div>
+      <div class="sheet-head"><div><h2 id="sheetTitle">${due ? 'Bitte Kennwort festlegen' : first ? 'Kennwort festlegen' : 'Kennwort ändern'}</h2>
+        <p class="sub">${due
+          ? `Ab <b>${esc(fmtIsoDay(due))}</b> gilt dein Zugangscode nicht mehr${left <= 1 ? (left === 1 ? ' – also ab morgen' : '') : ` (noch ${left} Tage)`}. Danach meldest du dich mit Anmeldename und Kennwort an – auf jedem Gerät.`
+          : first ? 'Danach meldest du dich mit Anmeldename und Kennwort an – auf jedem Gerät, ganz ohne Code.' : `Anmeldename: ${esc(state.login)}`}</p></div>${opts.must ? '' : closeBtn()}</div>
       ${first
-        ? `<label class="field">Anmeldename<input id="pwLogin" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" value="${esc(loginSuggestion(state.user))}">
-            <span class="small-note" style="font-weight:400">Kleinbuchstaben, Ziffern, Punkt oder Strich. Hast du schon einen, bleibt er.</span></label>`
+        ? `<label class="field">Anmeldename<input id="pwLogin" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" value="${esc(knownLogin || loginSuggestion(state.user))}" ${knownLogin ? 'readonly' : ''}>
+            <span class="small-note" style="font-weight:400">${knownLogin ? 'Dein Anmeldename steht schon fest.' : 'Kleinbuchstaben, Ziffern, Punkt oder Strich.'}</span></label>`
         : `<input type="text" name="username" autocomplete="username" value="${esc(state.login)}" hidden>
            <label class="field">Bisheriges Kennwort<input id="pwOld" type="password" autocomplete="current-password"></label>`}
       <label class="field">Neues Kennwort<input id="pwNew" type="password" autocomplete="new-password" minlength="8"></label>
@@ -3930,12 +4000,17 @@ function openPasswordSheet() {
         <span class="small-note" style="font-weight:400">Mindestens 8 Zeichen. Am besten lässt du es von deinem Handy speichern.</span></label>
     </div>
     <div class="sheet-foot">
-      <button class="btn small" type="button" id="pwCancel" style="flex:1">Abbrechen</button>
+      ${opts.must ? '' : `<button class="btn small" type="button" id="pwCancel" style="flex:1">${due ? 'Später' : 'Abbrechen'}</button>`}
       <button class="btn primary" type="submit" id="pwOk" style="flex:2">Speichern</button>
     </div>
   </form>`);
+  sheetLocked = !!opts.must;
   bindClose();
-  $('#pwCancel').onclick = () => closeSheet();
+  const cancel = $('#pwCancel');
+  if (cancel) cancel.onclick = () => {
+    if (due) store.set(KEY_PW_LATER, String(Date.now()));
+    closeSheet();
+  };
   $('#pwForm').onsubmit = e => {
     e.preventDefault();
     const pw = $('#pwNew').value;
@@ -3950,7 +4025,9 @@ function openPasswordSheet() {
     if (pw.length < 8) { $('#pwNew').focus(); return toast('Das Kennwort braucht mindestens 8 Zeichen.', true); }
     if (pw !== $('#pwNew2').value) { $('#pwNew2').focus(); return toast('Die beiden Kennwörter sind nicht gleich.', true); }
     mutate($('#pwOk'), 'changePassword', data, d => {
+      sheetLocked = false;
       state.account = true;
+      state.pwDue = '';
       if (d.loginName) state.login = d.loginName;
       closeSheet();
       render();
@@ -4059,7 +4136,7 @@ async function signIn(btn, run, errEl) {
     showApp();
     render();
     $('#btnMore').focus();
-    maybeOnboard(); // Installations-Assistent bzw. Frage nach Mitteilungen
+    if (!maybeNagPassword()) maybeOnboard(); // Kennwort-Erinnerung, sonst Installations-Assistent bzw. Mitteilungen
     return true;
   } catch (err) {
     store.del(KEY_CODE);

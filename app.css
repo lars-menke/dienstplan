@@ -1655,9 +1655,6 @@ html.splash-out .splash {
   opacity: 0; visibility: hidden; pointer-events: none; animation: none; background-color: rgba(183, 28, 28, 0);
   transition: opacity .9s cubic-bezier(.45, 0, .25, 1) .25s, background-color .9s cubic-bezier(.45, 0, .25, 1) .25s, visibility 0s linear 1.15s;
 }
-/* Seitenhintergrund (Ränder oben/unten, Safari-Leisten) läuft im selben Takt von Rot zur App-Farbe */
-html.splash-bar, html.splash-bar body { background-color: #b71c1c; } /* nur installierte App (index.html) */
-html.splash-out, html.splash-out body { background-color: var(--bg); transition: background-color .9s cubic-bezier(.45, 0, .25, 1) .25s; }
 /* die Hülle hat keine Einblend-Animation – so blendet der Inhalt weich aus statt zu springen */
 html.splash-out .splash-inner {
   opacity: 0; transform: translate3d(0, -18px, 0) scale(.985);
@@ -1676,6 +1673,5 @@ html.splash-out .splash-inner {
   .splash-check { animation: none; stroke-dashoffset: 0; }
   html.splash-on .splash { animation: splash-failsafe .3s ease 3s forwards; }
   html.splash-out .splash { transition: opacity .25s ease, background-color .25s ease, visibility 0s linear .25s; }
-  html.splash-out, html.splash-out body { transition: background-color .25s ease; }
   html.splash-out .splash-inner { transform: none; transition: opacity .2s ease; }
 }

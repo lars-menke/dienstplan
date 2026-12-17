@@ -319,7 +319,8 @@ function installSteps(p) {
   if (p.os === 'ios') {
     const steps = p.browser === 'safari'
       ? [
-        `Tippe auf ${kbd('share', 'Teilen')} <b>Teilen</b> – unten in der Leiste oder über ${kbd('more', 'Mehr')}.`,
+        `Tippe unten in der Adressleiste auf ${kbd('menuLines', 'Menü')} – je nach Ansicht auch ${kbd('more', 'Mehr')}.`,
+        `Tippe auf ${kbd('share', 'Teilen')} <b>Teilen</b>.`,
         `Wähle ${kbd('plusSquare', 'Hinzufügen')} <b>Zum Home-Bildschirm</b> (evtl. etwas nach unten wischen).`,
         'Tippe auf <b>Hinzufügen</b> und öffne die App über das neue Symbol.',
       ]

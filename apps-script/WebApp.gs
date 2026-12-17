@@ -21,7 +21,7 @@
 const WEBAPP = {
   // Stand der Schnittstelle – erscheint beim Aufruf der /exec-Adresse im Browser.
   // So lässt sich prüfen, ob die neue Version wirklich bereitgestellt ist.
-  VERSION: '9.1 (Stichtag für persönliche Codes)',
+  VERSION: '9.2 (Meldungstext Zugang)',
 
   // Adresse der App auf GitHub Pages (für die Anmelde-Links)
   APP_URL: 'https://lars-menke.github.io/dienstplan/',
@@ -377,7 +377,7 @@ function createCode_(name, role, team, book) {
 
   return withCodeStore_(store => {
     if (!team && store.some(c => !c.team && c.name.toLowerCase() === cleanName.toLowerCase())) {
-      throw new Error(`Für „${cleanName}“ gibt es schon einen Code.`);
+      throw new Error(`Für „${cleanName}“ gibt es schon einen Zugang.`);
     }
 
     let code;
@@ -872,7 +872,7 @@ function updateCode_(data, user) {
       if (!name) throw new Error('Bitte einen Namen eingeben.');
       if (name.length > WEBAPP.MAX_NAME_LENGTH) throw new Error(`Der Name ist zu lang (höchstens ${WEBAPP.MAX_NAME_LENGTH} Zeichen).`);
       if (!entry.team && store.some(c => c !== entry && !c.team && c.name.toLowerCase() === name.toLowerCase())) {
-        throw new Error(`Für „${name}“ gibt es schon einen Code.`);
+        throw new Error(`Für „${name}“ gibt es schon einen Zugang.`);
       }
       changes.name = name;
     }

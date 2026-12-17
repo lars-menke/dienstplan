@@ -3617,13 +3617,13 @@ function renderCodesPage() {
           <span class="grow"><b>${esc(c.name)}</b><small>${esc(codeSub(c))}${c.book && c.role !== 'admin' && !c.blocked ? ' · Fahrzeuge buchen' : ''}</small></span>
           ${roleBadge(c)}
         </button>`).join('')}</div>` : '<p class="empty" style="padding:16px 0">Noch keine Personen.</p>'}
+      <button class="btn dashed" type="button" id="codeNew">${icon('plus', 20)}Person hinzufügen</button>
       <h2 class="group">Umstellung auf Kennwort</h2>
       ${switchBox}`;
     state.codesMissing = missing.length;
   }
 
-  pageEl.innerHTML = pageShell('Zugänge', body,
-    state.codes ? `<button class="fab" type="button" id="codeNew">${icon('plus', 20)}Person</button>` : '');
+  pageEl.innerHTML = pageShell('Zugänge', body);
 
   const retry = $('#codesRetry');
   if (retry) retry.onclick = () => { state.codesError = null; loadCodes(); };

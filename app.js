@@ -905,6 +905,7 @@ function render() {
     html += `<div class="draft-bar" role="status">${icon('pencil', 18)}<span class="grow"><b>${drafts.length} ${drafts.length === 1 ? 'Entwurf' : 'Entwürfe'}</b> – für die Mannschaft noch nicht sichtbar</span>${
       can('admin') && ROLE_RANK[state.role] ? '<button class="btn small" type="button" id="draftPublish">Freigeben…</button>' : ''}</div>`;
   }
+  if (!q && typeof installBarHtml === 'function') html += installBarHtml(); // push.js lädt nach app.js
   html += newBarHtml('dp', marksDp);
   if (ROLE_RANK[state.role] >= ROLE_RANK.write && !store.get(KEY_SWIPE_HINT)) {
     html += `<p class="swipe-hint">Tipp: Karte nach links wischen = Absagen · nach rechts = Verschieben</p>`;
@@ -937,6 +938,7 @@ function render() {
 
   listEl.innerHTML = html;
   bindNewBar();
+  if (typeof bindInstallBar === 'function') bindInstallBar();
   const dp = $('#draftPublish');
   if (dp) dp.onclick = () => openPublishSheet(state.events.filter(e => e.draft));
   const pb = $('#pastBtn');

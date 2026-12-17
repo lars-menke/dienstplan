@@ -1648,12 +1648,12 @@ html.splash-on .splash { will-change: opacity; }
 .splash-inner { will-change: transform, opacity; }
 html.splash-out .splash {
   opacity: 0; visibility: hidden; pointer-events: none; animation: none;
-  transition: opacity .48s cubic-bezier(.4, 0, .2, 1) .14s, visibility 0s linear .62s;
+  transition: opacity .9s cubic-bezier(.45, 0, .25, 1) .25s, visibility 0s linear 1.15s;
 }
 /* die Hülle hat keine Einblend-Animation – so blendet der Inhalt weich aus statt zu springen */
 html.splash-out .splash-inner {
-  opacity: 0; transform: translate3d(0, -14px, 0);
-  transition: opacity .34s cubic-bezier(.4, 0, 1, 1), transform .5s cubic-bezier(.2, .8, .2, 1);
+  opacity: 0; transform: translate3d(0, -18px, 0) scale(.985);
+  transition: opacity .7s cubic-bezier(.45, 0, .55, 1), transform .95s cubic-bezier(.33, 0, .2, 1);
 }
 
 @keyframes splash-pop { from { opacity: 0; transform: scale(.55) rotate(-8deg); } to { opacity: 1; transform: none; } }

@@ -245,7 +245,7 @@ function applyTheme() {
   root.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
   if (t === 'dark') root.setAttribute('data-palette', 'ink'); else root.removeAttribute('data-palette');
   // während der Start-Animation bleibt die Leiste rot; die Farbe wird danach gesetzt (index.html)
-  if (root.classList.contains('splash-on') && !root.classList.contains('splash-out')) root.setAttribute('data-theme-color', THEME_COLORS[t]);
+  if (root.classList.contains('splash-bar') && !root.classList.contains('splash-out')) root.setAttribute('data-theme-color', THEME_COLORS[t]);
   else document.querySelector('meta[name="theme-color"]').setAttribute('content', THEME_COLORS[t]);
 }
 

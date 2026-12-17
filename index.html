@@ -24,7 +24,8 @@
     if (standalone || test) {
       root.classList.add('splash-on');
       root.setAttribute('data-theme-color', meta.getAttribute('content'));
-      meta.setAttribute('content', '#b71c1c');
+      // Leistenfarbe nur in der installierten App rot: Safari im Browser übernimmt sie beim Laden und hält sie fest
+      if (standalone) { root.classList.add('splash-bar'); meta.setAttribute('content', '#b71c1c'); }
       window.splashStart = Date.now();
       // frische Daten erst nach der Animation einsetzen (app.js wartet darauf), damit nichts ruckelt
       window.splashDone = new Promise(function (r) { window.splashResolve = r; });
@@ -198,7 +199,7 @@
           requestAnimationFrame(function () {
             root.classList.add('splash-out');
             // Statusleiste und Systemleiste unten (theme-color) im Takt der Blende von Rot zur App-Farbe
-            var meta = document.querySelector('meta[name="theme-color"]');
+            var meta = root.classList.contains('splash-bar') ? document.querySelector('meta[name="theme-color"]') : null;
             var login = document.getElementById('login');
             var target = (login && !login.hidden) ? '#b71c1c' : (root.getAttribute('data-theme-color') || '#f4f3f0');
             var hex = function (c) { c = c.replace('#', ''); return [0, 2, 4].map(function (i) { return parseInt(c.substr(i, 2), 16); }); };
@@ -214,7 +215,7 @@
             })(t0);
             setTimeout(function () {
               if (meta) meta.setAttribute('content', target);
-              root.classList.remove('splash-on', 'splash-out');
+              root.classList.remove('splash-on', 'splash-out', 'splash-bar');
               var s = document.getElementById('splash');
               if (s) s.remove();
               if (window.splashResolve) window.splashResolve();

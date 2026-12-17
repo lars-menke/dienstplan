@@ -1621,3 +1621,61 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
 .login:has(#setupForm:not([hidden])) .login-hero > p { display: none; }
 .login:has(#setupForm:not([hidden])) .login-logo { width: 56px; height: 56px; border-radius: 16px; }
 #installSheet .link-btn { align-self: center; min-height: 44px; font-size: 0.8125rem; font-weight: 500; color: var(--text-2); }
+
+/* ---------- Start-Animation (installierte App) ----------
+ * Rot wie die Anmeldung: Logo federt herein, der Haken zeichnet sich, Schriftzug gleitet hoch.
+ * Ausblenden per html.splash-out (Skript am Ende von index.html); Sicherheitsnetz: nach 3 s weg. */
+.splash { display: none; }
+html.splash-on .splash {
+  position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
+  background-color: #b71c1c; color: #fff;
+  padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
+  animation: splash-failsafe .4s ease 3s forwards;
+}
+/* Verlauf als eigene Ebene – die Grundfarbe bleibt eine echte Farbe, die sich ausblenden lässt (Safari liest sie für die Ränder) */
+.splash::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(120% 80% at 50% 38%, rgba(214, 50, 50, .55) 0%, rgba(183, 28, 28, 0) 55%, rgba(120, 14, 14, .45) 100%);
+}
+.splash-inner { position: relative; display: flex; flex-direction: column; align-items: center; gap: 22px; }
+.splash-logo {
+  width: 104px; height: 104px; border-radius: 28px; background: #fff; color: #c62828;
+  display: grid; place-items: center; box-shadow: 0 18px 40px rgba(0, 0, 0, .28), 0 2px 6px rgba(0, 0, 0, .18);
+  animation: splash-pop .62s cubic-bezier(.34, 1.56, .64, 1) both;
+}
+.splash-check { stroke-width: 2.4; stroke-dasharray: 12; stroke-dashoffset: 12; animation: splash-draw .42s cubic-bezier(.65, 0, .35, 1) .42s forwards; }
+.splash-title { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.splash .title-kicker { font-size: 17px; letter-spacing: .36em; padding-left: .36em; color: #ffe1e1; line-height: 1.2; animation: splash-kicker .6s cubic-bezier(.2, .8, .2, 1) .5s both; }
+.splash .title-script { font-size: 44px; line-height: 1.15; color: #fff; animation: splash-rise .6s cubic-bezier(.2, .8, .2, 1) .62s both; }
+.splash-sub { font-size: 0.8125rem; letter-spacing: .08em; color: rgba(255, 225, 225, .8); animation: splash-fade .5s ease .85s both; }
+/* Ausblenden gestaffelt: erst Inhalt (leicht nach oben), dann der rote Grund – nur opacity/transform (GPU) */
+html.splash-on .splash { will-change: opacity; }
+.splash-inner { will-change: transform, opacity; }
+html.splash-out .splash {
+  opacity: 0; visibility: hidden; pointer-events: none; animation: none; background-color: rgba(183, 28, 28, 0);
+  transition: opacity .9s cubic-bezier(.45, 0, .25, 1) .25s, background-color .9s cubic-bezier(.45, 0, .25, 1) .25s, visibility 0s linear 1.15s;
+}
+/* Seitenhintergrund (Ränder oben/unten, Safari-Leisten) läuft im selben Takt von Rot zur App-Farbe */
+html.splash-bar, html.splash-bar body { background-color: #b71c1c; } /* nur installierte App (index.html) */
+html.splash-out, html.splash-out body { background-color: var(--bg); transition: background-color .9s cubic-bezier(.45, 0, .25, 1) .25s; }
+/* die Hülle hat keine Einblend-Animation – so blendet der Inhalt weich aus statt zu springen */
+html.splash-out .splash-inner {
+  opacity: 0; transform: translate3d(0, -18px, 0) scale(.985);
+  transition: opacity .7s cubic-bezier(.45, 0, .55, 1), transform .95s cubic-bezier(.33, 0, .2, 1);
+}
+
+@keyframes splash-pop { from { opacity: 0; transform: scale(.55) rotate(-8deg); } to { opacity: 1; transform: none; } }
+@keyframes splash-draw { to { stroke-dashoffset: 0; } }
+@keyframes splash-kicker { from { opacity: 0; letter-spacing: .7em; } to { opacity: 1; letter-spacing: .36em; } }
+@keyframes splash-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes splash-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes splash-failsafe { to { opacity: 0; visibility: hidden; pointer-events: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  html.splash-on .splash, .splash-logo, .splash .title-kicker, .splash .title-script, .splash-sub { animation-duration: .01s; animation-delay: 0s; }
+  .splash-check { animation: none; stroke-dashoffset: 0; }
+  html.splash-on .splash { animation: splash-failsafe .3s ease 3s forwards; }
+  html.splash-out .splash { transition: opacity .25s ease, background-color .25s ease, visibility 0s linear .25s; }
+  html.splash-out, html.splash-out body { transition: background-color .25s ease; }
+  html.splash-out .splash-inner { transform: none; transition: opacity .2s ease; }
+}

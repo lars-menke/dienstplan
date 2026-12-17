@@ -460,6 +460,7 @@ function installDue(p) {
 /** Nach der Anmeldung bzw. beim Start: höchstens eine Frage auf einmal. */
 function maybeOnboard() {
   setTimeout(() => {
+    if (document.documentElement.classList.contains('splash-on')) return maybeOnboard(); // erst nach der Start-Animation
     if (!store.get(KEY_CODE) || appEl.hidden || state.page || !sheetEl.hidden) return;
     const p = platformInfo();
     if (installDue(p)) {

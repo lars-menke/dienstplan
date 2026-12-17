@@ -653,6 +653,13 @@ fieldset.group-set legend { padding: 0 0 8px; font-size: 0.8125rem; font-weight:
 .opt.cat-row, .opt.code-row { min-height: 60px; gap: 14px; }
 .opt .grow b { font-size: 1rem; font-weight: 600; }
 .code-row.is-blocked b { color: var(--off-title); text-decoration: line-through; }
+/* Stand je Person: Kennwort (grün) · Einrichtung offen (gelb) · nur Code / nichts (grau) */
+.acc-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--line-strong); }
+.acc-dot.pw { background: #2e7d32; }
+.acc-dot.setup { background: #f9a825; }
+.acc-dot.code { background: transparent; box-shadow: inset 0 0 0 2px var(--line-strong); }
+/* Formular als Blatt-Hülle (Kennwort): verhält sich wie das Blatt selbst */
+.sheet-form { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
 .swatch { width: 28px; height: 28px; border-radius: 50%; flex: none; }
 
 .btn.dashed {
@@ -693,6 +700,15 @@ fieldset.group-set legend { padding: 0 0 8px; font-size: 0.8125rem; font-weight:
 .team-top h2 { flex: 1; margin: 0; font-size: 1rem; font-weight: 700; }
 .mono { font-family: var(--mono); font-size: 0.9375rem; font-weight: 600; letter-spacing: .04em; color: var(--chip-ink); }
 
+.qr-box {
+  width: min(240px, 70vw); aspect-ratio: 1; margin: 4px auto 0; padding: 14px; border-radius: 16px;
+  background: #fff; border: 1px solid var(--line); /* immer weiß, auch im dunklen Design – sonst scannt die Kamera schlecht */
+}
+.qr-box svg { display: block; width: 100%; height: 100%; }
+.qr-box:empty { background: #fff linear-gradient(90deg, transparent, rgba(0, 0, 0, .04), transparent); }
+.code-more summary { cursor: pointer; font-size: 0.875rem; font-weight: 600; color: var(--text-2); text-align: center; padding: 10px; min-height: 44px; list-style: none; }
+.code-more summary::-webkit-details-marker { display: none; }
+.code-more[open] summary { padding-bottom: 6px; }
 .code-big {
   margin: 0; padding: 16px 10px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line);
   font: 700 clamp(1.0625rem, 5.4vw, 1.5rem)/1.3 var(--mono); letter-spacing: .04em; text-align: center; color: var(--text);
@@ -750,17 +766,34 @@ html:has(.login:not([hidden])), body:has(.login:not([hidden])) { background: #b7
 .login-hero p { margin: 0; font-size: 1rem; line-height: 1.45; color: #ffe1e1; }
 .login-form { display: flex; flex-direction: column; gap: 12px; }
 .login-form label { font-size: 0.8125rem; font-weight: 600; color: #ffe1e1; }
+.login-fields { display: flex; flex-direction: column; gap: 8px; }
+.login-fields[hidden] { display: none; }
+.login-fields label:not(:first-child) { margin-top: 6px; }
 .login-form input {
-  height: 56px; padding: 0 12px; border-radius: 14px; border: 0; background: #fff; color: #1b1b1b;
-  font: 600 1.125rem/1 var(--mono); letter-spacing: .04em; text-align: center; text-transform: uppercase;
+  height: 56px; padding: 0 14px; border-radius: 14px; border: 0; background: #fff; color: #1b1b1b;
+  font: 600 1.0625rem/1 var(--font);
 }
-.login-form input::placeholder { color: #767676; text-transform: none; }
+.login-form input.code-in { font: 600 1.125rem/1 var(--mono); letter-spacing: .04em; text-align: center; text-transform: uppercase; }
+.login-form input::placeholder { color: #767676; font-weight: 400; text-transform: none; }
+.login-note { font-size: 0.8125rem; line-height: 1.4; color: #ffe1e1; }
+.setup-intro { margin: 0 0 4px; font-size: 1rem; line-height: 1.45; color: #ffe1e1; }
+.setup-intro b { color: #fff; }
+.login-switch {
+  align-self: center; min-height: 44px; padding: 10px; border: 0; background: none; color: #fff;
+  font-size: 0.875rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
+}
 .login-btn {
   height: 56px; border-radius: 14px; border: 2px solid #fff; background: #7f1212; color: #fff;
   font-size: 1.0625rem; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px;
 }
 .login :focus-visible { outline-color: #fff; }
 .login-err { margin: 0; min-height: 20px; font-size: 0.875rem; font-weight: 600; text-align: center; }
+.login-help { color: #ffe1e1; font-size: 0.875rem; line-height: 1.45; }
+.login-help summary { cursor: pointer; text-align: center; font-weight: 600; color: #fff; text-decoration: underline; text-underline-offset: 3px; padding: 10px; min-height: 44px; list-style: none; }
+.login-help summary::-webkit-details-marker { display: none; }
+.login-help ul { margin: 4px 0 8px; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
+.login-help b { color: #fff; }
+.login-help p { margin: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .sheet, .backdrop, .toast, .switch .knob, .switch .track { transition: none; }
@@ -1567,3 +1600,8 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
 .uo-row + .uo-row { border-top: 1px solid var(--line); }
 .uo-row .opt { flex: 1; min-width: 0; padding-right: 6px; }
 .uo-row .uo-hide { flex: none; margin-right: 4px; color: var(--muted); border-color: transparent; background: transparent; }
+
+/* Zugang einrichten: Kopf kompakter, damit die Felder ohne Scrollen sichtbar sind */
+.login:has(#setupForm:not([hidden])) .login-hero { flex: 0 0 auto; padding: 8px 0 20px; gap: 12px; }
+.login:has(#setupForm:not([hidden])) .login-hero > p { display: none; }
+.login:has(#setupForm:not([hidden])) .login-logo { width: 56px; height: 56px; border-radius: 16px; }

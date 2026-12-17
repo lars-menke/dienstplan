@@ -21,7 +21,7 @@
 const WEBAPP = {
   // Stand der Schnittstelle – erscheint beim Aufruf der /exec-Adresse im Browser.
   // So lässt sich prüfen, ob die neue Version wirklich bereitgestellt ist.
-  VERSION: '8.4 (Farbe bleibt bei Freigabe)',
+  VERSION: '9.1 (Stichtag für persönliche Codes)',
 
   // Adresse der App auf GitHub Pages (für die Anmelde-Links)
   APP_URL: 'https://lars-menke.github.io/dienstplan/',
@@ -67,6 +67,16 @@ function doPost(e) {
     }
   }
 
+  // Anmelden mit Anmeldename + Kennwort und Einrichtungs-Link: ohne bestehende Anmeldung (Konten.gs)
+  if (req && KONTO_OPEN_ACTIONS.includes(req.action)) {
+    try {
+      return json_(Object.assign({ ok: true }, handleKontoOpen_(req.action, req.data || {})));
+    } catch (err) {
+      if (!err.isAuth) Logger.log(`FEHLER App (${req.action}): ${errMsg_(err)}`);
+      return json_({ ok: false, error: errMsg_(err), auth: !!err.isAuth });
+    }
+  }
+
   let user = null;
   try {
     user = authenticate_(req.code);
@@ -74,7 +84,9 @@ function doPost(e) {
     requireRole_(user, requiredRole_(req.action, data));
     const result = handleAction_(req.action, data, user);
     pushAfterRequest_(); // Push-Mitteilungen gleich senden (Push.gs)
-    return json_(Object.assign({ ok: true }, result, userInfo_(user)));
+    const out = Object.assign({ ok: true }, result, userInfo_(user));
+    if (user.renew && !out.session) out.session = user.renew; // Anmeldung läuft bald ab → neue mitgeben
+    return json_(out);
   } catch (err) {
     if (err.isAuth) return json_({ ok: false, error: errMsg_(err), auth: true });
     if (err.isForbidden) return json_(Object.assign({ ok: false, error: MSG_FORBIDDEN, forbidden: true }, userInfo_(user)));
@@ -86,7 +98,10 @@ function doPost(e) {
 
 /** Steht in jeder Antwort (V2, Kapitel 5.1). `user` bleibt für die Live-App erhalten. */
 function userInfo_(user) {
-  return { role: user.role, userName: user.name, user: user.name, canBook: user.role === 'admin' || !!user.book };
+  return {
+    role: user.role, userName: user.name, user: user.name, canBook: user.role === 'admin' || !!user.book, team: !!user.team,
+    account: !!user.account, login: user.login || '', pwDue: pwDueFor_(user),
+  };
 }
 
 function handleAction_(action, data, user) {
@@ -97,6 +112,8 @@ function handleAction_(action, data, user) {
   if (FZ_ACTIONS.includes(action)) return handleFahrzeuge_(action, data, user);
   // Push-Mitteilungen (Push.gs)
   if (PUSH_ACTIONS.includes(action)) return handlePush_(action, data, user);
+  // Konten: Kennwort, Einrichtungs-Links, abmelden (Konten.gs)
+  if (KONTO_ACTIONS.includes(action)) return handleKonto_(action, data, user);
   switch (action) {
     // Verwaltung (V2, Kapitel 5.2) – nur Admin
     case 'listCodes': return listCodes_(user);
@@ -137,6 +154,8 @@ function requiredRole_(action, data) {
     case 'pushUnsubscribe':
     case 'pushPrefs':
     case 'pushTest':
+    case 'changePassword':
+    case 'logoutEverywhereSelf':
       return 'read';
     case 'decideBooking':
     case 'normalizeTitles':
@@ -159,6 +178,10 @@ function requiredRole_(action, data) {
     case 'updateCode':
     case 'deleteCode':
     case 'rotateTeamCode':
+    case 'createSetup':
+    case 'logoutEverywhere':
+    case 'setCodeLogin':
+    case 'setCodeDeadline':
       return 'admin';
     default:
       return 'admin';
@@ -186,7 +209,16 @@ function requireRole_(user, role) {
 
 /** Neues Modell laden. null = noch nicht migriert. */
 function loadCodeStore_() {
-  const raw = PropertiesService.getScriptProperties().getProperty(WEBAPP.PROP_CODES_V2);
+  const props = PropertiesService.getScriptProperties();
+  // gestückelt (je Script-Eigenschaft höchstens ~9 KB): ZUGANGSCODES_V2_TEILE = n, Teile _1 … _n
+  const parts = Number(props.getProperty(WEBAPP.PROP_CODES_V2 + '_TEILE')) || 0;
+  let raw;
+  if (parts) {
+    raw = '';
+    for (let i = 1; i <= parts; i++) raw += props.getProperty(`${WEBAPP.PROP_CODES_V2}_${i}`) || '';
+  } else {
+    raw = props.getProperty(WEBAPP.PROP_CODES_V2);
+  }
   if (raw == null) return null;
   try {
     const list = JSON.parse(raw);
@@ -197,7 +229,17 @@ function loadCodeStore_() {
 }
 
 function saveCodeStore_(list) {
-  PropertiesService.getScriptProperties().setProperty(WEBAPP.PROP_CODES_V2, JSON.stringify(list));
+  const props = PropertiesService.getScriptProperties();
+  const raw = JSON.stringify(list);
+  const size = 8000; // Zeichen je Teil – sicher unter der Grenze von 9 KB pro Wert, auch mit Umlauten
+  const n = Math.max(1, Math.ceil(raw.length / size));
+  const old = Number(props.getProperty(WEBAPP.PROP_CODES_V2 + '_TEILE')) || 0;
+  const values = {};
+  for (let i = 0; i < n; i++) values[`${WEBAPP.PROP_CODES_V2}_${i + 1}`] = raw.slice(i * size, (i + 1) * size);
+  values[WEBAPP.PROP_CODES_V2 + '_TEILE'] = String(n);
+  values[WEBAPP.PROP_CODES_V2] = '[]'; // alter Einzelwert: nur noch Markierung „migriert“
+  props.setProperties(values);
+  for (let i = n + 1; i <= old; i++) props.deleteProperty(`${WEBAPP.PROP_CODES_V2}_${i}`);
 }
 
 function loadLegacyCodes_() {
@@ -230,6 +272,7 @@ function withCodeStore_(fn) {
 
 /** Gibt { name, role, id } zurück oder wirft einen Anmeldefehler. */
 function authenticate_(code) {
+  if (isSession_(code)) return authenticateSession_(code); // Anmeldename + Kennwort (Konten.gs)
   const clean = normalizeCode_(code);
   const store = clean ? loadCodeStore_() : [];
 
@@ -243,9 +286,14 @@ function authenticate_(code) {
   const hash = hashCode_(clean);
   const entry = store.find(c => c.hash === hash);
   if (!entry || entry.blocked) return authFail_();
+  if (!entry.team && codesOff_()) {
+    return kontoFail_(entry.pw
+      ? `Persönliche Codes gelten nicht mehr. Bitte mit Anmeldename „${entry.login}“ und Kennwort anmelden.`
+      : 'Persönliche Codes gelten nicht mehr. Bitte einen Admin um einen Einrichtungs-Link, um ein Kennwort festzulegen.');
+  }
 
   touchLastUsed_(entry);
-  return { id: entry.id, name: entry.name, role: entry.team ? 'read' : normalizeRole_(entry.role), book: !entry.team && !!entry.book };
+  return { id: entry.id, name: entry.name, role: entry.team ? 'read' : normalizeRole_(entry.role), book: !entry.team && !!entry.book, team: !!entry.team, login: entry.team ? '' : (entry.login || '') };
 }
 
 function authFail_() {
@@ -785,19 +833,27 @@ function listCodes_(user, extra) {
       created: c.created || null,
       lastUsed: c.lastUsed || null,
       self: c.id === user.id,
+      login: c.team ? '' : (c.login || ''),
+      hasPw: !c.team && !!c.pw,
+      setupOpen: !c.team && !!(c.setup && c.setup.exp > Date.now()),
+      codeActive: !c.team && !!c.hash,
     }));
-  return Object.assign({ codes, codeCount: codes.length }, extra || {});
+  return Object.assign({ codes, codeCount: codes.length, codesOff: codesOff_(), codeDeadline: codeDeadline_(), meAccount: !!user.account }, extra || {});
 }
 
 /** { name, role } → { code, link } nur in dieser Antwort */
 function createCodeApi_(data, user) {
   const r = createCode_(data.name, data.role, false, !!data.book);
-  return listCodes_(user, {
-    message: `Zugangscode für „${r.entry.name}“ erstellt.`,
-    code: formatCode_(r.code),
-    link: r.link,
-    created: { id: r.entry.id, name: r.entry.name, role: r.entry.role },
+  // Persönliche Zugänge haben keinen Code mehr, sondern einen Einrichtungs-Link (Konten.gs)
+  withCodeStore_(store => {
+    const entry = store.find(c => c.id === r.entry.id);
+    delete entry.hash;
+    entry.hint = '';
   });
+  const res = createSetup_({ id: r.entry.id }, user);
+  res.message = `„${r.entry.name}“ angelegt. Schick den Einrichtungs-Link weiter.`;
+  res.created = { id: r.entry.id, name: r.entry.name, role: r.entry.role };
+  return res;
 }
 
 /**

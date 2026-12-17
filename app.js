@@ -6,6 +6,7 @@
 const S = { AKTIV: 'AKTIV', ABGESAGT: 'ABGESAGT', VERSCHOBEN: 'VERSCHOBEN', LOESCHEN: 'LÖSCHEN' };
 const API_URL = (window.DIENSTPLAN_CONFIG || {}).API_URL || '';
 const KEY_CODE = 'dienstplan.code';
+const KEY_PW_LATER = 'dienstplan.pwLater'; // „Später“ bei der Kennwort-Erinnerung (Zeitpunkt)
 const KEY_DATA = 'dienstplan.data';
 const KEY_THEME = 'dienstplan.theme';
 const KEY_VIEW = 'dienstplan.view';
@@ -309,6 +310,11 @@ async function api(action, data) {
   }
   if (json.role) state.role = json.role;
   if (json.canBook !== undefined) state.canBook = !!json.canBook;
+  if (json.team !== undefined) state.team = !!json.team;
+  if (json.account !== undefined) { state.account = !!json.account; state.login = json.login || ''; }
+  if (json.codesOff !== undefined) state.codesOff = !!json.codesOff;
+  if (json.codeDeadline !== undefined) state.codeDeadline = json.codeDeadline || '';
+  if (json.pwDue !== undefined) state.pwDue = json.pwDue || '';
   if (!json.ok) {
     const err = new Error(json.error || 'Unbekannter Fehler.');
     err.auth = !!json.auth;
@@ -316,6 +322,8 @@ async function api(action, data) {
     err.conflict = !!json.conflict;
     throw err;
   }
+  // neue oder erneuerte Anmeldung (Anmeldename + Kennwort) ersetzt die gespeicherte
+  if (json.session) store.set(KEY_CODE, json.session);
   return json;
 }
 
@@ -333,7 +341,7 @@ function applyData(d) {
   state.loadError = null;
   store.set(KEY_DATA, JSON.stringify({
     events: state.events, categoryList: state.categoryList, unitGroups: state.unitGroups,
-    today: state.today, user: state.user, role: state.role, canBook: state.canBook, codeCount: state.codeCount, loadedAt: state.loadedAt,
+    today: state.today, user: state.user, role: state.role, canBook: state.canBook, team: state.team, account: state.account, login: state.login, codeCount: state.codeCount, loadedAt: state.loadedAt,
   }));
 }
 
@@ -356,6 +364,7 @@ async function load(fresh) {
     reload.removeAttribute('aria-busy');
   }
   render();
+  if (!state.loadError) setTimeout(maybeNagPassword, 600);
   // Fahrzeuge im Hintergrund, damit der Zähler am Reiter stimmt
   if (state.view !== 'fz' && !state.loadError && (fresh === true || !state.fz || Date.now() - state.fz.loadedAt > 60000)) loadFz(fresh === true);
 }
@@ -2047,8 +2056,11 @@ function setBackgroundInert(on) {
   });
 }
 
+let sheetLocked = false; // Pflicht-Fenster (Kennwort kurz vor dem Stichtag): nicht wegklicken
 function closeSheet(force, fromHistory) {
   if (state.busy && !force) return;
+  if (sheetLocked && !force) return;
+  sheetLocked = false;
   if (!sheetEl.classList.contains('open') && sheetEl.hidden) return;
   if (!fromHistory) popNav('sheet');
   sheetEl.style.transform = '';
@@ -2085,7 +2097,7 @@ window.addEventListener('popstate', () => {
     return;
   }
   if (!sheetEl.hidden && sheetEl.classList.contains('open')) {
-    if (state.busy) { pushNav('sheet'); return; } // während des Speicherns offen lassen
+    if (state.busy || sheetLocked) { pushNav('sheet'); return; } // während des Speicherns / Pflicht-Fenster offen lassen
     closeSheet(false, true);
   } else if (state.page) {
     closePage(true);
@@ -2683,8 +2695,14 @@ function renderMore() {
     <div class="group-box me-box">
       <div class="opt me-row">
         <span class="avatar" aria-hidden="true">${esc((state.user || '?').trim().charAt(0).toUpperCase())}</span>
-        <span class="grow"><b>${esc(state.user || 'Unbekannt')}</b><small>Angemeldet${roleLabel ? ` · ${esc(roleLabel)}` : ''}${state.canBook && !admin ? ' · Fahrzeuge buchen' : ''}</small></span>
+        <span class="grow"><b>${esc(state.user || 'Unbekannt')}</b><small>${state.account && state.login ? `Anmeldename ${esc(state.login)}` : state.team ? 'Mannschafts-Link' : 'Angemeldet mit Code'}${roleLabel ? ` · ${esc(roleLabel)}` : ''}${state.canBook && !admin ? ' · Fahrzeuge buchen' : ''}</small></span>
       </div>
+      ${state.account ? `
+      <button class="opt" type="button" id="xPw">${icon('key', 20)}<span class="grow">Kennwort ändern</span>${icon('chevronRight', 18)}</button>
+      <button class="opt" type="button" id="xOutAll">${icon('logout', 20)}<span class="grow">Auf allen anderen Geräten abmelden<small>z. B. wenn ein Handy weg ist</small></span>${icon('chevronRight', 18)}</button>`
+      : state.team ? '' : `
+      <button class="opt" type="button" id="xPw">${icon('key', 20)}<span class="grow">Kennwort festlegen<small>Dann meldest du dich mit Anmeldename und Kennwort an – auf jedem Gerät, ohne Code</small></span>${icon('chevronRight', 18)}</button>`}
+      ${state.account ? '' : `<button class="opt" type="button" id="xDevice">${icon('phone', 20)}<span class="grow">Auf anderem Gerät anmelden<small>QR-Code scannen oder Link schicken – z. B. neues Handy oder Home-Bildschirm-App</small></span>${icon('chevronRight', 18)}</button>`}
     </div>
 
     <div class="stack">
@@ -2708,7 +2726,7 @@ function renderMore() {
         <button class="opt" type="button" data-admin="Kategorien">${icon('tags', 20)}<span class="grow">Kategorien</span><span class="count">${state.categoryList.length || ''}</span>${icon('chevronRight', 18)}</button>
         <button class="opt" type="button" data-admin="Einheiten">${icon('user', 20)}<span class="grow">Einheiten<small>Wer welche Termine sieht</small></span><span class="count">${unitIds().length || ''}</span>${icon('chevronRight', 18)}</button>
         <button class="opt" type="button" data-admin="Fahrzeuge">${icon('navFahrzeuge', 20)}<span class="grow">Fahrzeuge</span><span class="count">${state.fz && state.fz.vehicles ? state.fz.vehicles.length : ''}</span>${icon('chevronRight', 18)}</button>
-        <button class="opt" type="button" data-admin="Zugangscodes">${icon('key', 20)}<span class="grow">Zugangscodes</span><span class="count">${state.codeCount || ''}</span>${icon('chevronRight', 18)}</button>
+        <button class="opt" type="button" data-admin="Zugangscodes">${icon('key', 20)}<span class="grow">Zugänge<small>Personen, Kennwörter, Mannschafts-Link</small></span><span class="count">${state.codeCount || ''}</span>${icon('chevronRight', 18)}</button>
         ${tableAllowed() ? '' : `<button class="opt" type="button" data-admin="Import">${icon('plus', 20)}<span class="grow">Termine importieren</span>${icon('chevronRight', 18)}</button>`}
       </div>
     </div>` : ''}
@@ -2733,6 +2751,18 @@ function renderMore() {
 `;
 
   $('#xPdf').onclick = () => openPdfSheet();
+  const xDevice = $('#xDevice');
+  if (xDevice) xDevice.onclick = () => openDeviceSheet();
+  const xPw = $('#xPw');
+  if (xPw) xPw.onclick = () => openPasswordSheet();
+  const xOutAll = $('#xOutAll');
+  if (xOutAll) xOutAll.onclick = () => confirmAct({
+    title: 'Auf allen anderen Geräten abmelden?',
+    text: 'Alle anderen Handys, Tablets und Rechner müssen sich danach neu anmelden. Dieses Gerät bleibt angemeldet.',
+    label: 'Abmelden', cls: 'primary',
+    onYes: btn => mutate(btn, 'logoutEverywhereSelf', {}, d => { closeSheet(); toast(d.message); }),
+    back: () => closeSheet(),
+  });
   $('#xUnits').onclick = () => openUnitsSheet();
   bindPushSection();
   bindInstallRow();
@@ -2742,7 +2772,9 @@ function renderMore() {
     openPage({ Kategorien: 'categories', Einheiten: 'units', Fahrzeuge: 'fleet', Zugangscodes: 'codes', Import: 'import' }[b.dataset.admin])));
   $('#xLogout').onclick = () => confirmAct({
     title: 'Abmelden?',
-    text: 'Auf diesem Gerät musst du danach den Zugangscode neu eingeben – auch in der normalen App.',
+    text: state.account
+      ? 'Zum Wiederanmelden brauchst du deinen Anmeldenamen und dein Kennwort.'
+      : 'Auf diesem Gerät musst du danach den Zugangscode neu eingeben – auch in der normalen App.',
     label: 'Abmelden', cls: 'primary',
     onYes: () => { closeSheet(); logout(''); },
     back: () => closeSheet(),
@@ -3510,8 +3542,17 @@ function relativeDay(iso) {
 
 function codeSub(c) {
   if (c.blocked) return `gesperrt am ${new Date(c.blocked).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })}`;
-  if (c.self) return 'Dieses Gerät';
-  return c.lastUsed ? `zuletzt genutzt ${relativeDay(c.lastUsed)}` : 'noch nie genutzt';
+  const used = c.self ? 'du' : c.lastUsed ? `zuletzt ${relativeDay(c.lastUsed)}` : 'noch nie angemeldet';
+  if (c.team) return used;
+  return `${accountState(c).text} · ${used}`;
+}
+
+/** Stand der Umstellung je Person: Kennwort / Einrichtung offen / nur Code / nichts */
+function accountState(c) {
+  if (c.hasPw) return { key: 'pw', text: c.login };
+  if (c.setupOpen) return { key: 'setup', text: 'Einrichtung offen' };
+  if (c.codeActive && !state.codesOff) return { key: 'code', text: 'nur Code' };
+  return { key: 'none', text: 'noch kein Kennwort' };
 }
 
 /** Zusatzrecht „Fahrzeuge buchen“ (Admins dürfen immer) */
@@ -3534,7 +3575,7 @@ function renderCodesPage() {
   if (!state.codes) {
     body = state.codesError
       ? `<div class="empty">${icon('info', 32)}<p>${esc(state.codesError)}</p><button class="btn small" type="button" id="codesRetry">${icon('refresh', 18)}Nochmal versuchen</button></div>`
-      : `<div class="loading" role="status"><span class="spin"></span>Lade Zugangscodes…</div>`;
+      : `<div class="loading" role="status"><span class="spin"></span>Lade Zugänge…</div>`;
   } else {
     const team = state.codes.find(c => c.team);
     const personal = state.codes.filter(c => !c.team);
@@ -3555,23 +3596,60 @@ function renderCodesPage() {
           <button class="btn small" type="button" id="teamRotate">${icon('plus', 18)}Mannschafts-Code erzeugen</button>
         </section>`;
 
+    const withPw = personal.filter(c => c.hasPw && !c.blocked).length;
+    const active = personal.filter(c => !c.blocked).length;
+    const missing = personal.filter(c => !c.hasPw && !c.blocked);
+    const dl = state.codeDeadline;
+    const switchBox = state.codesOff
+      ? `<div class="group-box"><div class="opt"><span class="grow">Persönliche Codes gelten nicht mehr<small>${dl ? `Seit dem Stichtag ${esc(fmtIsoDay(dl))}. ` : ''}Anmeldung nur mit Anmeldename und Kennwort. Der Mannschafts-Link gilt weiter.</small></span></div>
+          <button class="opt" type="button" id="codesOnBtn"><span class="grow">Persönliche Codes wieder erlauben</span>${icon('chevronRight', 18)}</button></div>`
+      : `<div class="group-box"><div class="opt"><span class="grow">${withPw} von ${active} haben ein Kennwort<small>${dl
+          ? `Stichtag <b>${esc(fmtIsoDay(dl))}</b> (in ${dayDiff(dl)} ${dayDiff(dl) === 1 ? 'Tag' : 'Tagen'}): Bis dahin erinnert die App alle, die noch mit Code angemeldet sind; ab 7 Tagen vorher ohne „Später“. Danach gelten persönliche Codes nicht mehr.`
+          : 'Wer mit Code angemeldet ist, kann sein Kennwort selbst festlegen. Mit einem Stichtag erinnert die App alle daran.'}</small></span></div>
+          <button class="opt" type="button" id="codesDlBtn">${icon('calendar', 20)}<span class="grow">${dl ? 'Stichtag ändern' : 'Stichtag festlegen'}</span>${icon('chevronRight', 18)}</button>
+          <button class="opt" type="button" id="codesOffBtn"><span class="grow">Sofort abschalten</span>${icon('chevronRight', 18)}</button></div>`;
+
     body = `${teamCard}
-      <h2 class="group">Persönliche Codes</h2>
+      <h2 class="group">Personen</h2>
       ${personal.length ? `<div class="group-box">${personal.map(c => `
         <button class="opt code-row${c.blocked ? ' is-blocked' : ''}" type="button" data-code-id="${esc(c.id)}">
+          <span class="acc-dot ${c.blocked ? 'none' : accountState(c).key}" aria-hidden="true"></span>
           <span class="grow"><b>${esc(c.name)}</b><small>${esc(codeSub(c))}${c.book && c.role !== 'admin' && !c.blocked ? ' · Fahrzeuge buchen' : ''}</small></span>
           ${roleBadge(c)}
-        </button>`).join('')}</div>` : '<p class="empty" style="padding:16px 0">Noch keine persönlichen Codes.</p>'}`;
+        </button>`).join('')}</div>` : '<p class="empty" style="padding:16px 0">Noch keine Personen.</p>'}
+      <h2 class="group">Umstellung auf Kennwort</h2>
+      ${switchBox}`;
+    state.codesMissing = missing.length;
   }
 
-  pageEl.innerHTML = pageShell('Zugangscodes', body,
-    state.codes ? `<button class="fab" type="button" id="codeNew">${icon('plus', 20)}Code</button>` : '');
+  pageEl.innerHTML = pageShell('Zugänge', body,
+    state.codes ? `<button class="fab" type="button" id="codeNew">${icon('plus', 20)}Person</button>` : '');
 
   const retry = $('#codesRetry');
   if (retry) retry.onclick = () => { state.codesError = null; loadCodes(); };
   if (!state.codes) return;
   pageEl.querySelectorAll('[data-code-id]').forEach(b => (b.onclick = () => openCodeSheet(state.codes.find(c => c.id === b.dataset.codeId))));
   $('#codeNew').onclick = openNewCodeSheet;
+  const offBtn = $('#codesOffBtn');
+  if (offBtn) offBtn.onclick = () => confirmAct({
+    title: 'Persönliche Codes sofort abschalten?',
+    text: (state.codesMissing
+      ? `${state.codesMissing === 1 ? 'Eine Person hat' : `${state.codesMissing} Personen haben`} noch kein Kennwort und ${state.codesMissing === 1 ? 'kommt' : 'kommen'} danach erst wieder rein, wenn ${state.codesMissing === 1 ? 'sie ihren' : 'sie ihre'} Einrichtungs-Link${state.codesMissing === 1 ? '' : 's'} nutzt. `
+      : 'Alle haben ein Kennwort. ') + 'Der Mannschafts-Link gilt weiter. Du kannst das jederzeit wieder einschalten.',
+    label: 'Abschalten', cls: 'primary',
+    onYes: btn => mutate(btn, 'setCodeLogin', { enabled: false }, afterCodeChange),
+    back: () => closeSheet(),
+  });
+  const dlBtn = $('#codesDlBtn');
+  if (dlBtn) dlBtn.onclick = openDeadlineSheet;
+  const onBtn = $('#codesOnBtn');
+  if (onBtn) onBtn.onclick = () => confirmAct({
+    title: 'Persönliche Codes wieder erlauben?',
+    text: 'Alte persönliche Codes funktionieren dann wieder – auch solche, die noch irgendwo herumliegen.',
+    label: 'Erlauben', cls: 'primary',
+    onYes: btn => mutate(btn, 'setCodeLogin', { enabled: true }, afterCodeChange),
+    back: () => closeSheet(),
+  });
   const teamEdit = $('#teamEdit');
   if (teamEdit) teamEdit.onclick = () => openCodeSheet(state.codes.find(c => c.team));
   $('#teamRotate').onclick = () => {
@@ -3603,16 +3681,16 @@ function bindRoleOptions() {
 function openNewCodeSheet() {
   openSheet(`<div class="sheet-scroll">
       ${grip}
-      <h2 id="sheetTitle">Neuer Zugangscode</h2>
+      <h2 id="sheetTitle">Neue Person</h2>
       <label class="field">Für wen?<input id="ncName" maxlength="60" autocomplete="off" data-autofocus aria-describedby="ncHint">
         <span class="small-note" id="ncHint" style="font-weight:400">Erscheint bei „Letzte Änderung“ am Termin.</span></label>
       <fieldset class="group-set"><legend>Rolle</legend><div class="group-box">${roleOptions('write')}</div></fieldset>
       ${bookSwitch(false)}
-      <div class="note">${icon('info', 18)}<span>Danach bekommst du einen Anmelde-Link zum Teilen. Der Code wird nur einmal vollständig angezeigt.</span></div>
+      <div class="note">${icon('info', 18)}<span>Danach bekommst du einen Einrichtungs-Link zum Teilen. Damit legt die Person ihren Anmeldenamen und ihr Kennwort selbst fest.</span></div>
     </div>
     <div class="sheet-foot">
       <button class="btn small" type="button" id="ncCancel" style="flex:1">Abbrechen</button>
-      <button class="btn primary" type="button" id="ncOk" style="flex:2">Code erstellen</button>
+      <button class="btn primary" type="button" id="ncOk" style="flex:2">Anlegen</button>
     </div>`);
   bindRoleOptions();
   $('#ncCancel').onclick = () => closeSheet();
@@ -3620,35 +3698,147 @@ function openNewCodeSheet() {
     const name = $('#ncName').value.trim();
     const role = (sheetEl.querySelector('input[name="role"]:checked') || {}).value;
     if (!name) { $('#ncName').focus(); return toast('Bitte einen Namen eingeben.', true); }
-    mutate(e.currentTarget, 'createCode', { name, role, book: $('#ncBook').checked }, d => showCreatedCode(d, name, role, false));
+    mutate(e.currentTarget, 'createCode', { name, role, book: $('#ncBook').checked }, d => showSetupLink(d));
   };
 }
 
 /** Code einmalig groß anzeigen, Link teilen (navigator.share, sonst Kopieren). */
-function showCreatedCode(d, name, role, team) {
+function showCreatedCode(d, name, role, team, title) {
   renderPage();
-  const link = d.link;
+  const link = appLink(d.code);
   openSheet(`<div class="sheet-scroll">
     ${grip}
     <div>
-      <h2 id="sheetTitle">${team ? 'Neuer Mannschafts-Code' : 'Zugangscode erstellt'}</h2>
+      <h2 id="sheetTitle">${esc(title || (team ? 'Neuer Mannschafts-Code' : 'Zugangscode erstellt'))}</h2>
       <p class="sub">${esc(name)} · ${esc(ROLE_INFO[role] ? ROLE_INFO[role].label : role)}</p>
     </div>
+    <div class="qr-box" id="qrBox" aria-hidden="true"></div>
     <p class="code-big" aria-label="Code ${esc(d.code.split('').join(' '))}">${esc(d.code)}</p>
-    <div class="note warn">${icon('info', 18)}<span>Der Code wird nur jetzt angezeigt. Teile den Link nur mit ${team ? 'der Mannschaft' : 'dieser Person'} – er funktioniert wie ein Passwort.</span></div>
+    <div class="note warn">${icon('info', 18)}<span>Der Code wird nur jetzt angezeigt. Teile den Link nur mit ${team ? 'der Mannschaft' : 'dieser Person'} – er funktioniert wie ein Passwort. Steht ${team ? 'jemand' : 'die Person'} neben dir, kann ${team ? 'er' : 'sie'} auch einfach den QR-Code mit der Handy-Kamera scannen.</span></div>
     <div class="actions">
       <button class="btn primary" type="button" id="shareLink" data-autofocus>${icon('share', 20)}Link teilen</button>
       <button class="btn small" type="button" id="doneLink">Fertig</button>
     </div>
   </div>`);
+  fillQr($('#qrBox'), link);
   $('#shareLink').onclick = () => shareLink(link, team);
   $('#doneLink').onclick = () => closeSheet();
 }
 
-async function shareLink(link, team) {
-  const text = team
+/** Stichtag für persönliche Codes festlegen, ändern oder entfernen. */
+function openDeadlineSheet() {
+  const dl = state.codeDeadline;
+  const def = new Date();
+  def.setDate(def.getDate() + 30);
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const min = new Date();
+  min.setDate(min.getDate() + 1);
+  openSheet(`<div class="sheet-scroll">
+      ${grip}
+      <div class="sheet-head"><div><h2 id="sheetTitle">Stichtag für Codes</h2>
+        <p class="sub">Ab diesem Tag gelten persönliche Codes nicht mehr. Der Mannschafts-Link ist nicht betroffen.</p></div>${closeBtn()}</div>
+      <label class="field">Stichtag<input type="date" id="dlDate" value="${esc(dl || iso(def))}" min="${iso(min)}"></label>
+      <div class="note">${icon('info', 18)}<span>Bis dahin bekommt jeder, der noch mit Code angemeldet ist, beim Öffnen der App die Bitte, ein Kennwort festzulegen – mit „Später“ (einmal am Tag), in der letzten Woche ohne. Wer es verpasst, braucht danach einen Einrichtungs-Link von dir.</span></div>
+    </div>
+    <div class="sheet-foot column">
+      <button class="btn primary" type="button" id="dlSave">Stichtag speichern</button>
+      ${dl ? '<button class="btn small" type="button" id="dlClear">Stichtag entfernen</button>' : ''}
+    </div>`);
+  bindClose();
+  $('#dlSave').onclick = e => {
+    const date = $('#dlDate').value;
+    if (!date) { $('#dlDate').focus(); return toast('Bitte ein Datum wählen.', true); }
+    mutate(e.currentTarget, 'setCodeDeadline', { date }, afterCodeChange);
+  };
+  const clear = $('#dlClear');
+  if (clear) clear.onclick = e => mutate(e.currentTarget, 'setCodeDeadline', { date: '' }, afterCodeChange);
+}
+
+/** Einrichtungs-Link (einmalig, 14 Tage) anzeigen und teilen. */
+function showSetupLink(d) {
+  renderPage();
+  const f = d.setupFor || {};
+  const link = appLink(d.setup, 'setup');
+  openSheet(`<div class="sheet-scroll">
+    ${grip}
+    <div>
+      <h2 id="sheetTitle">${f.hasPw ? 'Link zum Zurücksetzen' : 'Einrichtungs-Link'}</h2>
+      <p class="sub">${esc(f.name || '')}${ROLE_INFO[f.role] ? ` · ${esc(ROLE_INFO[f.role].label)}` : ''}</p>
+    </div>
+    <div class="qr-box" id="qrBox" aria-hidden="true"></div>
+    <div class="note">${icon('info', 18)}<span>Mit dem Link legt ${esc(f.name || 'die Person')} ${f.hasPw ? 'ein neues Kennwort' : 'Anmeldenamen und Kennwort'} fest. Er gilt ${f.days || 14} Tage und nur einmal. Steht die Person neben dir, kann sie den QR-Code mit der Handy-Kamera scannen.</span></div>
+    <div class="actions">
+      <button class="btn primary" type="button" id="shareLink" data-autofocus>${icon('share', 20)}Link teilen</button>
+      <button class="btn small" type="button" id="doneLink">Fertig</button>
+    </div>
+  </div>`);
+  fillQr($('#qrBox'), link);
+  $('#shareLink').onclick = () => shareLink(link, false, false, 'Richte hier deinen Zugang zum Dienstplan der Feuerwehr ein (Link gilt einmal):');
+  $('#doneLink').onclick = () => closeSheet();
+}
+
+/** Anmelde-Link mit der Adresse, unter der die App gerade läuft (eigene Domain, Vorschau …). */
+function appLink(code, kind) {
+  return `${location.origin}${location.pathname}#${kind || 'code'}=${String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/(.{4})(?=.)/g, '$1-')}`;
+}
+
+/** QR-Code als SVG in el; die Bibliothek (vendor/qrcode.js, ~55 KB) wird erst beim ersten Mal geladen. */
+async function fillQr(el, text) {
+  if (!el) return;
+  try {
+    if (typeof window.qrcode !== 'function') {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'vendor/qrcode.js';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('QR-Baustein nicht geladen'));
+        document.head.appendChild(s);
+      });
+    }
+    const qr = window.qrcode(0, 'M');
+    qr.addData(text);
+    qr.make();
+    el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  } catch (e) {
+    el.hidden = true; // ohne QR bleiben Code und „Link teilen“
+  }
+}
+
+/** Mehr → „Auf anderem Gerät anmelden“: eigener Zugang als QR-Code, Link und Code. */
+function openDeviceSheet() {
+  const raw = store.get(KEY_CODE) || '';
+  if (!raw) return toast('Kein Zugangscode auf diesem Gerät gespeichert.', true);
+  const link = appLink(raw);
+  const pretty = raw.replace(/(.{4})(?=.)/g, '$1-');
+  const team = !!state.team;
+  openSheet(`<div class="sheet-scroll">
+      ${grip}
+      <div class="sheet-head"><div><h2 id="sheetTitle">Auf anderem Gerät anmelden</h2>
+        <p class="sub">Auf dem anderen Gerät die Kamera öffnen und den Code scannen – fertig.</p></div>${closeBtn()}</div>
+      <div class="qr-box" id="qrBox" role="img" aria-label="QR-Code mit deinem Anmelde-Link"></div>
+      <details class="code-more">
+        <summary>Code anzeigen</summary>
+        <p class="code-big" aria-label="Code ${esc(pretty.split('').join(' '))}">${esc(pretty)}</p>
+      </details>
+      <div class="note">${icon('info', 18)}<span>${team
+        ? 'Das ist der gemeinsame Lese-Link der Mannschaft.'
+        : 'Der Link ist dein persönlicher Zugang und funktioniert wie ein Passwort – schick ihn nur an dich selbst.'}
+        Auf dem iPhone braucht die App auf dem Home-Bildschirm eine eigene Anmeldung: dort den Code eingeben oder den Link aus der Zwischenablage einfügen.</span></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn small" type="button" id="devCopy" style="flex:1">${icon('copy', 18)}Kopieren</button>
+      <button class="btn primary" type="button" id="devShare" style="flex:2">${icon('share', 20)}Link teilen</button>
+    </div>`);
+  bindClose();
+  fillQr($('#qrBox'), link);
+  $('#devShare').onclick = () => shareLink(link, team, true);
+  $('#devCopy').onclick = () => copyText(link);
+}
+
+async function shareLink(link, team, own, custom) {
+  const text = custom || (team
     ? 'Zugang zum Dienstplan der Feuerwehr (nur lesen):'
-    : 'Dein persönlicher Zugang zum Dienstplan der Feuerwehr:';
+    : own ? 'Mein Zugang zum Dienstplan der Feuerwehr:' : 'Dein persönlicher Zugang zum Dienstplan der Feuerwehr:');
   if (navigator.share) {
     try {
       await navigator.share({ title: 'Dienstplan', text, url: link });
@@ -3691,15 +3881,19 @@ function openCodeSheet(c) {
         ${closeBtn()}
       </div>
       <div class="facts">
-        <div class="fact">${icon('key', 20)}<div><strong class="mono">${esc(c.hint)}</strong><span class="muted">erstellt am ${esc(fmtDate(c.created))} · ${c.lastUsed ? `zuletzt genutzt ${esc(relativeDay(c.lastUsed))}` : 'noch nie genutzt'}</span></div></div>
+        ${team ? `<div class="fact">${icon('key', 20)}<div><strong class="mono">${esc(c.hint)}</strong><span class="muted">erstellt am ${esc(fmtDate(c.created))} · ${c.lastUsed ? `zuletzt genutzt ${esc(relativeDay(c.lastUsed))}` : 'noch nie genutzt'}</span></div></div>`
+        : `<div class="fact">${icon('user', 20)}<div><strong>${c.hasPw ? esc(c.login) : 'Noch kein Kennwort'}</strong><span class="muted">${c.hasPw ? 'Anmeldename · Kennwort festgelegt' : c.setupOpen ? 'Einrichtungs-Link verschickt, noch nicht genutzt' : 'Schick einen Einrichtungs-Link, damit die Person ein Kennwort festlegt.'}</span></div></div>
+        <div class="fact">${icon('calendar', 20)}<div><strong>${c.lastUsed ? `Zuletzt angemeldet ${esc(relativeDay(c.lastUsed))}` : 'Noch nie angemeldet'}</strong><span class="muted">angelegt am ${esc(fmtDate(c.created))}${c.codeActive ? ` · ${state.codesOff ? 'alter Code abgeschaltet' : `alter Code ${esc(c.hint)} gilt noch`}` : ''}</span></div></div>`}
       </div>
-      ${self ? `<div class="note">${icon('info', 18)}<span>Das ist dein eigener Code. Du kannst ihn weder sperren, herabstufen noch löschen.</span></div>` : ''}
+      ${self ? `<div class="note">${icon('info', 18)}<span>Das bist du. Dich selbst kannst du weder sperren, herabstufen noch löschen.${c.hasPw ? '' : ' Dein Kennwort legst du unter Mehr → „Kennwort festlegen“ fest.'}</span></div>` : ''}
       <label class="field">Name<input id="csName" value="${esc(c.name)}" maxlength="60" autocomplete="off"></label>
       ${c.blocked || team ? '' : `<fieldset class="group-set"><legend>Rolle</legend><div class="group-box">${roleOptions(c.role, self ? ['read', 'write'].filter(r => ROLE_RANK[r] < ROLE_RANK[c.role]) : [])}</div></fieldset>`}
       ${team ? '' : bookSwitch(!!c.book)}
     </div>
     <div class="sheet-foot column">
       <button class="btn primary" type="button" id="csSave">Speichern</button>
+      ${team || c.blocked || self ? '' : `<button class="btn small" type="button" id="csSetup">${icon('share', 18)}${c.hasPw ? 'Kennwort zurücksetzen (Link)' : c.setupOpen ? 'Neuen Einrichtungs-Link erzeugen' : 'Einrichtungs-Link erzeugen'}</button>`}
+      ${team || c.blocked || self || !c.hasPw ? '' : `<button class="btn small" type="button" id="csOutAll">${icon('logout', 18)}Auf allen Geräten abmelden</button>`}
       ${team || self ? '' : c.blocked
         ? '<button class="btn small" type="button" id="csUnblock">Entsperren</button>'
         : '<button class="btn small" type="button" id="csBlock">Sperren</button>'}
@@ -3720,10 +3914,20 @@ function openCodeSheet(c) {
     if (Object.keys(changes).length === 1) return closeSheet();
     mutate(e.currentTarget, 'updateCode', changes, afterCodeChange);
   };
+  const setupBtn = $('#csSetup');
+  if (setupBtn) setupBtn.onclick = e => mutate(e.currentTarget, 'createSetup', { id: c.id }, showSetupLink);
+  const outAll = $('#csOutAll');
+  if (outAll) outAll.onclick = () => confirmAct({
+    title: `„${c.name}“ überall abmelden?`,
+    text: 'Alle Geräte dieser Person müssen sich neu anmelden. Das Kennwort bleibt – z. B. wenn ein Handy verloren ging.',
+    label: 'Überall abmelden', cls: 'primary',
+    onYes: btn => mutate(btn, 'logoutEverywhere', { id: c.id }, afterCodeChange),
+    back: () => openCodeSheet(c),
+  });
   const block = $('#csBlock');
   if (block) block.onclick = () => confirmAct({
     title: `„${c.name}“ sperren?`,
-    text: 'Der Code funktioniert danach nicht mehr. Entsperren geht jederzeit.',
+    text: 'Die Person kommt danach nicht mehr rein – weder mit Kennwort noch mit Code. Entsperren geht jederzeit.',
     label: 'Sperren', cls: 'primary',
     onYes: btn => mutate(btn, 'updateCode', { id: c.id, blocked: true }, afterCodeChange),
     back: () => openCodeSheet(c),
@@ -3735,11 +3939,101 @@ function openCodeSheet(c) {
     title: team ? 'Mannschafts-Code löschen?' : `„${c.name}“ löschen?`,
     text: team
       ? 'Der gemeinsame Lese-Code funktioniert danach nicht mehr. Einen neuen kannst du jederzeit erzeugen.'
-      : 'Der Code funktioniert danach nicht mehr und verschwindet aus der Liste. Das lässt sich nicht rückgängig machen.',
+      : 'Die Person kommt danach nicht mehr rein und verschwindet aus der Liste. Das lässt sich nicht rückgängig machen.',
     label: 'Endgültig löschen', cls: 'primary',
     onYes: btn => mutate(btn, 'deleteCode', { id: c.id }, afterCodeChange),
     back: () => openCodeSheet(c),
   });
+}
+
+/** Vorschlag für den Anmeldenamen: „Lars Muster (Wehrführung)“ → „lars.muster“ (der Server prüft) */
+function loginSuggestion(name) {
+  const map = { ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' };
+  const base = String(name || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[äöüß]/g, ch => map[ch])
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).slice(0, 2).join('.');
+  return base.length >= 3 ? base.slice(0, 30) : '';
+}
+
+function dayDiff(iso) {
+  const t = new Date(`${iso}T00:00:00`);
+  const n = new Date();
+  n.setHours(0, 0, 0, 0);
+  return Math.round((t - n) / 864e5);
+}
+function fmtIsoDay(iso) {
+  const [y, m, d] = String(iso).split('-');
+  return `${d}.${m}.${y}`;
+}
+
+/** Erinnerung für alle, die noch mit persönlichem Code angemeldet sind (Stichtag gesetzt).
+ *  „Später“ blendet sie für einen Tag aus; in der letzten Woche gibt es kein „Später“ mehr. */
+function maybeNagPassword() {
+  if (!state.pwDue || state.account || state.team || appEl.hidden || state.page || !sheetEl.hidden || state.busy) return false;
+  const must = dayDiff(state.pwDue) <= 7;
+  const later = Number(store.get(KEY_PW_LATER) || 0);
+  if (!must && Date.now() - later < 20 * 3600e3) return false;
+  openPasswordSheet({ due: state.pwDue, must });
+  return true;
+}
+
+/** Mehr → Kennwort festlegen (mit Code angemeldet) bzw. ändern (mit Kennwort angemeldet).
+ *  opts.due = Stichtag (Erinnerung), opts.must = ohne „Später“. */
+function openPasswordSheet(opts = {}) {
+  const first = !state.account;
+  const due = opts.due;
+  const left = due ? dayDiff(due) : 0;
+  const knownLogin = first && state.login; // Anmeldename steht schon fest (Kennwort vergessen o. Ä.)
+  openSheet(`<form class="sheet-form" id="pwForm" novalidate>
+    <div class="sheet-scroll">
+      ${grip}
+      <div class="sheet-head"><div><h2 id="sheetTitle">${due ? 'Bitte Kennwort festlegen' : first ? 'Kennwort festlegen' : 'Kennwort ändern'}</h2>
+        <p class="sub">${due
+          ? `Ab <b>${esc(fmtIsoDay(due))}</b> gilt dein Zugangscode nicht mehr${left <= 1 ? (left === 1 ? ' – also ab morgen' : '') : ` (noch ${left} Tage)`}. Danach meldest du dich mit Anmeldename und Kennwort an – auf jedem Gerät.`
+          : first ? 'Danach meldest du dich mit Anmeldename und Kennwort an – auf jedem Gerät, ganz ohne Code.' : `Anmeldename: ${esc(state.login)}`}</p></div>${opts.must ? '' : closeBtn()}</div>
+      ${first
+        ? `<label class="field">Anmeldename<input id="pwLogin" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" value="${esc(knownLogin || loginSuggestion(state.user))}" ${knownLogin ? 'readonly' : ''}>
+            <span class="small-note" style="font-weight:400">${knownLogin ? 'Dein Anmeldename steht schon fest.' : 'Kleinbuchstaben, Ziffern, Punkt oder Strich.'}</span></label>`
+        : `<input type="text" name="username" autocomplete="username" value="${esc(state.login)}" hidden>
+           <label class="field">Bisheriges Kennwort<input id="pwOld" type="password" autocomplete="current-password"></label>`}
+      <label class="field">Neues Kennwort<input id="pwNew" type="password" autocomplete="new-password" minlength="8"></label>
+      <label class="field">Neues Kennwort wiederholen<input id="pwNew2" type="password" autocomplete="new-password" minlength="8">
+        <span class="small-note" style="font-weight:400">Mindestens 8 Zeichen. Am besten lässt du es von deinem Handy speichern.</span></label>
+    </div>
+    <div class="sheet-foot">
+      ${opts.must ? '' : `<button class="btn small" type="button" id="pwCancel" style="flex:1">${due ? 'Später' : 'Abbrechen'}</button>`}
+      <button class="btn primary" type="submit" id="pwOk" style="flex:2">Speichern</button>
+    </div>
+  </form>`);
+  sheetLocked = !!opts.must;
+  bindClose();
+  const cancel = $('#pwCancel');
+  if (cancel) cancel.onclick = () => {
+    if (due) store.set(KEY_PW_LATER, String(Date.now()));
+    closeSheet();
+  };
+  $('#pwForm').onsubmit = e => {
+    e.preventDefault();
+    const pw = $('#pwNew').value;
+    const data = { password: pw };
+    if (first) {
+      data.login = $('#pwLogin').value.trim().toLowerCase();
+      if (data.login.length < 3) { $('#pwLogin').focus(); return toast('Bitte einen Anmeldenamen eingeben.', true); }
+    } else {
+      data.old = $('#pwOld').value;
+      if (!data.old) { $('#pwOld').focus(); return toast('Bitte das bisherige Kennwort eingeben.', true); }
+    }
+    if (pw.length < 8) { $('#pwNew').focus(); return toast('Das Kennwort braucht mindestens 8 Zeichen.', true); }
+    if (pw !== $('#pwNew2').value) { $('#pwNew2').focus(); return toast('Die beiden Kennwörter sind nicht gleich.', true); }
+    mutate($('#pwOk'), 'changePassword', data, d => {
+      sheetLocked = false;
+      state.account = true;
+      state.pwDue = '';
+      if (d.loginName) state.login = d.loginName;
+      closeSheet();
+      render();
+      toast(first ? `Gespeichert. Dein Anmeldename: ${state.login}` : 'Kennwort geändert.');
+    });
+  };
 }
 
 function afterCodeChange(d) {
@@ -3787,13 +4081,30 @@ function hideToast() {
 
 /* ---------- Anmeldung (V2, Kapitel 8.10) ---------- */
 
+let loginMode = 'pw';
+function setLoginMode(mode) {
+  loginMode = mode;
+  $('#pwFields').hidden = mode !== 'pw';
+  $('#codeFields').hidden = mode !== 'code';
+  $('#loginSwitch').textContent = mode === 'pw' ? 'Mit Zugangscode anmelden' : 'Mit Anmeldename und Kennwort anmelden';
+  $('#loginErr').textContent = '';
+}
+$('#loginSwitch').addEventListener('click', () => {
+  setLoginMode(loginMode === 'pw' ? 'code' : 'pw');
+  (loginMode === 'pw' ? $('#loginName') : $('#codeInput')).focus();
+});
+
 function showLogin(message) {
   appEl.hidden = true;
   $('#login').hidden = false;
+  $('#loginForm').hidden = false;
+  $('#setupForm').hidden = true;
+  setLoginMode(loginMode);
   $('#loginErr').textContent = message || '';
   $('#codeInput').value = '';
+  $('#loginPw').value = '';
   document.documentElement.style.background = '#b71c1c';
-  setTimeout(() => $('#codeInput').focus(), 50);
+  setTimeout(() => (loginMode === 'pw' ? ($('#loginName').value ? $('#loginPw') : $('#loginName')) : $('#codeInput')).focus(), 50);
 }
 
 function showApp() {
@@ -3813,29 +4124,104 @@ function logout(message) {
   showLogin(message);
 }
 
-$('#loginForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const code = $('#codeInput').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (code.length < 10) { $('#loginErr').textContent = 'Bitte den vollständigen Code eingeben.'; return; }
-
-  const btn = $('#loginBtn');
+/** Nach erfolgreicher Anmeldung: Daten holen und App zeigen. run() meldet an (speichert die Anmeldung). */
+async function signIn(btn, run, errEl) {
+  const label = btn.textContent;
   btn.disabled = true;
   btn.innerHTML = '<span class="spin"></span>Prüfe…';
-  $('#loginErr').textContent = '';
-  store.set(KEY_CODE, code);
+  errEl.textContent = '';
   try {
+    await run();
     applyData(await api('getData'));
     showApp();
     render();
     $('#btnMore').focus();
-    maybeOnboard(); // Installations-Assistent bzw. Frage nach Mitteilungen
+    if (!maybeNagPassword()) maybeOnboard(); // Kennwort-Erinnerung, sonst Installations-Assistent bzw. Mitteilungen
+    return true;
   } catch (err) {
     store.del(KEY_CODE);
-    $('#loginErr').textContent = err.message;
+    errEl.textContent = err.message;
+    return false;
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Anmelden';
+    btn.textContent = label;
   }
+}
+
+$('#loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const typed = loginMode === 'pw' ? $('#loginName').value : $('#codeInput').value;
+  // Einrichtungs-Link eingefügt (z. B. in der Home-Bildschirm-App auf dem iPhone)
+  const setupLink = /setup=([A-Za-z0-9-]+)/i.exec(typed);
+  if (setupLink) return startSetup(setupLink[1]);
+  // auch den ganzen Anmelde-Link einfügen können
+  const fromLink = /code=([A-Za-z0-9-]+)/i.exec(typed);
+
+  if (loginMode === 'pw' && !fromLink) {
+    const login = $('#loginName').value.trim().toLowerCase();
+    const password = $('#loginPw').value;
+    if (!login || !password) { $('#loginErr').textContent = 'Bitte Anmeldename und Kennwort eingeben.'; return; }
+    store.del(KEY_CODE);
+    const ok = await signIn($('#loginBtn'), () => api('login', { login, password }), $('#loginErr'));
+    if (!ok) { $('#loginPw').value = ''; $('#loginPw').focus(); }
+    return;
+  }
+
+  const code = (fromLink ? fromLink[1] : typed).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length < 10) { $('#loginErr').textContent = 'Bitte den vollständigen Code eingeben.'; return; }
+  store.set(KEY_CODE, code);
+  await signIn($('#loginBtn'), async () => {}, $('#loginErr'));
+});
+
+/* ---------- Zugang einrichten (Einrichtungs-Link #setup=…) ---------- */
+
+let setupCode = '';
+async function startSetup(code) {
+  setupCode = String(code).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  appEl.hidden = true;
+  $('#login').hidden = false;
+  $('#loginForm').hidden = true;
+  const form = $('#setupForm');
+  form.hidden = false;
+  document.documentElement.style.background = '#b71c1c';
+  const fields = form.querySelector('.login-fields');
+  fields.hidden = true;
+  $('#setupBtn').hidden = true;
+  $('#setupErr').textContent = '';
+  $('#setupCancel').textContent = 'Abbrechen';
+  $('#setupIntro').innerHTML = '<span class="spin"></span> Prüfe den Link…';
+  try {
+    const d = await api('setupInfo', { setup: setupCode });
+    $('#setupIntro').innerHTML = `Zugang einrichten für <b>${esc(d.name)}</b>. Wähle einen Anmeldenamen und ein Kennwort – damit kommst du künftig auf jedem Gerät rein.`;
+    $('#setupLogin').value = d.login || '';
+    $('#setupPw').value = '';
+    $('#setupPw2').value = '';
+    fields.hidden = false;
+    $('#setupBtn').hidden = false;
+    setTimeout(() => $('#setupPw').focus(), 50);
+  } catch (err) {
+    $('#setupIntro').textContent = err.offline ? err.message : err.message || 'Der Link gilt nicht.';
+    $('#setupCancel').textContent = 'Zur Anmeldung';
+  }
+}
+
+$('#setupForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const login = $('#setupLogin').value.trim().toLowerCase();
+  const password = $('#setupPw').value;
+  const err = $('#setupErr');
+  if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(login)) { err.textContent = 'Anmeldename: 3–30 Zeichen, Kleinbuchstaben, Ziffern, Punkt oder Strich.'; $('#setupLogin').focus(); return; }
+  if (password.length < 8) { err.textContent = 'Das Kennwort braucht mindestens 8 Zeichen.'; $('#setupPw').focus(); return; }
+  if (password !== $('#setupPw2').value) { err.textContent = 'Die beiden Kennwörter sind nicht gleich.'; $('#setupPw2').focus(); return; }
+  const before = store.get(KEY_CODE);
+  const ok = await signIn($('#setupBtn'), () => api('setupAccount', { setup: setupCode, login, password }), err);
+  if (ok) { setupCode = ''; toast(`Eingerichtet. Dein Anmeldename: ${login}`); }
+  else if (before && !store.get(KEY_CODE)) store.set(KEY_CODE, before); // bisherige Anmeldung behalten
+});
+$('#setupCancel').addEventListener('click', () => {
+  setupCode = '';
+  if (store.get(KEY_CODE)) return location.reload();
+  showLogin('');
 });
 
 /* ---------- Start ---------- */
@@ -4070,6 +4456,13 @@ function detectBigText() {
     showLogin('Die App ist noch nicht eingerichtet: In config.js fehlt der Link zur Schnittstelle.');
     $('#loginForm').querySelectorAll('input, button').forEach(el => (el.hidden = true));
     return;
+  }
+
+  // Einrichtungs-Link: …/#setup=XXXX → Anmeldename und Kennwort festlegen
+  const ms = /[#&]setup=([A-Za-z0-9-]+)/.exec(location.hash);
+  if (ms) {
+    history.replaceState(null, '', location.pathname + location.search);
+    return startSetup(ms[1]);
   }
 
   // Anmelde-Link: …/dienstplan/#code=XXXX → Code übernehmen und aus der Adresse entfernen

@@ -309,6 +309,7 @@ async function api(action, data) {
   }
   if (json.role) state.role = json.role;
   if (json.canBook !== undefined) state.canBook = !!json.canBook;
+  if (json.team !== undefined) state.team = !!json.team;
   if (!json.ok) {
     const err = new Error(json.error || 'Unbekannter Fehler.');
     err.auth = !!json.auth;
@@ -333,7 +334,7 @@ function applyData(d) {
   state.loadError = null;
   store.set(KEY_DATA, JSON.stringify({
     events: state.events, categoryList: state.categoryList, unitGroups: state.unitGroups,
-    today: state.today, user: state.user, role: state.role, canBook: state.canBook, codeCount: state.codeCount, loadedAt: state.loadedAt,
+    today: state.today, user: state.user, role: state.role, canBook: state.canBook, team: state.team, codeCount: state.codeCount, loadedAt: state.loadedAt,
   }));
 }
 
@@ -2685,6 +2686,7 @@ function renderMore() {
         <span class="avatar" aria-hidden="true">${esc((state.user || '?').trim().charAt(0).toUpperCase())}</span>
         <span class="grow"><b>${esc(state.user || 'Unbekannt')}</b><small>Angemeldet${roleLabel ? ` · ${esc(roleLabel)}` : ''}${state.canBook && !admin ? ' · Fahrzeuge buchen' : ''}</small></span>
       </div>
+      <button class="opt" type="button" id="xDevice">${icon('phone', 20)}<span class="grow">Auf anderem Gerät anmelden<small>QR-Code scannen oder Link schicken – z. B. neues Handy oder Home-Bildschirm-App</small></span>${icon('chevronRight', 18)}</button>
     </div>
 
     <div class="stack">
@@ -2733,6 +2735,7 @@ function renderMore() {
 `;
 
   $('#xPdf').onclick = () => openPdfSheet();
+  $('#xDevice').onclick = () => openDeviceSheet();
   $('#xUnits').onclick = () => openUnitsSheet();
   bindPushSection();
   bindInstallRow();
@@ -3625,30 +3628,90 @@ function openNewCodeSheet() {
 }
 
 /** Code einmalig groß anzeigen, Link teilen (navigator.share, sonst Kopieren). */
-function showCreatedCode(d, name, role, team) {
+function showCreatedCode(d, name, role, team, title) {
   renderPage();
-  const link = d.link;
+  const link = appLink(d.code);
   openSheet(`<div class="sheet-scroll">
     ${grip}
     <div>
-      <h2 id="sheetTitle">${team ? 'Neuer Mannschafts-Code' : 'Zugangscode erstellt'}</h2>
+      <h2 id="sheetTitle">${esc(title || (team ? 'Neuer Mannschafts-Code' : 'Zugangscode erstellt'))}</h2>
       <p class="sub">${esc(name)} · ${esc(ROLE_INFO[role] ? ROLE_INFO[role].label : role)}</p>
     </div>
+    <div class="qr-box" id="qrBox" aria-hidden="true"></div>
     <p class="code-big" aria-label="Code ${esc(d.code.split('').join(' '))}">${esc(d.code)}</p>
-    <div class="note warn">${icon('info', 18)}<span>Der Code wird nur jetzt angezeigt. Teile den Link nur mit ${team ? 'der Mannschaft' : 'dieser Person'} – er funktioniert wie ein Passwort.</span></div>
+    <div class="note warn">${icon('info', 18)}<span>Der Code wird nur jetzt angezeigt. Teile den Link nur mit ${team ? 'der Mannschaft' : 'dieser Person'} – er funktioniert wie ein Passwort. Steht ${team ? 'jemand' : 'die Person'} neben dir, kann ${team ? 'er' : 'sie'} auch einfach den QR-Code mit der Handy-Kamera scannen.</span></div>
     <div class="actions">
       <button class="btn primary" type="button" id="shareLink" data-autofocus>${icon('share', 20)}Link teilen</button>
       <button class="btn small" type="button" id="doneLink">Fertig</button>
     </div>
   </div>`);
+  fillQr($('#qrBox'), link);
   $('#shareLink').onclick = () => shareLink(link, team);
   $('#doneLink').onclick = () => closeSheet();
 }
 
-async function shareLink(link, team) {
+/** Anmelde-Link mit der Adresse, unter der die App gerade läuft (eigene Domain, Vorschau …). */
+function appLink(code) {
+  return `${location.origin}${location.pathname}#code=${String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/(.{4})(?=.)/g, '$1-')}`;
+}
+
+/** QR-Code als SVG in el; die Bibliothek (vendor/qrcode.js, ~55 KB) wird erst beim ersten Mal geladen. */
+async function fillQr(el, text) {
+  if (!el) return;
+  try {
+    if (typeof window.qrcode !== 'function') {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'vendor/qrcode.js';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('QR-Baustein nicht geladen'));
+        document.head.appendChild(s);
+      });
+    }
+    const qr = window.qrcode(0, 'M');
+    qr.addData(text);
+    qr.make();
+    el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  } catch (e) {
+    el.hidden = true; // ohne QR bleiben Code und „Link teilen“
+  }
+}
+
+/** Mehr → „Auf anderem Gerät anmelden“: eigener Zugang als QR-Code, Link und Code. */
+function openDeviceSheet() {
+  const raw = store.get(KEY_CODE) || '';
+  if (!raw) return toast('Kein Zugangscode auf diesem Gerät gespeichert.', true);
+  const link = appLink(raw);
+  const pretty = raw.replace(/(.{4})(?=.)/g, '$1-');
+  const team = !!state.team;
+  openSheet(`<div class="sheet-scroll">
+      ${grip}
+      <div class="sheet-head"><div><h2 id="sheetTitle">Auf anderem Gerät anmelden</h2>
+        <p class="sub">Auf dem anderen Gerät die Kamera öffnen und den Code scannen – fertig.</p></div>${closeBtn()}</div>
+      <div class="qr-box" id="qrBox" role="img" aria-label="QR-Code mit deinem Anmelde-Link"></div>
+      <details class="code-more">
+        <summary>Code anzeigen</summary>
+        <p class="code-big" aria-label="Code ${esc(pretty.split('').join(' '))}">${esc(pretty)}</p>
+      </details>
+      <div class="note">${icon('info', 18)}<span>${team
+        ? 'Das ist der gemeinsame Lese-Link der Mannschaft.'
+        : 'Der Link ist dein persönlicher Zugang und funktioniert wie ein Passwort – schick ihn nur an dich selbst.'}
+        Auf dem iPhone braucht die App auf dem Home-Bildschirm eine eigene Anmeldung: dort den Code eingeben oder den Link aus der Zwischenablage einfügen.</span></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn small" type="button" id="devCopy" style="flex:1">${icon('copy', 18)}Kopieren</button>
+      <button class="btn primary" type="button" id="devShare" style="flex:2">${icon('share', 20)}Link teilen</button>
+    </div>`);
+  bindClose();
+  fillQr($('#qrBox'), link);
+  $('#devShare').onclick = () => shareLink(link, team, true);
+  $('#devCopy').onclick = () => copyText(link);
+}
+
+async function shareLink(link, team, own) {
   const text = team
     ? 'Zugang zum Dienstplan der Feuerwehr (nur lesen):'
-    : 'Dein persönlicher Zugang zum Dienstplan der Feuerwehr:';
+    : own ? 'Mein Zugang zum Dienstplan der Feuerwehr:' : 'Dein persönlicher Zugang zum Dienstplan der Feuerwehr:';
   if (navigator.share) {
     try {
       await navigator.share({ title: 'Dienstplan', text, url: link });
@@ -3700,6 +3763,7 @@ function openCodeSheet(c) {
     </div>
     <div class="sheet-foot column">
       <button class="btn primary" type="button" id="csSave">Speichern</button>
+      ${team || c.blocked ? '' : `<button class="btn small" type="button" id="csRotate">${icon('refresh', 18)}Neuen Link erzeugen</button>`}
       ${team || self ? '' : c.blocked
         ? '<button class="btn small" type="button" id="csUnblock">Entsperren</button>'
         : '<button class="btn small" type="button" id="csBlock">Sperren</button>'}
@@ -3720,6 +3784,19 @@ function openCodeSheet(c) {
     if (Object.keys(changes).length === 1) return closeSheet();
     mutate(e.currentTarget, 'updateCode', changes, afterCodeChange);
   };
+  const rotate = $('#csRotate');
+  if (rotate) rotate.onclick = () => confirmAct({
+    title: `Neuen Link für „${c.name}“?`,
+    text: self
+      ? 'Dein bisheriger Code funktioniert danach nicht mehr – auch nicht auf deinen anderen Geräten. Dieses Gerät übernimmt den neuen Code automatisch.'
+      : 'Der bisherige Code funktioniert danach nicht mehr. Name, Rolle und Mitteilungen bleiben. Den neuen Link kannst du gleich verschicken.',
+    label: 'Neuen Link erzeugen', cls: 'primary',
+    onYes: btn => mutate(btn, 'rotateCode', { id: c.id }, d => {
+      if (d.rotated && d.rotated.self) store.set(KEY_CODE, String(d.code).toUpperCase().replace(/[^A-Z0-9]/g, ''));
+      showCreatedCode(d, c.name, c.role, false, 'Neuer Link');
+    }),
+    back: () => openCodeSheet(c),
+  });
   const block = $('#csBlock');
   if (block) block.onclick = () => confirmAct({
     title: `„${c.name}“ sperren?`,
@@ -3815,7 +3892,10 @@ function logout(message) {
 
 $('#loginForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const code = $('#codeInput').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  // auch den ganzen Anmelde-Link einfügen können (z. B. auf dem iPhone in der Home-Bildschirm-App)
+  const typed = $('#codeInput').value;
+  const fromLink = /code=([A-Za-z0-9-]+)/i.exec(typed);
+  const code = (fromLink ? fromLink[1] : typed).toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length < 10) { $('#loginErr').textContent = 'Bitte den vollständigen Code eingeben.'; return; }
 
   const btn = $('#loginBtn');

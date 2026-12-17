@@ -21,7 +21,7 @@
 const WEBAPP = {
   // Stand der Schnittstelle – erscheint beim Aufruf der /exec-Adresse im Browser.
   // So lässt sich prüfen, ob die neue Version wirklich bereitgestellt ist.
-  VERSION: '8.4 (Farbe bleibt bei Freigabe)',
+  VERSION: '8.5 (Neuer Link für persönliche Codes)',
 
   // Adresse der App auf GitHub Pages (für die Anmelde-Links)
   APP_URL: 'https://lars-menke.github.io/dienstplan/',
@@ -86,7 +86,7 @@ function doPost(e) {
 
 /** Steht in jeder Antwort (V2, Kapitel 5.1). `user` bleibt für die Live-App erhalten. */
 function userInfo_(user) {
-  return { role: user.role, userName: user.name, user: user.name, canBook: user.role === 'admin' || !!user.book };
+  return { role: user.role, userName: user.name, user: user.name, canBook: user.role === 'admin' || !!user.book, team: !!user.team };
 }
 
 function handleAction_(action, data, user) {
@@ -104,6 +104,7 @@ function handleAction_(action, data, user) {
     case 'updateCode': return updateCode_(data, user);
     case 'deleteCode': return deleteCode_(data, user);
     case 'rotateTeamCode': return rotateTeamCode_(user);
+    case 'rotateCode': return rotateCode_(data, user);
     default: throw new Error(`Unbekannte Aktion: ${action}`);
   }
 }
@@ -159,6 +160,7 @@ function requiredRole_(action, data) {
     case 'updateCode':
     case 'deleteCode':
     case 'rotateTeamCode':
+    case 'rotateCode':
       return 'admin';
     default:
       return 'admin';
@@ -245,7 +247,7 @@ function authenticate_(code) {
   if (!entry || entry.blocked) return authFail_();
 
   touchLastUsed_(entry);
-  return { id: entry.id, name: entry.name, role: entry.team ? 'read' : normalizeRole_(entry.role), book: !entry.team && !!entry.book };
+  return { id: entry.id, name: entry.name, role: entry.team ? 'read' : normalizeRole_(entry.role), book: !entry.team && !!entry.book, team: !!entry.team };
 }
 
 function authFail_() {
@@ -900,6 +902,34 @@ function rotateTeamCode_(user) {
     message: result.isNew ? 'Mannschafts-Code erzeugt.' : 'Neuer Mannschafts-Code erzeugt. Der alte funktioniert nicht mehr.',
     code: formatCode_(result.code),
     link: codeLink_(result.code),
+  });
+}
+
+/**
+ * { id } – persönlichem Code einen neuen Wert geben, der alte ist sofort ungültig.
+ * Name, Rolle, Buchungsrecht und ID (Mitteilungen hängen daran) bleiben. Beim eigenen Code
+ * meldet `self` der App, dass sie den neuen Code übernehmen muss.
+ */
+function rotateCode_(data, user) {
+  const result = withCodeStore_(store => {
+    const entry = store.find(c => c.id === data.id);
+    if (!entry) throw new Error('Diesen Code gibt es nicht mehr. Bitte neu laden.');
+    if (entry.team) throw new Error('Den Mannschafts-Code bitte über „Neu erzeugen“ bei der Mannschaft ändern.');
+    if (entry.blocked) throw new Error('Der Code ist gesperrt. Bitte erst entsperren.');
+    let code;
+    let hash;
+    do {
+      code = generateCode_();
+      hash = hashCode_(code);
+    } while (store.some(c => c.hash === hash));
+    Object.assign(entry, { hash, hint: codeHint_(code), created: new Date().toISOString(), lastUsed: null });
+    return { code, name: entry.name, role: normalizeRole_(entry.role), self: entry.id === user.id };
+  });
+  return listCodes_(user, {
+    message: `Neuer Link für „${result.name}“ erzeugt. Der alte funktioniert nicht mehr.`,
+    code: formatCode_(result.code),
+    link: codeLink_(result.code),
+    rotated: { name: result.name, role: result.role, self: result.self },
   });
 }
 

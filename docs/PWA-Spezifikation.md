@@ -160,7 +160,13 @@ Die **Dienstplan-PWA** ist eine Handy-App, mit der die Termine einer freiwillige
 
 - Format: 20 Zeichen aus 31 eindeutig lesbaren Zeichen (ohne 0/O, 1/I/L), angezeigt als `XXXX-XXXX-XXXX-XXXX-XXXX`.
 - Der **vollständige Code ist nur direkt nach dem Erstellen sichtbar** (auch der Link). Danach nur noch der Hinweis.
-- Anmelde-Link: `https://lars-menke.github.io/dienstplan/#code=XXXXXXXXXXXXXXXXXXXX` – meldet beim Öffnen direkt an; der Code wird aus der Adresse entfernt.
+- Anmelde-Link: `<App-Adresse>#code=XXXX-XXXX-XXXX-XXXX-XXXX` – meldet beim Öffnen direkt an; der Code wird aus der Adresse entfernt. Die App baut Links und QR-Codes mit der Adresse, unter der sie gerade läuft (eigene Domain).
+- Im Anmeldefeld darf statt des Codes auch der ganze Link stehen (wird erkannt).
+
+### 5.1a Code verloren – Wege zurück
+- **Anderes Gerät noch angemeldet:** Mehr → „Auf anderem Gerät anmelden“ zeigt den eigenen Anmelde-Link als QR-Code (zum Abscannen mit der Kamera), dazu [Kopieren], [Link teilen] und auf Wunsch den Code. Funktioniert für alle Rollen; beim Mannschafts-Code mit Hinweis „gemeinsamer Lese-Link“. Die QR-Bibliothek (`vendor/qrcode.js`) wird erst beim Öffnen geladen.
+- **Persönlicher Code:** Admin → Zugangscodes → Code antippen → [Neuen Link erzeugen] (Schnittstelle `rotateCode`): neuer Code, der alte ist sofort ungültig; Name, Rolle, Buchungsrecht und ID (Mitteilungen) bleiben. Beim eigenen Code übernimmt das Gerät den neuen Code automatisch. Gesperrte Codes erst entsperren.
+- **Anmeldeseite:** aufklappbare Hilfe „Code vergessen?“ mit den drei Wegen (QR vom anderen Gerät, Mannschafts-Link aus der WhatsApp-Gruppe, Admin um neuen Link bitten).
 
 ### 5.2 Schutzregeln
 - Den **eigenen Code** kann man weder sperren, herabstufen noch löschen.
@@ -369,12 +375,12 @@ Sheet: Name; Farbraster (6 Spalten, Auswahl mit Ring + Haken; Mandarine/Graphit 
 ### 9.9 Zugangscodes (`Zugangscodes`, `CodeNeu`)
 - **Mannschaft:** Badge „Lesen“, Hinweis `K7QM-····-····-····-H2XP`, „Gemeinsamer Code · zuletzt genutzt …“, Hinweis zum Link, [Neu erzeugen] (mit Bestätigung) und [Bearbeiten] (Name, Löschen). Ohne Mannschafts-Code: [Mannschafts-Code erzeugen].
 - **Persönliche Codes:** Name (durchgestrichen, wenn gesperrt), „Dieses Gerät“ / „zuletzt genutzt …“ / „gesperrt am …“, Rollen-Badge (Admin dunkel bzw. gelb, Schreiben blau, Lesen/Gesperrt grau).
-- Antippen: Name, Rolle, [Speichern], [Sperren]/[Entsperren], [Löschen] (mit Bestätigung); beim eigenen Code nur Name.
+- Antippen: Name, Rolle, [Speichern], [Neuen Link erzeugen] (mit Bestätigung, nicht bei gesperrten Codes), [Sperren]/[Entsperren], [Löschen] (mit Bestätigung); beim eigenen Code nur Name und [Neuen Link erzeugen].
 - FAB „+ Code“: „Für wen?“, Rolle mit Erklärung, Hinweis „nur einmal vollständig angezeigt“, [Code erstellen].
-- Nach dem Erstellen/Erzeugen: Code groß in Monospace, [Link teilen] (`navigator.share`, sonst Kopieren), [Fertig].
+- Nach dem Erstellen/Erzeugen: QR-Code des Links (zum Abscannen, wenn die Person daneben steht), Code groß in Monospace, [Link teilen] (`navigator.share`, sonst Kopieren), [Fertig].
 
 ### 9.10 Bestätigungen
-Einheitliches Sheet: Titel, ein erklärender Satz, [Aktion] (primär), [Zurück]. Für: Absagen (aus Details), Löschen (einzeln und mehrere aus der Tabelle), Wieder aktivieren mit Folgetermin, Abmelden, Kategorie löschen, Code sperren/löschen, Mannschafts-Code neu erzeugen/löschen.
+Einheitliches Sheet: Titel, ein erklärender Satz, [Aktion] (primär), [Zurück]. Für: Absagen (aus Details), Löschen (einzeln und mehrere aus der Tabelle), Wieder aktivieren mit Folgetermin, Abmelden, Kategorie löschen, Code sperren/löschen, persönlichen Code neu erzeugen, Mannschafts-Code neu erzeugen/löschen.
 
 ### 9.11 Tabellenansicht (`Tabelle`, Schreiben/Admin, ab 768 px)
 - Dritter Eintrag im Umschalter; auf schmalen Geräten und für Lesen ausgeblendet (wird das Fenster schmaler, springt die App zur Liste). Inhalt bis 1240 px breit; die Tabelle scrollt in sich, die Kopfzeile bleibt stehen.
@@ -821,3 +827,4 @@ Das Sheet (dieselbe Datei wie früher) ist seit V3 **nur noch Rückfallebene**:
 | 15.12.2026 | **Farbe bei Freigabe** (Backend 8.4): Google lässt beim Verschieben aus dem Entwürfe-Kalender die Terminfarbe fallen; die Freigabe setzt danach Kategorie- bzw. Statusfarbe neu. Bereits freigegebene Termine ohne Farbe werden einmalig im Hintergrund nachgezogen (`BESCHREIBUNG_AUFBAU` = '3') |
 | 15.12.2026 | Tabelle: Knopf „Exportieren“ ersetzt durch Menü **„Daten“** (nur Admin) mit „Exportieren“ (Termine wie gefiltert, Excel oder CSV) und „Termine importieren“; Tastatur: Pfeile, Pos1/Ende, Esc, Klick daneben schließt. Unter Mehr → Verwaltung steht „Termine importieren“ nur noch, wo es keine Tabelle gibt (schmaler als 768 px) (Cache `dienstplan-v82`) |
 | 17.12.2026 | Installations-Hinweis iPhone/Safari: neuer erster Schritt „Tippe unten in der Adressleiste auf ☰ (je nach Ansicht auch ···)“, erst danach „Teilen“ – in der aktuellen Safari-Leiste ist „Teilen“ nicht direkt sichtbar (Cache `dienstplan-v83`) |
+| 17.12.2026 | **Anmeldung einfacher** (Backend 8.5): Mehr → „Auf anderem Gerät anmelden“ mit QR-Code, Kopieren und Teilen; Admin kann persönlichen Codes einen neuen Link geben (`rotateCode`, ID und Mitteilungen bleiben, eigener Code wird auf dem Gerät übernommen); QR-Code auch nach dem Erstellen; Anmeldeseite mit „Code vergessen?“ und erkennt eingefügte Links; Antworten melden `team` (Mannschafts-Code). QR-Bibliothek `vendor/qrcode.js` (qrcode-generator 1.4.4, MIT) (Cache `dienstplan-v84`) |

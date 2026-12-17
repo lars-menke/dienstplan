@@ -244,7 +244,9 @@ function applyTheme() {
   const root = document.documentElement;
   root.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
   if (t === 'dark') root.setAttribute('data-palette', 'ink'); else root.removeAttribute('data-palette');
-  document.querySelector('meta[name="theme-color"]').setAttribute('content', THEME_COLORS[t]);
+  // während der Start-Animation bleibt die Leiste rot; die Farbe wird danach gesetzt (index.html)
+  if (root.classList.contains('splash-on') && !root.classList.contains('splash-out')) root.setAttribute('data-theme-color', THEME_COLORS[t]);
+  else document.querySelector('meta[name="theme-color"]').setAttribute('content', THEME_COLORS[t]);
 }
 
 function setThemePref(pref) {
@@ -3971,6 +3973,7 @@ function fmtIsoDay(iso) {
 /** Erinnerung für alle, die noch mit persönlichem Code angemeldet sind (Stichtag gesetzt).
  *  „Später“ blendet sie für einen Tag aus; in der letzten Woche gibt es kein „Später“ mehr. */
 function maybeNagPassword() {
+  if (document.documentElement.classList.contains('splash-on')) { setTimeout(maybeNagPassword, 500); return false; }
   if (!state.pwDue || state.account || state.team || appEl.hidden || state.page || !sheetEl.hidden || state.busy) return false;
   const must = dayDiff(state.pwDue) <= 7;
   const later = Number(store.get(KEY_PW_LATER) || 0);
@@ -4114,6 +4117,7 @@ function showApp() {
   $('#login').hidden = true;
   appEl.hidden = false;
   document.documentElement.style.background = '';
+  applyTheme(); // Statusleiste wieder in der Theme-Farbe (Anmeldung/Start-Animation waren rot)
 }
 
 function logout(message) {

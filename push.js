@@ -8,7 +8,7 @@
 
 const KEY_PUSH = 'dienstplan.push';                 // { prefs, key } dieses Geräts
 const KEY_PUSH_ASKED = 'dienstplan.pushAsked';      // Frage „Mitteilungen einschalten?“ schon gestellt
-const KEY_INSTALL_SEEN = 'dienstplan.installSeen';  // Installations-Assistent schon gezeigt
+// KEY_INSTALL_SEEN steht in app.js (wird dort schon beim Start gebraucht)
 const PUSH_DEFAULTS = { changes: true, remind: 'evening', vehicles: true };
 
 const pushState = { sub: null, prefs: null, key: null, busy: false, checkedAt: 0 };

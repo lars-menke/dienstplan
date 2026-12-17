@@ -1620,3 +1620,4 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
 .login:has(#setupForm:not([hidden])) .login-hero { flex: 0 0 auto; padding: 8px 0 20px; gap: 12px; }
 .login:has(#setupForm:not([hidden])) .login-hero > p { display: none; }
 .login:has(#setupForm:not([hidden])) .login-logo { width: 56px; height: 56px; border-radius: 16px; }
+#installSheet .link-btn { align-self: center; min-height: 44px; font-size: 0.8125rem; font-weight: 500; color: var(--text-2); }

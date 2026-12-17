@@ -372,7 +372,8 @@ function bindInstallBar() {
 }
 
 function openInstall() {
-  store.set(KEY_INSTALL_SEEN, '1');
+  if (store.get(KEY_INSTALL_SEEN) !== 'never') store.set(KEY_INSTALL_SEEN, '1');
+  store.set(KEY_INSTALL_AT, String(Date.now()));
   const p = platformInfo();
   if (p.standalone) { toast('Die App ist schon installiert.'); return; }
   const g = installSteps(p);
@@ -398,6 +399,7 @@ function openInstall() {
       <button class="btn${g.prompt ? '' : ' primary'}" type="button" id="iLater" ${g.prompt ? '' : 'data-autofocus'}>${g.prompt ? 'Später' : 'Verstanden'}</button>
     </div>
     <p class="small-note center">Findest du jederzeit wieder unter Mehr → App installieren.</p>
+    ${p.os !== 'desktop' && store.get(KEY_INSTALL_SEEN) !== 'never' ? '<button class="link-btn center" type="button" id="iNever">Nicht mehr anzeigen – ich bleibe im Browser</button>' : ''}
   </div>`);
   const go = document.getElementById('iGo');
   if (go) go.onclick = async () => {
@@ -409,6 +411,8 @@ function openInstall() {
     closeSheet();
   };
   document.getElementById('iLater').onclick = () => { closeSheet(); render(); }; // Liste zeigt danach den Hinweis-Streifen
+  const never = document.getElementById('iNever');
+  if (never) never.onclick = () => { store.set(KEY_INSTALL_SEEN, 'never'); closeSheet(); render(); toast('Kommt nicht mehr von selbst. Die Anleitung findest du unter Mehr → App installieren.'); };
   const cp = document.getElementById('iCopy');
   if (cp) cp.onclick = async () => {
     try {
@@ -442,12 +446,23 @@ function openPushAsk() {
   document.getElementById('paNo').onclick = () => closeSheet();
 }
 
+/** Installations-Anleitung fällig? Handy im Browser: bei jedem Öffnen (höchstens alle 6 Stunden),
+ *  bis „Nicht mehr anzeigen“; Rechner: nur einmal. */
+const KEY_INSTALL_AT = 'dienstplan.installShownAt';
+function installDue(p) {
+  if (p.standalone || (p.os === 'desktop' && p.browser === 'firefox')) return false;
+  const seen = store.get(KEY_INSTALL_SEEN);
+  if (p.os === 'desktop') return !seen;
+  if (seen === 'never') return false;
+  return !seen || Date.now() - Number(store.get(KEY_INSTALL_AT) || 0) > 6 * 3600e3;
+}
+
 /** Nach der Anmeldung bzw. beim Start: höchstens eine Frage auf einmal. */
 function maybeOnboard() {
   setTimeout(() => {
     if (!store.get(KEY_CODE) || appEl.hidden || state.page || !sheetEl.hidden) return;
     const p = platformInfo();
-    if (!p.standalone && !store.get(KEY_INSTALL_SEEN) && !(p.os === 'desktop' && p.browser === 'firefox')) {
+    if (installDue(p)) {
       openInstall();
       return;
     }
@@ -457,6 +472,10 @@ function maybeOnboard() {
     }
   }, 900);
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && installDue(platformInfo())) maybeOnboard();
+});
 
 /* ---------- Service-Worker-Nachrichten ---------- */
 

@@ -157,16 +157,29 @@ Die **Dienstplan-PWA** ist eine Handy-App, mit der die Termine einer freiwillige
 | `hint` | `K7QM…H2XP` | erste und letzte 4 Zeichen, nur zur Anzeige |
 | `blocked` | `false` / ISO-Zeit | gesperrt seit |
 | `created`, `lastUsed` | ISO-Zeit | `lastUsed` höchstens stündlich geschrieben |
+| `login` | `lars.muster` | Anmeldename (klein, eindeutig, 3–30 Zeichen `a-z0-9._-`) |
+| `pw` | `{salt, hash, iter}` | Kennwort nur als gesalzener, 2000-fach verketteter HMAC-SHA-256 |
+| `setup` | `{hash, exp}` | offener Einrichtungs-Link (nur Hash, einmalig, 14 Tage) |
+| `tv` | `3` | Zähler; erhöhen meldet alle Geräte ab |
+| `fails`, `lockUntil` | | nach 5 Fehlversuchen 15 Minuten gesperrt |
+
+- Gespeichert gestückelt: `ZUGANGSCODES_V2_TEILE = n`, Teile `ZUGANGSCODES_V2_1 … _n` (je höchstens 8000 Zeichen; eine Script-Eigenschaft fasst nur ~9 KB). `ZUGANGSCODES_V2` selbst bleibt als Markierung „migriert“ (`[]`); das alte Einzelformat wird weiter gelesen.
 
 - Format: 20 Zeichen aus 31 eindeutig lesbaren Zeichen (ohne 0/O, 1/I/L), angezeigt als `XXXX-XXXX-XXXX-XXXX-XXXX`.
 - Der **vollständige Code ist nur direkt nach dem Erstellen sichtbar** (auch der Link). Danach nur noch der Hinweis.
 - Anmelde-Link: `<App-Adresse>#code=XXXX-XXXX-XXXX-XXXX-XXXX` – meldet beim Öffnen direkt an; der Code wird aus der Adresse entfernt. Die App baut Links und QR-Codes mit der Adresse, unter der sie gerade läuft (eigene Domain).
 - Im Anmeldefeld darf statt des Codes auch der ganze Link stehen (wird erkannt).
 
-### 5.1a Code verloren – Wege zurück
-- **Anderes Gerät noch angemeldet:** Mehr → „Auf anderem Gerät anmelden“ zeigt den eigenen Anmelde-Link als QR-Code (zum Abscannen mit der Kamera), dazu [Kopieren], [Link teilen] und auf Wunsch den Code. Funktioniert für alle Rollen; beim Mannschafts-Code mit Hinweis „gemeinsamer Lese-Link“. Die QR-Bibliothek (`vendor/qrcode.js`) wird erst beim Öffnen geladen.
-- **Persönlicher Code:** Admin → Zugangscodes → Code antippen → [Neuen Link erzeugen] (Schnittstelle `rotateCode`): neuer Code, der alte ist sofort ungültig; Name, Rolle, Buchungsrecht und ID (Mitteilungen) bleiben. Beim eigenen Code übernimmt das Gerät den neuen Code automatisch. Gesperrte Codes erst entsperren.
-- **Anmeldeseite:** aufklappbare Hilfe „Code vergessen?“ mit den drei Wegen (QR vom anderen Gerät, Mannschafts-Link aus der WhatsApp-Gruppe, Admin um neuen Link bitten).
+### 5.1a Anmeldename und Kennwort (Backend 9.0, `Konten.gs`)
+- **Persönliche Zugänge** melden sich mit Anmeldename + Kennwort an (mind. 8 Zeichen, darf den Anmeldenamen nicht enthalten). Die **Mannschaft** bleibt beim gemeinsamen Lese-Link (`#code=`).
+- **Einrichtungs-Link** `<App-Adresse>#setup=XXXX-…` (Admin erzeugt ihn, einmalig, 14 Tage): zeigt „Zugang einrichten für <Name>“, Vorschlag für den Anmeldenamen (`lars.muster`), Kennwort zweimal. Danach ist das Gerät angemeldet, alle anderen Geräte sind abgemeldet. Derselbe Link setzt ein vergessenes Kennwort zurück (das alte gilt bis dahin weiter).
+- **Anmeldung auf dem Gerät:** signiert `S1.<daten>.<HMAC>` (Schlüssel `SITZUNG_SCHLUESSEL` in den Script-Eigenschaften, beim ersten Mal erzeugt), gilt 365 Tage und wird ab weniger als 180 Tagen Restlaufzeit mit einer Antwort (`session`) erneuert. Steht in der App dort, wo früher der Code stand.
+- **Offene Aktionen** (ohne Anmeldung): `login {login, password}`, `setupInfo {setup}`, `setupAccount {setup, login, password}`.
+- **Eigenes Konto** (Mehr): „Kennwort ändern“ (`changePassword`, bisheriges Kennwort nötig), „Auf allen anderen Geräten abmelden“ (`logoutEverywhereSelf`). Wer noch mit Code angemeldet ist, sieht „Kennwort festlegen“ (Anmeldename wählen; der Code ist der Nachweis).
+- **Admin:** `createSetup {id}`, `logoutEverywhere {id}`, `setCodeLogin {enabled}`. „Person anlegen“ (`createCode`) erzeugt keinen Code mehr, sondern gleich einen Einrichtungs-Link.
+- **Harter Schnitt:** `setCodeLogin {enabled:false}` setzt `CODES_PERSOENLICH_AUS = 1` → persönliche Codes werden abgewiesen („Bitte mit Anmeldename und Kennwort anmelden“), der Mannschafts-Code gilt weiter. Abschalten geht nur, wenn der Admin selbst schon ein Kennwort hat (sonst Aussperren).
+- **Anmeldeseite:** Anmeldename + Kennwort (für Passwort-Manager `autocomplete`), darunter „Mit Zugangscode anmelden“ (Mannschaft, Übergang) und „Kennwort vergessen?“. Eingefügte `#code=`- und `#setup=`-Links werden erkannt.
+- Auf anderem Gerät anmelden (QR des eigenen Links) gibt es nur noch für Code-Anmeldungen (v. a. Mannschaft).
 
 ### 5.2 Schutzregeln
 - Den **eigenen Code** kann man weder sperren, herabstufen noch löschen.
@@ -372,15 +385,15 @@ Avatar mit Initiale, „Angemeldet als **Lars**“ (+ „ADMIN“); **Darstellun
 Seite: Liste mit Farbkreis, Name, „Tomate · 38 Termine“ bzw. „nicht genutzt“; gestrichelter Knopf [Kategorie hinzufügen]; Info-Kasten (Farbe + Beschreibungszeile).
 Sheet: Name; Farbraster (6 Spalten, Auswahl mit Ring + Haken; Mandarine/Graphit gestrichelt und gesperrt); Hinweis zu betroffenen Terminen; [Abbrechen] [Speichern]; [Löschen] deaktiviert, solange genutzt.
 
-### 9.9 Zugangscodes (`Zugangscodes`, `CodeNeu`)
+### 9.9 Zugänge (`Zugangscodes`, `CodeNeu`)
 - **Mannschaft:** Badge „Lesen“, Hinweis `K7QM-····-····-····-H2XP`, „Gemeinsamer Code · zuletzt genutzt …“, Hinweis zum Link, [Neu erzeugen] (mit Bestätigung) und [Bearbeiten] (Name, Löschen). Ohne Mannschafts-Code: [Mannschafts-Code erzeugen].
-- **Persönliche Codes:** Name (durchgestrichen, wenn gesperrt), „Dieses Gerät“ / „zuletzt genutzt …“ / „gesperrt am …“, Rollen-Badge (Admin dunkel bzw. gelb, Schreiben blau, Lesen/Gesperrt grau).
-- Antippen: Name, Rolle, [Speichern], [Neuen Link erzeugen] (mit Bestätigung, nicht bei gesperrten Codes), [Sperren]/[Entsperren], [Löschen] (mit Bestätigung); beim eigenen Code nur Name und [Neuen Link erzeugen].
-- FAB „+ Code“: „Für wen?“, Rolle mit Erklärung, Hinweis „nur einmal vollständig angezeigt“, [Code erstellen].
-- Nach dem Erstellen/Erzeugen: QR-Code des Links (zum Abscannen, wenn die Person daneben steht), Code groß in Monospace, [Link teilen] (`navigator.share`, sonst Kopieren), [Fertig].
+- **Personen:** Punkt für den Stand (grün = Kennwort, gelb = Einrichtung offen, Ring = nur Code, grau = noch nichts), Name (durchgestrichen, wenn gesperrt), Anmeldename bzw. Stand · „zuletzt …“ / „du“, Rollen-Badge.
+- Antippen: Anmeldename/Stand, zuletzt angemeldet, ggf. „alter Code … gilt noch“; Name, Rolle, Buchungsrecht, [Speichern], [Einrichtungs-Link erzeugen] bzw. [Kennwort zurücksetzen (Link)], [Auf allen Geräten abmelden] (nur mit Kennwort), [Sperren]/[Entsperren], [Löschen]. Bei sich selbst nur Name/Rolle (Kennwort über Mehr).
+- **Umstellung auf Kennwort:** „n von m haben ein Kennwort“ und [Persönliche Codes abschalten] (Bestätigung nennt, wie viele noch kein Kennwort haben) bzw. [Persönliche Codes wieder erlauben].
+- FAB „+ Person“: „Für wen?“, Rolle, Buchungsrecht, [Anlegen] → Einrichtungs-Link als QR-Code, [Link teilen], [Fertig].
 
 ### 9.10 Bestätigungen
-Einheitliches Sheet: Titel, ein erklärender Satz, [Aktion] (primär), [Zurück]. Für: Absagen (aus Details), Löschen (einzeln und mehrere aus der Tabelle), Wieder aktivieren mit Folgetermin, Abmelden, Kategorie löschen, Code sperren/löschen, persönlichen Code neu erzeugen, Mannschafts-Code neu erzeugen/löschen.
+Einheitliches Sheet: Titel, ein erklärender Satz, [Aktion] (primär), [Zurück]. Für: Absagen (aus Details), Löschen (einzeln und mehrere aus der Tabelle), Wieder aktivieren mit Folgetermin, Abmelden, Kategorie löschen, Person sperren/löschen/überall abmelden, persönliche Codes abschalten, Mannschafts-Code neu erzeugen/löschen.
 
 ### 9.11 Tabellenansicht (`Tabelle`, Schreiben/Admin, ab 768 px)
 - Dritter Eintrag im Umschalter; auf schmalen Geräten und für Lesen ausgeblendet (wird das Fenster schmaler, springt die App zur Liste). Inhalt bis 1240 px breit; die Tabelle scrollt in sich, die Kopfzeile bleibt stehen.
@@ -828,3 +841,4 @@ Das Sheet (dieselbe Datei wie früher) ist seit V3 **nur noch Rückfallebene**:
 | 15.12.2026 | Tabelle: Knopf „Exportieren“ ersetzt durch Menü **„Daten“** (nur Admin) mit „Exportieren“ (Termine wie gefiltert, Excel oder CSV) und „Termine importieren“; Tastatur: Pfeile, Pos1/Ende, Esc, Klick daneben schließt. Unter Mehr → Verwaltung steht „Termine importieren“ nur noch, wo es keine Tabelle gibt (schmaler als 768 px) (Cache `dienstplan-v82`) |
 | 17.12.2026 | Installations-Hinweis iPhone/Safari: neuer erster Schritt „Tippe unten in der Adressleiste auf ☰ (je nach Ansicht auch ···)“, erst danach „Teilen“ – in der aktuellen Safari-Leiste ist „Teilen“ nicht direkt sichtbar (Cache `dienstplan-v83`) |
 | 17.12.2026 | **Anmeldung einfacher** (Backend 8.5): Mehr → „Auf anderem Gerät anmelden“ mit QR-Code, Kopieren und Teilen; Admin kann persönlichen Codes einen neuen Link geben (`rotateCode`, ID und Mitteilungen bleiben, eigener Code wird auf dem Gerät übernommen); QR-Code auch nach dem Erstellen; Anmeldeseite mit „Code vergessen?“ und erkennt eingefügte Links; Antworten melden `team` (Mannschafts-Code). QR-Bibliothek `vendor/qrcode.js` (qrcode-generator 1.4.4, MIT) (Cache `dienstplan-v84`) |
+| 17.12.2026 | **Anmeldename und Kennwort** (Backend 9.0, `Konten.gs`): persönliche Zugänge mit Kennwort statt Code, Einrichtungs-Link `#setup=` (einmalig, 14 Tage, auch zum Zurücksetzen), signierte Geräte-Anmeldung (365 Tage, erneuert sich), Sperre nach 5 Fehlversuchen, Kennwort ändern / überall abmelden, Admin-Seite „Zugänge“ mit Stand je Person, harter Schnitt „Persönliche Codes abschalten“ (Mannschafts-Link bleibt); Code-Speicher gestückelt; `rotateCode` entfällt (Cache `dienstplan-v85`) |

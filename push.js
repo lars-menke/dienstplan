@@ -357,7 +357,10 @@ function openInstall() {
     </div>
     ${g.steps.length ? `<ol class="steps">${g.steps.map(s => `<li><span>${s}</span></li>`).join('')}</ol>` : ''}
     ${g.note ? `<p class="hint-box">${esc(g.note)}</p>` : ''}
-    ${p.os === 'ios' && code ? `<div class="hint-box">
+    ${p.os === 'ios' && state.account ? `<div class="hint-box">
+        <p>Das iPhone trennt die Home-Bildschirm-App vom Browser. Melde dich dort einmal mit deinem Anmeldenamen <b>${esc(state.login)}</b> und deinem Kennwort an.</p>
+      </div>` : ''}
+    ${p.os === 'ios' && code && !state.account ? `<div class="hint-box">
         <p>Das iPhone trennt die Home-Bildschirm-App vom Browser. Gib dort einmal deinen Zugangscode ein – am einfachsten vorher kopieren.</p>
         <button class="btn" type="button" id="iCopy">${icon('copy', 18)}Zugangscode kopieren</button>
       </div>` : ''}

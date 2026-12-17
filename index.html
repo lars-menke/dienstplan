@@ -40,20 +40,45 @@
       <p>Alle Termine der Feuerwehr Wildeshausen auf einen Blick.</p>
     </div>
     <form class="login-form" id="loginForm" novalidate>
-      <label for="codeInput">Zugangscode</label>
-      <input id="codeInput" autocomplete="off" autocapitalize="characters" spellcheck="false"
-             placeholder="XXXX-XXXX-XXXX-XXXX-XXXX">
+      <div class="login-fields" id="pwFields">
+        <label for="loginName">Anmeldename</label>
+        <input id="loginName" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"
+               placeholder="z. B. max.muster">
+        <label for="loginPw">Kennwort</label>
+        <input id="loginPw" name="password" type="password" autocomplete="current-password">
+      </div>
+      <div class="login-fields" id="codeFields" hidden>
+        <label for="codeInput">Zugangscode</label>
+        <input id="codeInput" class="code-in" autocomplete="off" autocapitalize="characters" spellcheck="false"
+               placeholder="XXXX-XXXX-XXXX-XXXX-XXXX">
+      </div>
       <button class="login-btn" type="submit" id="loginBtn">Anmelden</button>
       <p class="login-err" id="loginErr" role="alert"></p>
+      <button class="login-switch" type="button" id="loginSwitch">Mit Zugangscode anmelden</button>
       <details class="login-help">
-        <summary>Code vergessen?</summary>
+        <summary>Kennwort vergessen?</summary>
         <ul>
-          <li><b>Noch auf einem anderen Gerät angemeldet?</b> Dort unter Mehr → „Auf anderem Gerät anmelden“ den QR-Code mit der Kamera scannen.</li>
-          <li><b>Mannschaft (nur lesen):</b> den Dienstplan-Link aus der WhatsApp-Gruppe öffnen.</li>
-          <li><b>Persönlicher Code:</b> einen Admin bitten, dir einen neuen Link zu schicken.</li>
+          <li><b>Kennwort vergessen:</b> einen Admin um einen neuen Einrichtungs-Link bitten. Damit legst du ein neues Kennwort fest.</li>
+          <li><b>Mannschaft (nur lesen):</b> den Dienstplan-Link aus der WhatsApp-Gruppe öffnen oder „Mit Zugangscode anmelden“.</li>
+          <li><b>Noch auf einem anderen Gerät angemeldet?</b> Dort steht unter Mehr dein Anmeldename.</li>
         </ul>
-        <p>Den ganzen Link kannst du auch oben einfügen.</p>
       </details>
+    </form>
+    <form class="login-form" id="setupForm" novalidate hidden>
+      <p class="setup-intro" id="setupIntro"></p>
+      <div class="login-fields">
+        <label for="setupLogin">Anmeldename</label>
+        <input id="setupLogin" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+        <small class="login-note">Damit meldest du dich künftig an – Kleinbuchstaben, Ziffern, Punkt oder Strich.</small>
+        <label for="setupPw">Kennwort</label>
+        <input id="setupPw" name="new-password" type="password" autocomplete="new-password" minlength="8">
+        <label for="setupPw2">Kennwort wiederholen</label>
+        <input id="setupPw2" type="password" autocomplete="new-password" minlength="8">
+        <small class="login-note">Mindestens 8 Zeichen. Am besten speichert es dein Handy für dich.</small>
+      </div>
+      <button class="login-btn" type="submit" id="setupBtn">Zugang einrichten</button>
+      <p class="login-err" id="setupErr" role="alert"></p>
+      <button class="login-switch" type="button" id="setupCancel">Abbrechen</button>
     </form>
   </section>
 

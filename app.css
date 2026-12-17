@@ -1503,10 +1503,25 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
 }
 .steps li > span { padding-top: 2px; }
 .kbd-ic {
-  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 24px; margin: 0 2px;
-  border-radius: 7px; background: var(--surface-2); border: 1px solid var(--line); color: var(--accent-text);
-  vertical-align: -6px;
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 26px; margin: 0 2px;
+  border-radius: 8px; background: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--accent-text);
+  vertical-align: -7px;
 }
+.steps li > span:first-child { flex: 1; min-width: 0; }
+/* großes Symbol rechts: so sieht der Knopf aus, den man suchen muss */
+.step-ic {
+  flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
+  background: var(--accent); color: var(--accent-ink); box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.install-bar {
+  display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; padding: 10px 6px 10px 12px;
+  border-radius: 16px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-card, none);
+}
+.install-bar img { width: 36px; height: 36px; border-radius: 9px; flex: none; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
+.install-bar .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 0.9375rem; }
+.install-bar small { color: var(--text-2); font-size: 0.8125rem; }
+.install-bar .btn { min-height: 40px; padding: 0 12px; font-size: 0.875rem; flex: none; }
+.install-bar .ib-close { flex: none; }
 .hint-box {
   margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line);
   font-size: 0.875rem; line-height: 1.45; color: var(--text-2); display: flex; flex-direction: column; gap: 10px;

@@ -315,31 +315,60 @@ window.addEventListener('appinstalled', () => {
 
 const kbd = (name, label) => `<span class="kbd-ic" aria-label="${esc(label)}" role="img">${icon(name, 16)}</span>`;
 
+/** Schritte als [Text, großes Symbol] – das Symbol zeigt, welcher Knopf gemeint ist. */
 function installSteps(p) {
   if (p.os === 'ios') {
     const steps = p.browser === 'safari'
       ? [
-        `Tippe unten in der Adressleiste auf ${kbd('menuLines', 'Menü')} – je nach Ansicht auch ${kbd('more', 'Mehr')}.`,
-        `Tippe auf ${kbd('share', 'Teilen')} <b>Teilen</b>.`,
-        `Wähle ${kbd('plusSquare', 'Hinzufügen')} <b>Zum Home-Bildschirm</b> (evtl. etwas nach unten wischen).`,
-        'Tippe auf <b>Hinzufügen</b> und öffne die App über das neue Symbol.',
+        [`Tippe unten in der Adressleiste auf ${kbd('menuLines', 'Menü')} – je nach Ansicht auch ${kbd('more', 'Mehr')}.`, 'menuLines'],
+        [`Tippe auf ${kbd('share', 'Teilen')} <b>Teilen</b>.`, 'share'],
+        [`Wähle ${kbd('plusSquare', 'Hinzufügen')} <b>Zum Home-Bildschirm</b> (evtl. etwas nach unten wischen).`, 'plusSquare'],
+        ['Tippe oben rechts auf <b>Hinzufügen</b> und öffne die App über das neue Symbol.', ''],
       ]
       : [
-        `Tippe auf ${kbd('share', 'Teilen')} <b>Teilen</b> (in der Adressleiste bzw. im Menü).`,
-        `Wähle ${kbd('plusSquare', 'Hinzufügen')} <b>Zum Home-Bildschirm</b>.`,
-        'Fehlt der Eintrag: Seite in <b>Safari</b> öffnen und dort hinzufügen.',
+        [`Tippe auf ${kbd('share', 'Teilen')} <b>Teilen</b> (in der Adressleiste bzw. im Menü).`, 'share'],
+        [`Wähle ${kbd('plusSquare', 'Hinzufügen')} <b>Zum Home-Bildschirm</b>.`, 'plusSquare'],
+        ['Fehlt der Eintrag: Seite in <b>Safari</b> öffnen und dort hinzufügen.', ''],
       ];
     return { steps, note: p.inApp ? 'Du bist in einer anderen App (z.B. WhatsApp). Öffne die Seite zuerst in Safari.' : '' };
   }
   if (installPrompt) return { prompt: true, steps: [] };
   if (p.os === 'android') {
-    if (p.browser === 'samsung') return { steps: ['Tippe unten auf das Menü <b>☰</b>.', 'Wähle <b>Seite hinzufügen zu</b> → <b>Startbildschirm</b>.'] };
-    if (p.browser === 'firefox') return { steps: [`Tippe auf ${kbd('menuDots', 'Menü')} oben rechts.`, 'Wähle <b>Installieren</b> bzw. <b>Zum Startbildschirm hinzufügen</b>.'] };
-    return { steps: [`Tippe auf ${kbd('menuDots', 'Menü')} oben rechts.`, 'Wähle <b>App installieren</b> bzw. <b>Zum Startbildschirm hinzufügen</b>.', 'Bestätige mit <b>Installieren</b>.'] };
+    if (p.browser === 'samsung') return { steps: [[`Tippe unten auf das Menü ${kbd('menuLines', 'Menü')}.`, 'menuLines'], ['Wähle <b>Seite hinzufügen zu</b> → <b>Startbildschirm</b>.', 'plusSquare']] };
+    if (p.browser === 'firefox') return { steps: [[`Tippe auf ${kbd('menuDots', 'Menü')} oben rechts.`, 'menuDots'], ['Wähle <b>Installieren</b> bzw. <b>Zum Startbildschirm hinzufügen</b>.', 'download']] };
+    return {
+      steps: [[`Tippe auf ${kbd('menuDots', 'Menü')} oben rechts.`, 'menuDots'], ['Wähle <b>App installieren</b> bzw. <b>Zum Startbildschirm hinzufügen</b>.', 'download'], ['Bestätige mit <b>Installieren</b>.', '']],
+      note: p.inApp ? 'Du bist in einer anderen App (z.B. WhatsApp). Öffne die Seite zuerst in Chrome (Menü ⋮ → „Im Browser öffnen“).' : '',
+    };
   }
-  if (p.browser === 'safari') return { steps: ['Öffne in der Menüleiste <b>Ablage</b>.', 'Wähle <b>Zum Dock hinzufügen</b>.'] };
+  if (p.browser === 'safari') return { steps: [['Öffne in der Menüleiste <b>Ablage</b>.', ''], ['Wähle <b>Zum Dock hinzufügen</b>.', '']] };
   if (p.browser === 'firefox') return { steps: [], note: 'Firefox kann am Rechner keine Apps installieren. Der Dienstplan funktioniert aber auch hier im Browser – am besten als Lesezeichen speichern.' };
-  return { steps: [`Klicke rechts in der Adressleiste auf ${kbd('download', 'Installieren')} oder öffne das Menü ${kbd('menuDots', 'Menü')}.`, 'Wähle <b>App installieren</b> bzw. <b>Dienstplan installieren</b>.'] };
+  return { steps: [[`Klicke rechts in der Adressleiste auf ${kbd('download', 'Installieren')} oder öffne das Menü ${kbd('menuDots', 'Menü')}.`, 'download'], ['Wähle <b>App installieren</b> bzw. <b>Dienstplan installieren</b>.', '']] };
+}
+
+/** Hinweis-Streifen in der Terminliste: Anleitung wieder öffnen, solange die App nicht installiert ist.
+ *  Erst nachdem die Anleitung einmal weggedrückt wurde; ✕ blendet ihn 14 Tage aus. */
+const KEY_INSTALL_BAR = 'dienstplan.installBarHidden';
+function installBarHtml() {
+  const p = platformInfo();
+  if (p.standalone || p.os === 'desktop' || !store.get(KEY_INSTALL_SEEN)) return '';
+  if (Date.now() < Number(store.get(KEY_INSTALL_BAR) || 0)) return '';
+  return `<div class="install-bar">
+      <img src="apple-touch-icon.png" alt="" width="36" height="36">
+      <span class="grow"><b>Als App installieren</b><small>startet schneller${p.os === 'ios' ? ', mit Mitteilungen' : ''}</small></span>
+      <button class="btn small" type="button" id="ibShow">Anleitung</button>
+      <button class="icon-btn ib-close" type="button" id="ibClose" aria-label="Hinweis ausblenden">${icon('x', 18)}</button>
+    </div>`;
+}
+function bindInstallBar() {
+  const show = document.getElementById('ibShow');
+  if (show) show.onclick = () => openInstall();
+  const close = document.getElementById('ibClose');
+  if (close) close.onclick = () => {
+    store.set(KEY_INSTALL_BAR, String(Date.now() + 14 * 864e5));
+    toast('Ausgeblendet. Die Anleitung findest du unter Mehr → App installieren.');
+    render();
+  };
 }
 
 function openInstall() {
@@ -355,7 +384,7 @@ function openInstall() {
       <div><h2 id="sheetTitle">App installieren</h2>
       <p class="sub">Startet wie eine richtige App – ohne Adressleiste, schneller, auch offline${p.os === 'ios' || g.prompt || p.os === 'android' ? ' und mit Mitteilungen' : ''}.</p></div>
     </div>
-    ${g.steps.length ? `<ol class="steps">${g.steps.map(s => `<li><span>${s}</span></li>`).join('')}</ol>` : ''}
+    ${g.steps.length ? `<ol class="steps">${g.steps.map(([t, ic]) => `<li><span>${t}</span>${ic ? `<span class="step-ic" aria-hidden="true">${icon(ic, 26)}</span>` : ''}</li>`).join('')}</ol>` : ''}
     ${g.note ? `<p class="hint-box">${esc(g.note)}</p>` : ''}
     ${p.os === 'ios' && state.account ? `<div class="hint-box">
         <p>Das iPhone trennt die Home-Bildschirm-App vom Browser. Melde dich dort einmal mit deinem Anmeldenamen <b>${esc(state.login)}</b> und deinem Kennwort an.</p>
@@ -379,7 +408,7 @@ function openInstall() {
     try { await ev.userChoice; } catch (e) { /* egal */ }
     closeSheet();
   };
-  document.getElementById('iLater').onclick = () => closeSheet();
+  document.getElementById('iLater').onclick = () => { closeSheet(); render(); }; // Liste zeigt danach den Hinweis-Streifen
   const cp = document.getElementById('iCopy');
   if (cp) cp.onclick = async () => {
     try {

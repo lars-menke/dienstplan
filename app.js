@@ -6,6 +6,7 @@
 const S = { AKTIV: 'AKTIV', ABGESAGT: 'ABGESAGT', VERSCHOBEN: 'VERSCHOBEN', LOESCHEN: 'LÖSCHEN' };
 const API_URL = (window.DIENSTPLAN_CONFIG || {}).API_URL || '';
 const KEY_CODE = 'dienstplan.code';
+const KEY_INSTALL_SEEN = 'dienstplan.installSeen'; // Installations-Assistent schon gezeigt (push.js)
 const KEY_PW_LATER = 'dienstplan.pwLater'; // „Später“ bei der Kennwort-Erinnerung (Zeitpunkt)
 const KEY_DATA = 'dienstplan.data';
 const KEY_THEME = 'dienstplan.theme';
@@ -4116,6 +4117,7 @@ function showApp() {
 function logout(message) {
   pushForget(); // vor dem Löschen des Codes: Gerät bei der Schnittstelle abmelden
   store.del(KEY_CODE);
+  store.del(KEY_INSTALL_SEEN); // nächste Anmeldung (evtl. andere Person) bekommt die Installations-Anleitung wieder
   store.del(KEY_DATA);
   store.del(KEY_SEEN);
   state.seen = null;
@@ -4132,6 +4134,7 @@ async function signIn(btn, run, errEl) {
   errEl.textContent = '';
   try {
     await run();
+    store.del(KEY_INSTALL_SEEN); // neue Anmeldung → Installations-Anleitung (wenn nicht schon installiert)
     applyData(await api('getData'));
     showApp();
     render();
@@ -4468,7 +4471,9 @@ function detectBigText() {
   // Anmelde-Link: …/dienstplan/#code=XXXX → Code übernehmen und aus der Adresse entfernen
   const m = /[#&]code=([A-Za-z0-9-]+)/.exec(location.hash);
   if (m) {
-    store.set(KEY_CODE, m[1].toUpperCase().replace(/[^A-Z0-9]/g, ''));
+    const linkCode = m[1].toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (store.get(KEY_CODE) !== linkCode) store.del(KEY_INSTALL_SEEN); // neue Anmeldung per Link → Anleitung zeigen
+    store.set(KEY_CODE, linkCode);
     history.replaceState(null, '', location.pathname + location.search);
   }
 

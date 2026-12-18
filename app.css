@@ -1623,37 +1623,40 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
 #installSheet .link-btn { align-self: center; min-height: 44px; font-size: 0.8125rem; font-weight: 500; color: var(--text-2); }
 
 /* ---------- Start-Animation (installierte App) ----------
- * Rot wie die Anmeldung: Logo federt herein, der Haken zeichnet sich, Schriftzug gleitet hoch.
+ * Hell in der App-Farbe (var(--bg), folgt Hell/Dunkel): das iPhone übernimmt die Farbe, die beim Start
+ * oben liegt, für die Statusleiste – so passt sie zur App. Rot ist nur noch das Logo.
+ * Logo federt herein, der Haken zeichnet sich, Schriftzug gleitet hoch.
  * Ausblenden per html.splash-out (Skript am Ende von index.html); Sicherheitsnetz: nach 3 s weg. */
 .splash { display: none; }
 html.splash-on .splash {
   position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
-  background-color: #b71c1c; color: #fff;
+  background-color: var(--bg); color: var(--text);
   padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
   animation: splash-failsafe .4s ease 3s forwards;
 }
-/* Verlauf als eigene Ebene – die Grundfarbe bleibt eine echte Farbe, die sich ausblenden lässt (Safari liest sie für die Ränder) */
+/* zarter roter Schein hinter dem Logo */
 .splash::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(120% 80% at 50% 38%, rgba(214, 50, 50, .55) 0%, rgba(183, 28, 28, 0) 55%, rgba(120, 14, 14, .45) 100%);
+  background: radial-gradient(60% 40% at 50% 40%, rgba(198, 40, 40, .10) 0%, rgba(198, 40, 40, 0) 70%);
 }
 .splash-inner { position: relative; display: flex; flex-direction: column; align-items: center; gap: 22px; }
 .splash-logo {
-  width: 104px; height: 104px; border-radius: 28px; background: #fff; color: #c62828;
-  display: grid; place-items: center; box-shadow: 0 18px 40px rgba(0, 0, 0, .28), 0 2px 6px rgba(0, 0, 0, .18);
+  width: 104px; height: 104px; border-radius: 28px; color: #fff;
+  background: linear-gradient(155deg, #e53935 0%, #c62828 55%, #a51b1b 100%);
+  display: grid; place-items: center; box-shadow: 0 16px 34px rgba(183, 28, 28, .32), 0 2px 6px rgba(0, 0, 0, .12);
   animation: splash-pop .62s cubic-bezier(.34, 1.56, .64, 1) both;
 }
 .splash-check { stroke-width: 2.4; stroke-dasharray: 12; stroke-dashoffset: 12; animation: splash-draw .42s cubic-bezier(.65, 0, .35, 1) .42s forwards; }
 .splash-title { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.splash .title-kicker { font-size: 17px; letter-spacing: .36em; padding-left: .36em; color: #ffe1e1; line-height: 1.2; animation: splash-kicker .6s cubic-bezier(.2, .8, .2, 1) .5s both; }
-.splash .title-script { font-size: 44px; line-height: 1.15; color: #fff; animation: splash-rise .6s cubic-bezier(.2, .8, .2, 1) .62s both; }
-.splash-sub { font-size: 0.8125rem; letter-spacing: .08em; color: rgba(255, 225, 225, .8); animation: splash-fade .5s ease .85s both; }
-/* Ausblenden gestaffelt: erst Inhalt (leicht nach oben), dann der rote Grund – nur opacity/transform (GPU) */
+.splash .title-kicker { font-size: 17px; letter-spacing: .36em; padding-left: .36em; color: var(--muted); line-height: 1.2; animation: splash-kicker .6s cubic-bezier(.2, .8, .2, 1) .5s both; }
+.splash .title-script { font-size: 44px; line-height: 1.15; color: var(--accent-text); animation: splash-rise .6s cubic-bezier(.2, .8, .2, 1) .62s both; }
+.splash-sub { font-size: 0.8125rem; letter-spacing: .08em; color: var(--muted); animation: splash-fade .5s ease .85s both; }
+/* Ausblenden gestaffelt: erst Inhalt (leicht nach oben), dann der Grund – nur opacity/transform (GPU) */
 html.splash-on .splash { will-change: opacity; }
 .splash-inner { will-change: transform, opacity; }
 html.splash-out .splash {
-  opacity: 0; visibility: hidden; pointer-events: none; animation: none; background-color: rgba(183, 28, 28, 0);
-  transition: opacity .9s cubic-bezier(.45, 0, .25, 1) .25s, background-color .9s cubic-bezier(.45, 0, .25, 1) .25s, visibility 0s linear 1.15s;
+  opacity: 0; visibility: hidden; pointer-events: none; animation: none;
+  transition: opacity .9s cubic-bezier(.45, 0, .25, 1) .25s, visibility 0s linear 1.15s;
 }
 /* die Hülle hat keine Einblend-Animation – so blendet der Inhalt weich aus statt zu springen */
 html.splash-out .splash-inner {
@@ -1672,6 +1675,6 @@ html.splash-out .splash-inner {
   html.splash-on .splash, .splash-logo, .splash .title-kicker, .splash .title-script, .splash-sub { animation-duration: .01s; animation-delay: 0s; }
   .splash-check { animation: none; stroke-dashoffset: 0; }
   html.splash-on .splash { animation: splash-failsafe .3s ease 3s forwards; }
-  html.splash-out .splash { transition: opacity .25s ease, background-color .25s ease, visibility 0s linear .25s; }
+  html.splash-out .splash { transition: opacity .25s ease, visibility 0s linear .25s; }
   html.splash-out .splash-inner { transform: none; transition: opacity .2s ease; }
 }

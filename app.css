@@ -1678,3 +1678,29 @@ html.splash-out .splash-inner {
   html.splash-out .splash { transition: opacity .25s ease, visibility 0s linear .25s; }
   html.splash-out .splash-inner { transform: none; transition: opacity .2s ease; }
 }
+
+/* ---------- Anleitung (help.js, Mehr → Hilfe) ---------- */
+.help-intro p { margin: 0; color: var(--text-2); line-height: 1.45; font-size: 0.9375rem; }
+.help-search { margin-bottom: 4px; }
+.help-group { display: flex; flex-direction: column; gap: 8px; }
+.help-group h2.label { margin: 6px 0 0; }
+.help-topic + .help-topic { border-top: 1px solid var(--line); }
+.help-topic summary { list-style: none; }
+.help-topic summary:focus:not(:focus-visible) { outline: none; }
+.help-topic summary::-webkit-details-marker { display: none; }
+.help-topic summary > .ic:first-child { color: var(--accent-text); flex: none; }
+.help-topic summary > .ic:last-child { color: var(--muted); flex: none; transition: transform .2s ease; }
+.help-topic[open] summary > .ic:last-child { transform: rotate(180deg); }
+.help-topic[open] summary .grow { font-weight: 600; }
+.help-body {
+  background: var(--surface); padding: 0 16px 16px 46px; font-size: 0.9375rem; line-height: 1.5; color: var(--text);
+}
+.help-body p { margin: 0 0 10px; }
+.help-body p:last-child, .help-body ul:last-child, .help-body ol:last-child { margin-bottom: 0; }
+.help-body ul, .help-body ol { margin: 0 0 10px; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.help-body li::marker { color: var(--muted); }
+.help-body .kbd-ic { width: 24px; height: 22px; border-radius: 7px; vertical-align: -6px; }
+.help-body .help-hint { font-size: 0.8125rem; color: var(--muted); }
+.help-body .btn { margin-top: 4px; }
+@media (max-width: 380px) { .help-body { padding-left: 16px; } }
+@media (prefers-reduced-motion: reduce) { .help-topic summary > .ic:last-child { transition: none; } }

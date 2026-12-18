@@ -2749,6 +2749,13 @@ function renderMore() {
 
     ${installRowHtml()}
 
+    <div class="stack">
+      <span class="label">Hilfe</span>
+      <div class="group-box">
+        <button class="opt" type="button" id="xHelp">${icon('info', 20)}<span class="grow">Anleitung<small>Was die App kann – Schritt für Schritt</small></span>${icon('chevronRight', 18)}</button>
+      </div>
+    </div>
+
     <div class="group-box">
       <button class="opt danger-row" type="button" id="xLogout">${icon('logout', 20)}<span class="grow">Abmelden</span></button>
     </div>
@@ -2756,6 +2763,7 @@ function renderMore() {
 `;
 
   $('#xPdf').onclick = () => openPdfSheet();
+  $('#xHelp').onclick = () => openHelp();
   const xDevice = $('#xDevice');
   if (xDevice) xDevice.onclick = () => openDeviceSheet();
   const xPw = $('#xPw');
@@ -2832,11 +2840,11 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && state.page && sheetEl.hidden && !state.busy) { e.preventDefault(); closePage(); }
 });
 
-function pageShell(title, body, fab) {
+function pageShell(title, body, fab, sub) {
   return `<header class="page-head">
       <div class="wrap page-head-row">
         <button class="icon-btn" type="button" id="pageBack" aria-label="Zurück">${icon('chevronLeft', 20)}</button>
-        <div class="brand"><h1 tabindex="-1">${esc(title)}</h1><p class="sync">Nur für Admins</p></div>
+        <div class="brand"><h1 tabindex="-1">${esc(title)}</h1><p class="sync">${esc(sub || 'Nur für Admins')}</p></div>
       </div>
     </header>
     <main class="page-body wrap">${body}</main>
@@ -2849,6 +2857,7 @@ function renderPage() {
   if (state.page === 'codes') renderCodesPage();
   if (state.page === 'fleet') renderFleetPage();
   if (state.page === 'import') renderImportPage();
+  if (state.page === 'help') renderHelpPage();
   const back = $('#pageBack');
   if (back) back.onclick = closePage;
 }

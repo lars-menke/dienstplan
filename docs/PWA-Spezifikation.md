@@ -456,6 +456,13 @@ Jeder stellt auf seinem Gerät ein, welche Termine ihn interessieren – z. B. n
 - **Mitteilungen:** Die Auswahl wird mit dem Push-Abo gespeichert (`prefs.units`) und beim Ändern bzw. beim Öffnen von „Mehr“ nachgezogen. Änderungen am Dienstplan und Erinnerungen kommen nur für die gewählten Einheiten und Termine für alle.
 - **Details:** Zeile „Für 1. Gruppe“ (Personen-Symbol), wenn der Termin Einheiten hat.
 
+### 9.15 Anleitung (`Hilfe`, alle Rollen)
+- **Aufruf:** Mehr → Hilfe → **Anleitung** (eigene Seite mit Zurück-Knopf, Untertitel „Was die App kann – Schritt für Schritt“). `openHelp(thema)` öffnet die Seite mit einem aufgeklappten Thema.
+- **Inhalt** in `help.js` (`helpTopics`), gegliedert in: Erste Schritte · Dienstplan ansehen · Termine pflegen · Fahrzeuge · Mitteilungen, Ausgabe und Darstellung · Verwaltung (Admin) · Wenn etwas nicht klappt. Jedes Thema klappt auf (`details`), mit kurzen Schritten und den Knopf-Symbolen aus der App.
+- **Je Rolle:** Es erscheint nur, was die Person nutzen kann (Lesen 19 Themen, Admin 33). Texte passen sich an: Mannschafts-Link, Anmeldename/Kennwort, „Fahrzeuge buchen“, Tabelle nur ab Tablet-Breite.
+- **Suche** über Titel und Text; Treffer sind aufgeklappt.
+- **Pflege:** Ändert sich eine Funktion, das passende Thema in `help.js` mit anpassen.
+
 ---
 
 ## 10. Gesten
@@ -752,6 +759,7 @@ Das Sheet (dieselbe Datei wie früher) ist seit V3 **nur noch Rückfallebene**:
 | `app.css` | Styling, Design-Tokens Hell/Dunkel |
 | `app.js` | gesamte Logik (Anmeldung, API, Liste, Woche, Sheets, Gesten, Verwaltung) |
 | `table.js` | Tabellenansicht (Kapitel 9.11), wird vor `app.js` geladen |
+| `help.js` | Anleitung (Kapitel 9.15), wird nach `app.js` geladen |
 | `import.js` | Termine importieren und exportieren, Vorlage (Kapitel 9.11, 9.12), wird vor `app.js` geladen |
 | `vendor/` | SheetJS `xlsx.full.min.js` 0.20.3 (Apache-2.0, Lizenz und Herkunft in `vendor/README.md`), nur für den Excel-Import |
 | `docs/beispiele/` | Beispieldatei für den Import |
@@ -856,3 +864,4 @@ Das Sheet (dieselbe Datei wie früher) ist seit V3 **nur noch Rückfallebene**:
 | 17.12.2026 | Start-Animation: Leistenfarbe und roter Seitenhintergrund nur in der installierten App (`html.splash-bar`) – Safari im Browser hielt die rote Leiste sonst fest (Test mit `?splash=1` zeigt nur die Animation) (Cache `dienstplan-v96`) |
 | 17.12.2026 | Start-Animation: Leistenfarbe (`theme-color`) wird nicht mehr verändert – das iPhone übernimmt sie beim Start der installierten App und hielt die rote Leiste fest; Statusleiste bleibt von Anfang an in der App-Farbe (Cache `dienstplan-v97`) |
 | 18.12.2026 | Start-Animation hell: Grund in der App-Farbe (`var(--bg)`, folgt Hell/Dunkel), rotes Logo-Feld mit weißem Symbol, Schriftzug in Akzentfarbe; Manifest `background_color`/`theme_color` `#f4f3f0` – das iPhone hielt das Rot für die Statusleiste fest (Cache `dienstplan-v98`) |
+| 18.12.2026 | **Anleitung** unter Mehr → Hilfe: alle Funktionen Schritt für Schritt, nach Rolle gefiltert, mit Suche (`help.js`, Cache `dienstplan-v99`) |

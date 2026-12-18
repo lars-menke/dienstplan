@@ -1627,9 +1627,11 @@ body[data-section="more"] .head-row .brand-mark { display: grid; }
  * Ausblenden per html.splash-out (Skript am Ende von index.html); Sicherheitsnetz: nach 3 s weg. */
 .splash { display: none; }
 html.splash-on .splash {
-  position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
+  /* beginnt unter der Statusleiste: das iPhone färbt die Leiste nach dem, was beim Start ganz oben liegt,
+     und hält die Farbe fest – dort soll die App-Farbe liegen, nicht Rot */
+  position: fixed; inset: env(safe-area-inset-top) 0 0 0; z-index: 100; display: flex; align-items: center; justify-content: center;
   background-color: #b71c1c; color: #fff;
-  padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
+  padding: 0 24px calc(env(safe-area-inset-bottom) + env(safe-area-inset-top));
   animation: splash-failsafe .4s ease 3s forwards;
 }
 /* Verlauf als eigene Ebene – die Grundfarbe bleibt eine echte Farbe, die sich ausblenden lässt (Safari liest sie für die Ränder) */

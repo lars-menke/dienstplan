@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dienstplan AchtzehnZwo</title>
 <meta name="description" content="Dienstplan der Feuerwehr – Termine verwalten">
-<meta name="theme-color" content="#f4f3f0">
 <!-- Theme vor dem ersten Rendern setzen, damit nichts hell aufblitzt (V2, Kapitel 6) -->
 <script>
   (function () {
@@ -16,8 +15,12 @@
     var root = document.documentElement;
     root.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
     if (t === 'dark') root.setAttribute('data-palette', 'ink');
-    var meta = document.querySelector('meta[name="theme-color"]');
-    meta.setAttribute('content', { light: '#f4f3f0', dark: '#121212', blue: '#0b1530' }[t]);
+    // Leistenfarbe erst hier anlegen – kein fest eingetragener heller Wert im HTML: das iPhone liest die
+    // Farbe beim Start und hält sie fest; bei Dunkel/Blau bliebe sonst oben ein heller Rand.
+    var meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.content = { light: '#f4f3f0', dark: '#121212', blue: '#0b1530' }[t];
+    document.head.appendChild(meta);
     // Start-Animation nur in der installierten App (im Browser würde sie den Start nur verzögern)
     var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
     var test = /[?&]splash=1/.test(location.search);

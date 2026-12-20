@@ -37,7 +37,7 @@ function helpTopics(w) {
       id: 'aufbau', group: 'start', icon: 'navDienstplan', title: 'So ist die App aufgebaut',
       body: `<p>Unten (am Laptop oben) liegt die Leiste mit drei Bereichen:</p>
         <ul>
-          <li><b>Dienstplan</b> – alle Termine als Liste${w.wide ? ', Woche oder Tabelle' : ' oder Woche'}.</li>
+          <li><b>Dienstplan</b> – alle Termine als Liste, Woche, Monat${w.wide ? ' oder Tabelle' : ''}.</li>
           <li><b>Fahrzeuge</b> – wann welches Fahrzeug belegt ist${w.book ? ' und Fahrzeuge anfragen' : ''}.</li>
           <li><b>Mehr</b> – deine Einstellungen: Einheiten, Mitteilungen, PDF, Darstellung${w.admin ? ', Verwaltung' : ''} und diese Anleitung.</li>
         </ul>
@@ -85,6 +85,15 @@ function helpTopics(w) {
         <ul>
           <li><b>Waagerecht wischen</b> oder ‹ › wechselt die Woche.</li>
           <li>Tag antippen springt zu diesem Tag, <b>Heute</b> zurück zur aktuellen Woche.</li>
+          ${w.write ? '<li>Ein neuer Termin übernimmt den gewählten Tag als Datum.</li>' : ''}
+        </ul>`,
+    },
+    {
+      id: 'monat', group: 'look', icon: 'viewMonat', title: 'Monat',
+      body: `<p>Der ganze Monat auf einen Blick. Am Handy zeigen Punkte, an welchem Tag etwas ist, am Tablet und Laptop stehen die Titel direkt im Kästchen.</p>
+        <ul>
+          <li>Tag antippen – darunter stehen die Termine dieses Tags. Antippen öffnet die Details.</li>
+          <li><b>Waagerecht wischen</b> oder ‹ › wechselt den Monat, <b>Heute</b> springt zurück.</li>
           ${w.write ? '<li>Ein neuer Termin übernimmt den gewählten Tag als Datum.</li>' : ''}
         </ul>`,
     },
@@ -154,6 +163,15 @@ function helpTopics(w) {
           <li>Schnellwahl <b>+1 Woche</b>, <b>+2 Wochen</b> oder anderer Tag, Uhrzeit anpassen.</li>
           <li>Der alte Termin bleibt als „Verschoben auf …“ stehen, der neue wird automatisch angelegt.</li>
         </ul>`,
+    },
+    {
+      id: 'kopieren', group: 'edit', icon: 'copy', title: 'Termin kopieren', who: w.write,
+      body: `<ol>
+          <li>Termin öffnen → <b>Kopieren</b>.</li>
+          <li>Alles ist übernommen – Titel, Zeit, Ort, Kategorie, Für und Beschreibung. Nur noch das <b>neue Datum</b> wählen.</li>
+          <li><b>Anlegen</b>.</li>
+        </ol>
+        <p>Die Kopie ist ein eigener, neuer Termin. Eine Wiederholung (Serie) wird nicht mitkopiert – bei Bedarf neu wählen.</p>`,
     },
     {
       id: 'bearbeiten', group: 'edit', icon: 'pencil', title: 'Bearbeiten und löschen', who: w.write,

@@ -351,11 +351,18 @@ Rote Vollfläche, unabhängig vom Theme. Logo (Kalender mit Haken), Titel als Lo
 - „+ Termin“ übernimmt den gewählten Tag als Datum.
 - Waagerechtes Wischen wechselt die Woche (Kapitel 10).
 
+### 9.3a Monatsansicht (`Monat`)
+- Dritter Eintrag im Umschalter **Liste | Woche | Monat | Tabelle** (gemerkt wie die anderen Ansichten).
+- Kopf ‹ „Dezember 2026“ · „dieser Monat“ ›; darunter das Raster Mo–So (4–6 Wochen, Tage der Nachbarmonate blass). Handy: Tageszahl mit bis zu 3 Punkten (Farbe wie in der Woche). Ab 768 px: Kästchen mit bis zu 3 Kurztiteln (Farbstreifen links, abgesagt/verschoben durchgestrichen, Entwurf gestrichelt) und „+n weitere“.
+- Tag antippen wählt ihn (Handy: rot gefüllt, Laptop: Rahmen); darunter „Donnerstag, 17. Dezember 2026“ mit den Terminen des Tags als Karten wie in der Woche (Antippen → Details) oder „Kein Termin“.
+- Waagerecht wischen oder ‹ › wechselt den Monat (Auswahl: heute bzw. der 1.), „Heute“ springt zurück. „+ Termin“ übernimmt den gewählten Tag. Filter „Meine Einheiten“ wie in Liste und Woche; keine Suche.
+
 ### 9.4 Details (`Details`, `DetailsLesen`)
 - Oben Status-Badge („● Aktiv“, „Abgesagt“ …), Kategorie, Serie; Titel 22 px; Schließen-Knopf.
 - Fakten: Datum („Heute · Freitag, 6. November 2026“), Uhrzeit, Ort, Personenkreis („Für 1. Gruppe, Zug 1“; ohne Eintrag „Für alle“, sobald Einheiten eingerichtet sind), Beschreibung; Hinweis-Kästen (Serie, abgesagt, verschoben auf …).
-- **Schreiben/Admin, AKTIV:** Kacheln **Absagen** | **Verschieben** (72 px), **Bearbeiten** (primär), unten „Letzte Änderung …“ und [Löschen] (nur Admin).
-- **ABGESAGT/VERSCHOBEN:** [Wieder aktivieren] (primär), [Bearbeiten].
+- **Schreiben/Admin, AKTIV:** Kacheln **Absagen** | **Verschieben** | **Kopieren** (72 px), **Bearbeiten** (primär), unten „Letzte Änderung …“ und [Löschen] (nur Admin).
+- **ABGESAGT/VERSCHOBEN:** [Wieder aktivieren] (primär), [Bearbeiten] · [Kopieren].
+- **Kopieren:** öffnet das Formular „Termin kopieren“ mit allen Angaben (Titel, Zeit, Dauer, Ort, Kategorie, Für, Beschreibung) und dem Hinweis „Kopie von … – bitte das neue Datum wählen“; ohne Vorlagen. Angelegt wird ein neuer Einzeltermin – Wiederholung, Status, Entwurf und Verschiebungs-Verknüpfung werden nicht übernommen. Abbrechen führt zurück zu den Details.
 - **Lesen:** Hinweis „Du kannst Termine ansehen. Änderungen macht, wer den Dienstplan pflegt.“, [Schließen], „Letzte Änderung …“.
 
 ### 9.5 Verschieben (`Verschieben`)
@@ -397,7 +404,7 @@ Sheet: Name; Farbraster (6 Spalten, Auswahl mit Ring + Haken; Mandarine/Graphit 
 Einheitliches Sheet: Titel, ein erklärender Satz, [Aktion] (primär), [Zurück]. Für: Absagen (aus Details), Löschen (einzeln und mehrere aus der Tabelle), Wieder aktivieren mit Folgetermin, Abmelden, Kategorie löschen, Person sperren/löschen/überall abmelden, persönliche Codes abschalten, Mannschafts-Code neu erzeugen/löschen.
 
 ### 9.11 Tabellenansicht (`Tabelle`, Schreiben/Admin, ab 768 px)
-- Dritter Eintrag im Umschalter; auf schmalen Geräten und für Lesen ausgeblendet (wird das Fenster schmaler, springt die App zur Liste). Inhalt bis 1240 px breit; die Tabelle scrollt in sich, die Kopfzeile bleibt stehen.
+- Vierter Eintrag im Umschalter; auf schmalen Geräten und für Lesen ausgeblendet (wird das Fenster schmaler, springt die App zur Liste). Inhalt bis 1240 px breit; die Tabelle scrollt in sich, die Kopfzeile bleibt stehen.
 - Spalten: ☐ · Datum · Beginn · Ende · Titel · Serie · Ort · Kategorie · Status · Letzte Änderung.
 - Die Tabelle behält beim Neuzeichnen (Bearbeiten, Speichern, Laden) ihre Scrollposition.
 - **Direkt bearbeiten:** Klick in Titel, Ort, Datum, Beginn, Ende oder Kategorie macht die Zelle zum Eingabefeld (Kategorie als Auswahl). Enter oder Verlassen speichert über `saveEvent`, Esc bricht ab. Während des Speicherns Kreisel in der Zeile; bei Fehler alter Wert mit rotem Rahmen und Toast. Beginn ändern verschiebt das Ende mit (Dauer bleibt), Datum ändern behält die Länge mehrtägiger Termine. Speichern läuft nacheinander.
@@ -459,7 +466,7 @@ Jeder stellt auf seinem Gerät ein, welche Termine ihn interessieren – z. B. n
 ### 9.15 Anleitung (`Hilfe`, alle Rollen)
 - **Aufruf:** Mehr → Hilfe → **Anleitung** (eigene Seite mit Zurück-Knopf, Untertitel „Was die App kann – Schritt für Schritt“). `openHelp(thema)` öffnet die Seite mit einem aufgeklappten Thema.
 - **Inhalt** in `help.js` (`helpTopics`), gegliedert in: Erste Schritte · Dienstplan ansehen · Termine pflegen · Fahrzeuge · Mitteilungen, Ausgabe und Darstellung · Verwaltung (Admin) · Wenn etwas nicht klappt. Jedes Thema klappt auf (`details`), mit kurzen Schritten und den Knopf-Symbolen aus der App.
-- **Je Rolle:** Es erscheint nur, was die Person nutzen kann (Lesen 19 Themen, Admin 33). Texte passen sich an: Mannschafts-Link, Anmeldename/Kennwort, „Fahrzeuge buchen“, Tabelle nur ab Tablet-Breite.
+- **Je Rolle:** Es erscheint nur, was die Person nutzen kann (Lesen 20 Themen, Admin 35). Texte passen sich an: Mannschafts-Link, Anmeldename/Kennwort, „Fahrzeuge buchen“, Tabelle nur ab Tablet-Breite.
 - **Suche** über Titel und Text; Treffer sind aufgeklappt.
 - **Pflege:** Ändert sich eine Funktion, das passende Thema in `help.js` mit anpassen.
 
@@ -553,7 +560,7 @@ Alle Text-/Hintergrund-Paare erreichen mindestens **4,5:1**.
 
 **Datumskachel nach Status:** Aktiv = `--accent-soft` + `--accent-text`; Heute = volle Akzentfläche + Akzentrahmen; Verschoben = `--warn-bg` + `--warn`; Abgesagt = `--off-bg` + `--off`, Titel durchgestrichen.
 
-**Icons:** Inline-SVG (`icons.js`), 24er-Raster, 1,5 px Strich (auf dunklem Grund mit 1 px zu schwach), runde Enden, `currentColor`, `aria-hidden` an dekorativen Icons, `aria-label` an Icon-Buttons. Aktiv wird nicht dicker gezeichnet: die Reiter Dienstplan und Mehr legen im aktiven Zustand eine leichte Fläche hinter den Strich; der Ansicht-Umschalter (Liste, Woche, Tabelle) zeigt die Auswahl nur über das markierte Feld, ohne Füllung (`ICON_FILLS`, `icon(name, size, { filled: true })`, Deckkraft .22); der aktive Reiter bekommt zusätzlich eine weiche Pille hinter dem Icon (60 × 32 px, Radius 16, `--accent-soft`, Laptop 38 × 30 px), Beschriftung `--accent-text`. Vorhanden: Kalender, Kalender-Haken, Haken, Neu laden, Mehr, Suche, Chevrons, Serie, Pfeil rechts, Kreuz, Plus, Ort, Notiz, Verbot, Stift, Sonne, Mond, Handy, Info, Schlüssel, Kategorien, Teilen, Auge, WLAN-aus, Abmelden; Navigation `navDienstplan`, `navFahrzeuge` (Symbolfahrzeug ELW aus `fzpics.js` – kastig und als Symbol gut erkennbar, eng zugeschnitten, 1,45 × so breit wie das Raster und seitlich übers Raster hinausragend, damit der Text daneben nicht verrutscht; auch für „Fahrzeuge allgemein“ in Menüs und Filter), `navMehr`; Ansicht `viewListe`, `viewWoche`, `viewTabelle` (20 px). App-Icon und Anmelde-Logo bleiben „Kalender mit Haken“.
+**Icons:** Inline-SVG (`icons.js`), 24er-Raster, 1,5 px Strich (auf dunklem Grund mit 1 px zu schwach), runde Enden, `currentColor`, `aria-hidden` an dekorativen Icons, `aria-label` an Icon-Buttons. Aktiv wird nicht dicker gezeichnet: die Reiter Dienstplan und Mehr legen im aktiven Zustand eine leichte Fläche hinter den Strich; der Ansicht-Umschalter (Liste, Woche, Monat, Tabelle) zeigt die Auswahl nur über das markierte Feld, ohne Füllung (`ICON_FILLS`, `icon(name, size, { filled: true })`, Deckkraft .22); der aktive Reiter bekommt zusätzlich eine weiche Pille hinter dem Icon (60 × 32 px, Radius 16, `--accent-soft`, Laptop 38 × 30 px), Beschriftung `--accent-text`. Vorhanden: Kalender, Kalender-Haken, Haken, Neu laden, Mehr, Suche, Chevrons, Serie, Pfeil rechts, Kreuz, Plus, Ort, Notiz, Verbot, Stift, Sonne, Mond, Handy, Info, Schlüssel, Kategorien, Teilen, Auge, WLAN-aus, Abmelden; Navigation `navDienstplan`, `navFahrzeuge` (Symbolfahrzeug ELW aus `fzpics.js` – kastig und als Symbol gut erkennbar, eng zugeschnitten, 1,45 × so breit wie das Raster und seitlich übers Raster hinausragend, damit der Text daneben nicht verrutscht; auch für „Fahrzeuge allgemein“ in Menüs und Filter), `navMehr`; Ansicht `viewListe`, `viewWoche`, `viewMonat`, `viewTabelle` (20 px). App-Icon und Anmelde-Logo bleiben „Kalender mit Haken“.
 
 **Fahrzeuge als Piktogramme** (`fzpics.js`, `vehiclePic(typ, breite, ariaLabel?)`, Höhe = Breite × 126/192): eigenes Silhouetten-Set (10 Bilder, MTW und JF-Bus teilen sich den Bus), gefüllt in `currentColor`, Farbe `--text` (im aktiven Fahrzeug-Filter die Schrift des Knopfs). `vTag(id, breite)` = Bild mit Bezeichnung darunter (11 px, fett). Fahrzeugwahl im Formular: Bild 52 px mit Bezeichnung (Kachel 64 px hoch; gewählt 2 px Rahmen `--accent`, Hintergrund `--accent-soft`). Buchungskarten und Details: 44 px mit Bezeichnung. Belegungsplan 40 px mit Bezeichnung. Filter-Auswahl und Verwaltung 48 px (Name daneben), Piktogramm-Auswahl 64 px. Die taktischen Zeichen (`tz.js`), die Schrift Roboto Slab und der Quellenhinweis auf „Mehr“ sind entfallen.
 
@@ -866,3 +873,4 @@ Das Sheet (dieselbe Datei wie früher) ist seit V3 **nur noch Rückfallebene**:
 | 18.12.2026 | Start-Animation hell: Grund in der App-Farbe (`var(--bg)`, folgt Hell/Dunkel), rotes Logo-Feld mit weißem Symbol, Schriftzug in Akzentfarbe; Manifest `background_color`/`theme_color` `#f4f3f0` – das iPhone hielt das Rot für die Statusleiste fest (Cache `dienstplan-v98`) |
 | 18.12.2026 | **Anleitung** unter Mehr → Hilfe: alle Funktionen Schritt für Schritt, nach Rolle gefiltert, mit Suche (`help.js`, Cache `dienstplan-v99`) |
 | 19.12.2026 | Leistenfarbe (`theme-color`) steht nicht mehr fest im HTML, sondern wird vom Kopf-Skript gleich in der Theme-Farbe angelegt – das iPhone hielt den hellen Startwert fest, bei Dunkel/Blau blieb oben ein heller Rand (Cache `dienstplan-v100`) |
+| 20.12.2026 | **Monatsansicht** (Raster mit Punkten bzw. Kurztiteln, Termine des gewählten Tags darunter, Wischen wechselt den Monat) und **Termin kopieren** aus den Details; Anleitung ergänzt (Cache `dienstplan-v101`) |

@@ -836,23 +836,26 @@ function render() {
   if (state.view === 'table' && state.role && !tableAllowed()) state.view = 'list';
   $('#btnTable').hidden = !tableAllowed();
   const week = state.view === 'week';
+  const month = state.view === 'month';
   const table = state.view === 'table';
   const fz = state.view === 'fz';
   const more = state.view === 'more';
   renderChrome();
   $('#weekHead').hidden = !week;
-  $('#searchBox').hidden = week || more;
+  $('#searchBox').hidden = week || month || more;
   $('#q').placeholder = fz ? 'Buchungen durchsuchen' : 'Termine durchsuchen';
   $('#q').setAttribute('aria-label', $('#q').placeholder);
   listEl.setAttribute('aria-label', fz ? 'Fahrzeugbuchungen' : 'Termine');
   document.querySelectorAll('.seg [data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)));
   listEl.classList.toggle('week-list', week);
+  listEl.classList.toggle('month-list', month);
   listEl.classList.toggle('table-list', table);
   document.body.classList.toggle('is-table', table);
   seenSync();
   if (more) return renderMore();
   if (fz) return renderFz();
   if (week && state.loadedAt) return renderWeek();
+  if (month && state.loadedAt) return renderMonth();
   if (table && state.loadedAt) return renderTable();
   if (!state.loadedAt) {
     if (state.loadError) {
@@ -1074,6 +1077,29 @@ function shortTime(ev) {
   return ev.end ? `${ev.start}–${ev.end}` : ev.start;
 }
 
+/** Kompakte Terminkarte für Woche und Monat. */
+function wcardHtml(ev, d, today) {
+  const cls = ['wcard'];
+  if (ev.draft) cls.push('is-draft');
+  let meta;
+  if (ev.status === S.VERSCHOBEN) {
+    cls.push('is-moved');
+    const target = parseGermanDate(ev.verschobenAuf);
+    meta = `${esc(shortTime(ev))} · ${target ? `Verschoben auf ${esc(wdDayMonth(target))}` : 'Verschoben'}`;
+  } else if (ev.status === S.ABGESAGT) {
+    cls.push('is-cancelled');
+    meta = `${esc(shortTime(ev))} · Abgesagt`;
+  } else {
+    if (d === today) cls.push('is-today');
+    const color = categoryColor(ev.category);
+    meta = `${color ? `<span class="dot" style="background:${color}"></span>` : ''}${[shortTime(ev), ev.location].filter(Boolean).map(esc).join(' · ')}`;
+  }
+  const statusWord = ev.status === S.ABGESAGT ? ', abgesagt' : ev.status === S.VERSCHOBEN ? ', verschoben' : '';
+  return `<button class="${cls.join(' ')}" type="button" data-i="${state.events.indexOf(ev)}" data-key="${esc(cardKey(ev))}"
+      aria-label="${esc(`${ev.subject}, ${timeText(ev)}${ev.location ? ', ' + ev.location : ''}${statusWord}`)}">
+    <span class="wmeta" aria-hidden="true">${dpMark(ev) ? `<b class="wnew">${dpMark(ev) === 'new' ? 'Neu' : 'Geändert'}</b> · ` : ''}${ev.draft ? '<b class="wdraft">Entwurf</b> · ' : ''}${meta}</span><span class="wtitle" aria-hidden="true">${esc(ev.subject)}</span></button>`;
+}
+
 function renderWeek() {
   ensureWeek();
   const today = todayIso();
@@ -1093,27 +1119,7 @@ function renderWeek() {
 
   listEl.innerHTML = days.map(d => {
     const evs = eventsOn(d);
-    const cards = evs.map(ev => {
-      const cls = ['wcard'];
-      if (ev.draft) cls.push('is-draft');
-      let meta;
-      if (ev.status === S.VERSCHOBEN) {
-        cls.push('is-moved');
-        const target = parseGermanDate(ev.verschobenAuf);
-        meta = `${esc(shortTime(ev))} · ${target ? `Verschoben auf ${esc(wdDayMonth(target))}` : 'Verschoben'}`;
-      } else if (ev.status === S.ABGESAGT) {
-        cls.push('is-cancelled');
-        meta = `${esc(shortTime(ev))} · Abgesagt`;
-      } else {
-        if (d === today) cls.push('is-today');
-        const color = categoryColor(ev.category);
-        meta = `${color ? `<span class="dot" style="background:${color}"></span>` : ''}${[shortTime(ev), ev.location].filter(Boolean).map(esc).join(' · ')}`;
-      }
-      const statusWord = ev.status === S.ABGESAGT ? ', abgesagt' : ev.status === S.VERSCHOBEN ? ', verschoben' : '';
-      return `<button class="${cls.join(' ')}" type="button" data-i="${state.events.indexOf(ev)}" data-key="${esc(cardKey(ev))}"
-          aria-label="${esc(`${ev.subject}, ${timeText(ev)}${ev.location ? ', ' + ev.location : ''}${statusWord}`)}">
-        <span class="wmeta" aria-hidden="true">${dpMark(ev) ? `<b class="wnew">${dpMark(ev) === 'new' ? 'Neu' : 'Geändert'}</b> · ` : ''}${ev.draft ? '<b class="wdraft">Entwurf</b> · ' : ''}${meta}</span><span class="wtitle" aria-hidden="true">${esc(ev.subject)}</span></button>`;
-    }).join('');
+    const cards = evs.map(ev => wcardHtml(ev, d, today)).join('');
     return `<section class="day-row${d === today ? ' is-today' : ''}" id="day-${d}" aria-label="${esc(longDate(d))}">
       <div class="day-label" aria-hidden="true"><span class="wd">${esc(wdShort(d))}</span><span class="d">${toDate(d).getDate()}</span></div>
       ${cards ? `<div class="day-events">${cards}</div>` : '<span class="day-empty">Kein Termin</span>'}
@@ -1121,8 +1127,100 @@ function renderWeek() {
   }).join('');
 }
 
+/* ---------- Monatsansicht ----------
+ * Raster Mo–So mit Punkten (Handy) bzw. Kurztiteln (ab 768 px), darunter die Termine des gewählten Tags.
+ * Wischen oder ‹ › wechselt den Monat, „Heute“ springt zurück. Gleiche Auswahl (Meine Einheiten) wie Woche. */
+
+const monthOf = iso => iso.slice(0, 7) + '-01';
+const addMonths = (first, n) => { const d = toDate(first); d.setMonth(d.getMonth() + n, 1); return toIso(d); };
+
+function ensureMonth() {
+  if (!state.monthStart) state.monthStart = monthOf(state.selDay || todayIso());
+  if (!state.selDay || monthOf(state.selDay) !== state.monthStart) {
+    const t = todayIso();
+    state.selDay = monthOf(t) === state.monthStart ? t : state.monthStart;
+  }
+}
+
+function monthRelative(first) {
+  const a = toDate(first), b = toDate(monthOf(todayIso()));
+  const diff = (a.getFullYear() - b.getFullYear()) * 12 + a.getMonth() - b.getMonth();
+  if (diff === 0) return 'dieser Monat';
+  if (diff === 1) return 'nächster Monat';
+  if (diff === -1) return 'letzter Monat';
+  return diff > 0 ? `in ${diff} Monaten` : `vor ${-diff} Monaten`;
+}
+
+function renderMonth() {
+  ensureMonth();
+  const today = todayIso();
+  const first = state.monthStart;
+  const gridStart = weekStart(first);
+  const next = addMonths(first, 1);
+  const weeks = Math.ceil((Math.round((toDate(next) - toDate(gridStart)) / 86400000)) / 7);
+  const days = [...Array(weeks * 7)].map((_, i) => addDays(gridStart, i));
+  const head = days.slice(0, 7).map(d => `<span aria-hidden="true">${esc(wdShort(d))}</span>`).join('');
+
+  const cells = days.map(d => {
+    const out = monthOf(d) !== first;
+    const evs = eventsOn(d);
+    const dots = evs.slice(0, 3).map(ev => `<i style="background:${dotColor(ev)}"></i>`).join('');
+    const titles = evs.slice(0, 3).map(ev => {
+      const off = ev.status === S.ABGESAGT || ev.status === S.VERSCHOBEN;
+      return `<span class="m-ev${off ? ' is-off' : ''}${ev.draft ? ' is-draft' : ''}" style="--c:${dotColor(ev)}">${esc(ev.subject)}</span>`;
+    }).join('') + (evs.length > 3 ? `<span class="m-more">+${evs.length - 3} weitere</span>` : '');
+    const label = `${longDate(d)}${d === today ? ', heute' : ''}, ${evs.length ? `${evs.length} ${evs.length === 1 ? 'Termin' : 'Termine'}` : 'kein Termin'}`;
+    const cls = ['m-day'];
+    if (out) cls.push('is-out');
+    if (d === today) cls.push('is-today');
+    return `<button class="${cls.join(' ')}" type="button" data-mday="${d}" aria-pressed="${d === state.selDay}" aria-label="${esc(label)}">
+      <span class="m-num" aria-hidden="true">${toDate(d).getDate()}</span>
+      <span class="day-dots m-dots" aria-hidden="true">${dots}</span>
+      <span class="m-titles" aria-hidden="true">${titles}</span></button>`;
+  }).join('');
+
+  const sel = state.selDay;
+  const evs = eventsOn(sel);
+  const list = evs.length
+    ? `<div class="day-events">${evs.map(ev => wcardHtml(ev, sel, today)).join('')}</div>`
+    : `<p class="m-empty">Kein Termin${can('write') ? ' – mit ＋ oben einen anlegen.' : '.'}</p>`;
+
+  listEl.innerHTML = `
+    <div class="week-nav m-nav">
+      <button class="icon-btn" type="button" data-mshift="-1" aria-label="Voriger Monat">${icon('chevronLeft', 20)}</button>
+      <div class="week-title" aria-live="polite"><b>${esc(fmt(first, { month: 'long', year: 'numeric' }))}</b><span>${esc(monthRelative(first))}</span></div>
+      <button class="icon-btn" type="button" data-mshift="1" aria-label="Nächster Monat">${icon('chevronRight', 20)}</button>
+    </div>
+    <div class="m-grid" role="group" aria-label="Tage im Monat – nach links oder rechts wischen wechselt den Monat">
+      <div class="m-head">${head}</div>
+      <div class="m-cells">${cells}</div>
+    </div>
+    <section class="m-sel" id="mSel" aria-label="${esc(longDate(sel))}">
+      <h2 class="m-sel-title">${esc(relDayPrefix(sel) + longDate(sel))}</h2>
+      ${list}
+    </section>`;
+}
+
+function shiftMonth(n) {
+  ensureMonth();
+  state.monthStart = addMonths(state.monthStart, n);
+  const t = todayIso();
+  state.selDay = monthOf(t) === state.monthStart ? t : state.monthStart;
+  renderMonth();
+}
+
+function selectMonthDay(d) {
+  state.selDay = d;
+  if (monthOf(d) !== state.monthStart) state.monthStart = monthOf(d);
+  renderMonth();
+  const sec = $('#mSel');
+  if (sec && sec.getBoundingClientRect().top > window.innerHeight - 120) {
+    sec.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+  }
+}
+
 function setView(view) {
-  state.view = view === 'week' || view === 'fz' || view === 'more' || (view === 'table' && tableAllowed()) ? view : 'list';
+  state.view = view === 'week' || view === 'month' || view === 'fz' || view === 'more' || (view === 'table' && tableAllowed()) ? view : 'list';
   if (state.view !== 'more') store.set(KEY_VIEW, state.view);
   if (secOf(state.view) === 'dp') store.set(KEY_DPVIEW, state.view);
   render();
@@ -2184,10 +2282,12 @@ function openDetail(ev) {
       ? `<div class="tiles">
            <button class="tile-btn" type="button" data-act="cancel">${icon('ban', 22)}Absagen</button>
            <button class="tile-btn" type="button" data-act="move">${icon('arrowRight', 22)}Verschieben</button>
+           <button class="tile-btn" type="button" data-act="copy">${icon('copy', 22)}Kopieren</button>
          </div>
          <button class="btn primary" type="button" data-act="edit">${icon('pencil', 20)}Bearbeiten</button>`
       : `<button class="btn primary" type="button" data-act="reactivate">${icon('refresh', 20)}Wieder aktivieren</button>
-         <button class="btn" type="button" data-act="edit">${icon('pencil', 20)}Bearbeiten</button>`;
+         <div class="grid2"><button class="btn" type="button" data-act="edit">${icon('pencil', 20)}Bearbeiten</button>
+         <button class="btn" type="button" data-act="copy">${icon('copy', 20)}Kopieren</button></div>`;
     const del = can('admin') ? `<button class="btn danger" type="button" data-act="delete">Löschen</button>` : '';
     const pub = ev.draft && can('admin') ? `<button class="btn publish" type="button" data-act="publish">${icon('check', 20, 1.5)}Freigeben – für alle sichtbar</button>` : '';
     actions = `${pub}${main}${last || del ? `<div class="foot-row"><span class="small-note">${last}</span>${del}</div>` : ''}`;
@@ -2224,6 +2324,7 @@ function openDetail(ev) {
       back: () => openDetail(ev),
     }),
     edit: () => openForm(ev),
+    copy: () => openForm(null, { copyFrom: ev }),
     move: () => openMove(ev),
     cancel: () => confirmAct({
       title: 'Termin absagen?',
@@ -2429,12 +2530,18 @@ function openMove(ev) {
 
 function openForm(ev, opts) {
   const isNew = !ev;
-  // in der Wochenansicht startet ein neuer Termin am gewählten Tag
-  const today = state.view === 'week' && state.selDay ? state.selDay : todayIso();
-  const e = ev || {
+  // Kopie: alle Angaben übernehmen, aber als neuer Einzeltermin (Serie, Status, Entwurf nicht)
+  const src = isNew && opts && opts.copyFrom ? opts.copyFrom : null;
+  // in Woche und Monat startet ein neuer Termin am gewählten Tag
+  const today = (state.view === 'week' || state.view === 'month') && state.selDay ? state.selDay : todayIso();
+  const e = ev || (src ? {
+    subject: src.subject, date: src.date, endDate: src.endDate || src.date, start: src.start || '19:00', end: src.end || '',
+    allDay: !!src.allDay, location: src.location || '', description: src.description || '', category: src.category || '',
+    units: src.units || '',
+  } : {
     subject: '', date: today, endDate: today, start: '19:00', end: '21:00',
     allDay: false, location: '', description: '', category: '',
-  };
+  });
   let category = e.category || '';
   // Einheiten: automatisch aus dem Titel, bis man selbst wählt
   let unitsAuto = !e.units;
@@ -2462,12 +2569,13 @@ function openForm(ev, opts) {
       <div class="chips" role="group" aria-labelledby="catLabel">${opts.map(n => chip(n, n)).join('')}${chip('', 'Keine')}</div></div>`;
   };
 
-  openSheet(`${sheetBar(isNew ? 'Neuer Termin' : 'Termin bearbeiten', 'fBack', 'fOk', isNew ? 'Anlegen' : 'Sichern')}
+  openSheet(`${sheetBar(src ? 'Termin kopieren' : isNew ? 'Neuer Termin' : 'Termin bearbeiten', 'fBack', 'fOk', isNew ? 'Anlegen' : 'Sichern')}
     <div class="sheet-scroll">
-      ${isNew && TEMPLATES.length ? `<div class="stack"><span class="label" id="tplLabel">Vorlage</span>
+      ${src ? `<div class="note">${icon('copy', 18)}<span>Kopie von „${esc(src.subject)}“ (${esc(wdShort(src.date))} ${esc(fmt(src.date, { day: '2-digit', month: '2-digit', year: 'numeric' }))}). Bitte das neue Datum wählen${src.recurring ? ' – die Wiederholung wird nicht mitkopiert' : ''}.</span></div>` : ''}
+      ${isNew && !src && TEMPLATES.length ? `<div class="stack"><span class="label" id="tplLabel">Vorlage</span>
         <div class="chips" role="group" aria-labelledby="tplLabel">${TEMPLATES.map((t, i) =>
           `<button class="tpl-chip" type="button" data-tpl="${i}" aria-pressed="false">${esc(t.label)}</button>`).join('')}</div></div>` : ''}
-      <label class="field">Titel<input id="fSub" value="${esc(e.subject)}" placeholder="z. B. Übungsdienst" autocomplete="off" ${isNew ? 'data-autofocus' : ''}></label>
+      <label class="field">Titel<input id="fSub" value="${esc(e.subject)}" placeholder="z. B. Übungsdienst" autocomplete="off" ${isNew && !src ? 'data-autofocus' : ''}></label>
       <label class="switch-row">Ganztägig
         <span class="switch"><input type="checkbox" id="fAll" role="switch" ${e.allDay ? 'checked' : ''}><span class="track"></span><span class="knob"></span></span>
       </label>
@@ -2647,7 +2755,7 @@ function openForm(ev, opts) {
     $('#fCats').querySelectorAll('[data-cat]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   });
 
-  $('#fBack').onclick = () => (isNew ? closeSheet() : openDetail(ev));
+  $('#fBack').onclick = () => (src ? openDetail(src) : isNew ? closeSheet() : openDetail(ev));
   $('#fOk').onclick = btnEv => {
     const data = {
       ref: isNew ? null : ref(ev),
@@ -4248,6 +4356,10 @@ listEl.addEventListener('click', e => {
   if (swipe.moved || cardSwipe.moved || ptr.moved) return; // war eine Geste, kein Antippen
   const fzc = e.target.closest('[data-fz]');
   if (fzc) return openFzDetail(fzc.dataset.fz);
+  const md = e.target.closest('[data-mday]');
+  if (md) return selectMonthDay(md.dataset.mday);
+  const ms = e.target.closest('[data-mshift]');
+  if (ms) return shiftMonth(+ms.dataset.mshift);
   const card = e.target.closest('.card, .wcard');
   if (card) openDetail(state.events[+card.dataset.i]);
 });
@@ -4309,7 +4421,7 @@ function setSwipeOffset(dx, animate) {
 }
 
 function swipeStart(x, y) {
-  if (state.view !== 'week' || !sheetEl.hidden) return;
+  if ((state.view !== 'week' && state.view !== 'month') || !sheetEl.hidden) return;
   Object.assign(swipe, { x, y, dx: 0, active: true, horizontal: null, moved: false });
 }
 
@@ -4339,7 +4451,7 @@ function swipeEnd() {
   if (Math.abs(swipe.dx) >= SWIPE_MIN) {
     const dir = swipe.dx < 0 ? 1 : -1;
     setSwipeOffset(0, false);
-    shiftWeek(dir);
+    if (state.view === 'month') shiftMonth(dir); else shiftWeek(dir);
     if (!reducedMotion()) {
       setSwipeOffset(-dir * 40, false);           // neue Woche kommt von der Seite
       requestAnimationFrame(() => requestAnimationFrame(() => setSwipeOffset(0, true)));
@@ -4379,6 +4491,11 @@ $('#btnToday').onclick = () => {
     if (target) target.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
     else window.scrollTo(0, 0);
     return;
+  }
+  if (state.view === 'month') {
+    state.monthStart = monthOf(todayIso());
+    state.selDay = todayIso();
+    return renderMonth();
   }
   if (state.view === 'week') {
     state.weekStart = weekStart(todayIso());
@@ -4465,7 +4582,7 @@ function detectBigText() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') detectBigText(); });
   applyTheme();
   const savedView = store.get(KEY_VIEW);
-  state.view = savedView === 'week' || savedView === 'table' || savedView === 'fz' ? savedView : 'list';
+  state.view = savedView === 'week' || savedView === 'month' || savedView === 'table' || savedView === 'fz' ? savedView : 'list';
   state.fzMode = store.get(KEY_FZ_MODE) === 'plan' ? 'plan' : 'list';
   hydrateIcons(document);
   tableInit();

@@ -907,13 +907,13 @@ function render() {
   }
   const drafts = state.events.filter(e => e.draft);
   if (drafts.length && ROLE_RANK[state.role] >= ROLE_RANK.write) {
-    html += `<div class="draft-bar" role="status">${icon('pencil', 18)}<span class="grow"><b>${drafts.length} ${drafts.length === 1 ? 'Entwurf' : 'Entwürfe'}</b> – für die Mannschaft noch nicht sichtbar</span>${
+    html += `<div class="draft-bar" role="status">${icon('pencil', 18)}<span class="grow"><b>${drafts.length} ${drafts.length === 1 ? 'Entwurf' : 'Entwürfe'}</b> noch nicht freigegeben</span>${
       can('admin') && ROLE_RANK[state.role] ? '<button class="btn small" type="button" id="draftPublish">Freigeben…</button>' : ''}</div>`;
   }
   if (!q && typeof installBarHtml === 'function') html += installBarHtml(); // push.js lädt nach app.js
   html += newBarHtml('dp', marksDp);
   if (ROLE_RANK[state.role] >= ROLE_RANK.write && !store.get(KEY_SWIPE_HINT)) {
-    html += `<p class="swipe-hint">Tipp: Karte nach links wischen = Absagen · nach rechts = Verschieben</p>`;
+    html += `<p class="swipe-hint">Tipp: Karte wischen – nach links Absagen, nach rechts Verschieben</p>`;
   }
 
   if (showPast && past.length) {
@@ -932,7 +932,7 @@ function render() {
 
   for (const g of groups) {
     html += g.today
-      ? `<h2 class="group-today" id="todayAnchor"><span class="today-tag">HEUTE</span>${esc(fmt(today, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2>`
+      ? `<h2 class="group-today" id="todayAnchor"><span class="today-tag">Heute</span>${esc(fmt(today, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2>`
       : `<h2 class="group" data-upcoming>${esc(g.label)}</h2>`;
     html += g.items.map(ev => cardHtml(ev, g.today && ev.date === today)).join('');
   }
@@ -1020,7 +1020,7 @@ function statusBadge(ev) {
     case S.ABGESAGT: return `<span class="badge off">${icon('x', 12, 1.5)}Abgesagt</span>`;
     case S.VERSCHOBEN: return '';
     case S.LOESCHEN: return `<span class="badge off">Wird gelöscht</span>`;
-    default: return `<span class="badge ok"><span class="dot"></span>Aktiv</span>`;
+    default: return ''; // aktiv ist der Normalfall – kein Abzeichen
   }
 }
 
@@ -1451,7 +1451,7 @@ function renderFz() {
   }
   for (const g of groups) {
     html += g.key === 'today'
-      ? `<h2 class="group-today" id="fzToday"><span class="today-tag">HEUTE</span>${esc(fmt(today, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2>`
+      ? `<h2 class="group-today" id="fzToday"><span class="today-tag">Heute</span>${esc(fmt(today, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2>`
       : `<h2 class="group">${esc(g.label)}</h2>`;
     html += g.items.map(b => fzCardHtml(b, g.key === 'today')).join('');
   }

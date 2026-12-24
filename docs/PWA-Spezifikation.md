@@ -428,7 +428,7 @@ Datumsformate `TT.MM.JJJJ` (auch `T.M.JJ`), `JJJJ-MM-TT`, Excel-Seriennummern, D
 
 ### 9.13 Entwürfe
 - **Kennzeichen:** Badge „✎ Entwurf“ (violett) an Karte, Wochenkarte, Details und Tabelle; Karten 2 px gestrichelt, Datumskachel in Entwurfsfarbe; in der Tabelle violetter Balken links und gestrichelte Trennlinie. Tokens `--draft` / `--draft-bg` / `--draft-line` (hell `#5b3cc4` / `#efeafd` / `#7c5ce0`, dunkel `#c5b8ff` / `#2a2456` / `#9d8cf0`).
-- **Liste:** oben ein Hinweis „12 Entwürfe – für die Mannschaft noch nicht sichtbar“ (Schreiben/Admin), für Admins mit [Freigeben…] → Sheet mit allen Entwürfen (alle vorausgewählt, abwählbar) → „n Termine freigeben“.
+- **Liste:** oben ein Hinweis „12 Entwürfe noch nicht freigegeben“ (Schreiben/Admin), für Admins mit [Freigeben…] → Sheet mit allen Entwürfen (alle vorausgewählt, abwählbar) → „n Termine freigeben“.
 - **Details:** Hinweis „Entwurf – die Mannschaft sieht den Termin erst nach ‚Freigeben‘ …“; Admin: [Freigeben – für alle sichtbar] mit Bestätigung.
 - **Formular:** bei neuen Terminen (Admin) Schalter „Als Entwurf anlegen“.
 - **Tabelle:** Status-Filter „Entwürfe“, Aktionsleiste „Freigeben (n)“ (Admin).
@@ -874,3 +874,4 @@ Das Sheet (dieselbe Datei wie früher) ist seit V3 **nur noch Rückfallebene**:
 | 18.12.2026 | **Anleitung** unter Mehr → Hilfe: alle Funktionen Schritt für Schritt, nach Rolle gefiltert, mit Suche (`help.js`, Cache `dienstplan-v99`) |
 | 19.12.2026 | Leistenfarbe (`theme-color`) steht nicht mehr fest im HTML, sondern wird vom Kopf-Skript gleich in der Theme-Farbe angelegt – das iPhone hielt den hellen Startwert fest, bei Dunkel/Blau blieb oben ein heller Rand (Cache `dienstplan-v100`) |
 | 20.12.2026 | **Monatsansicht** (Raster mit Punkten bzw. Kurztiteln, Termine des gewählten Tags darunter, Wischen wechselt den Monat) und **Termin kopieren** aus den Details; Anleitung ergänzt (Cache `dienstplan-v101`) |
+| 24.12.2026 | **Ruhigeres Erscheinungsbild:** Monats- und Wochentagsüberschriften ohne Versalien, Kategorie und Serie als schlichter Text statt Pille, kein „Aktiv“-Abzeichen mehr in den Details, neutraler Fokusrahmen in Formularfeldern, leere Wochentage leiser, Hinweise über der Liste kompakter, breitere Spalte ab 1024 px, Zähler in der Desktop-Leiste neben dem Wort (Cache `dienstplan-v102`) |
